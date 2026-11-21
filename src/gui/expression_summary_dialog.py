@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.base_plot_dialog import BasePlotDialog
+from gui.ui_theme import CAPTION_PT
 from plots.expression_dot import build_expression_long, render_expression_dot
 from utils.export_paths import remembered_save_path
 
@@ -309,7 +310,7 @@ class ExpressionSummaryDialog(BasePlotDialog):
                       f"— Add gene is limited to this list")
         self.gene_scope_label = QLabel(_scope)
         self.gene_scope_label.setWordWrap(True)
-        self.gene_scope_label.setStyleSheet("color: #666666; font-size: 8pt;")
+        self.gene_scope_label.setStyleSheet(f"color: #666666; font-size: {CAPTION_PT}pt;")
         gv.addWidget(self.gene_scope_label)
 
         add_btn = QPushButton("Add gene")
@@ -323,7 +324,7 @@ class ExpressionSummaryDialog(BasePlotDialog):
 
         self.gene_info_label = QLabel("")
         self.gene_info_label.setWordWrap(True)
-        self.gene_info_label.setStyleSheet("color: #555555; font-size: 8pt;")
+        self.gene_info_label.setStyleSheet(f"color: #555555; font-size: {CAPTION_PT}pt;")
         gv.addWidget(self.gene_info_label)
 
         row = QHBoxLayout()

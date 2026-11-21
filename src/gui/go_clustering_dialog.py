@@ -42,6 +42,7 @@ from math import ceil, sqrt
 
 from utils.go_clustering import GOClustering
 from utils.export_paths import remembered_save_path
+from gui.ui_theme import CAPTION_PT, BODY_HTML_PT, ACTION_BUTTON_PT
 
 
 class ClusteringWorker(QThread):
@@ -333,26 +334,26 @@ class GOClusteringDialog(QDialog):
         # Run Button
         self.run_button = QPushButton("▶ Run Clustering")
         self.run_button.clicked.connect(self._run_clustering)
-        self.run_button.setStyleSheet("""
-            QPushButton {
+        self.run_button.setStyleSheet(f"""
+            QPushButton {{
                 background-color: #28a745;
                 color: white;
                 border: none;
                 padding: 10px 16px;
-                font-size: 11pt;
+                font-size: {ACTION_BUTTON_PT}pt;
                 font-weight: bold;
                 border-radius: 4px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: #218838;
-            }
-            QPushButton:pressed {
+            }}
+            QPushButton:pressed {{
                 background-color: #1e7e34;
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: #cccccc;
                 color: #666666;
-            }
+            }}
         """)
         layout.addWidget(self.run_button)
         
@@ -379,7 +380,7 @@ class GOClusteringDialog(QDialog):
             "</ol>"
         )
         howto_text.setWordWrap(True)
-        howto_text.setStyleSheet("font-size: 9pt;")
+        howto_text.setStyleSheet(f"font-size: {CAPTION_PT}pt;")
         howto_layout.addWidget(howto_text)
         
         layout.addWidget(howto_group)
@@ -394,7 +395,7 @@ class GOClusteringDialog(QDialog):
         help_content.setStyleSheet("background-color: #f8f9fa; border: 1px solid #dee2e6;")
         help_content.setHtml("""
         <style>
-            body { font-family: 'Segoe UI', Arial; font-size: 9pt; }
+            body { font-family: 'Segoe UI', Arial; font-size: %spt; }
             h4 { color: #2c3e50; margin-top: 6px; margin-bottom: 3px; }
             ul { margin-top: 2px; margin-bottom: 2px; padding-left: 18px; }
             li { margin-bottom: 1px; }
@@ -420,7 +421,7 @@ class GOClusteringDialog(QDialog):
             <li><b>셀 클릭</b>: Cluster Detail 탭에서 확대 뷰</li>
             <li><b>Zoom/Pan</b>: 상단 툴바 사용</li>
         </ul>
-        """)
+        """ % BODY_HTML_PT)
         guide_layout.addWidget(help_content)
         
         layout.addWidget(guide_group)
@@ -474,7 +475,7 @@ class GOClusteringDialog(QDialog):
         # 임계값 sweep 힌트: Run 이후 linkage 재사용으로 즉시 계산됨
         self.sweep_label = QLabel("")
         self.sweep_label.setWordWrap(True)
-        self.sweep_label.setStyleSheet("color:#555; font-size:9pt;")
+        self.sweep_label.setStyleSheet(f"color:#555; font-size:{CAPTION_PT}pt;")
         layout.addWidget(self.sweep_label)
         self.tab_widget = QTabWidget()
         self.tab_widget.setEnabled(False)
@@ -1466,7 +1467,7 @@ class GOClusteringDialog(QDialog):
         <html>
         <head>
         <style>
-            body {{ font-family: Arial; font-size: 11pt; }}
+            body {{ font-family: Arial; font-size: {BODY_HTML_PT}pt; }}
             h2 {{ color: #2c3e50; }}
             table {{ border-collapse: collapse; width: 100%; margin-top: 10px; }}
             th {{ background-color: #3498db; color: white; padding: 8px; text-align: left; }}

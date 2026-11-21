@@ -30,6 +30,7 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from models.data_models import Dataset
 from models.multi_omics_dataset import ConcordanceCategory, IntegratedColumns
 from gui.widgets.category_style_panel import CategoryStylePanel
+from gui.ui_theme import CAPTION_PT
 from gui.widgets.quadrant_hover import QuadrantHoverTooltip
 
 
@@ -149,7 +150,7 @@ class MultiOmicsWorkbenchDialog(QDialog):
 
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
-        self.status_label.setStyleSheet("color:#444; font-size:9pt;")
+        self.status_label.setStyleSheet(f"color:#444; font-size:{CAPTION_PT}pt;")
         left.addWidget(self.status_label)
 
         left.addStretch()

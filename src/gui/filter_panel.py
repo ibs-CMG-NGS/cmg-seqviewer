@@ -15,6 +15,7 @@ from typing import List
 from pathlib import Path
 import logging
 from utils.export_paths import remembered_save_path
+from gui.ui_theme import ACTION_BUTTON_PT
 
 
 class FilterPanel(QWidget):
@@ -369,13 +370,13 @@ class FilterPanel(QWidget):
                 color: white;
                 padding: 10px;
                 font-weight: bold;
-                font-size: 11pt;
+                font-size: %spt;
                 border-radius: 5px;
             }
             QPushButton:hover {
                 background-color: #45a049;
             }
-        """)
+        """ % ACTION_BUTTON_PT)
         self.apply_filter_btn.clicked.connect(self.filter_requested.emit)
         
         # 좌측 패널 최소 너비: 입력 위젯들이 잘리지 않도록 고정

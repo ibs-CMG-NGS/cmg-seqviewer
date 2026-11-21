@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.base_plot_dialog import BasePlotDialog
+from gui.ui_theme import CAPTION_PT
 from plots.expression_distribution import render_expression_distribution
 from utils.export_paths import remembered_save_path
 
@@ -162,12 +163,12 @@ class ExpressionDistributionDialog(BasePlotDialog):
 
         self.gene_info_label = QLabel("")
         self.gene_info_label.setWordWrap(True)
-        self.gene_info_label.setStyleSheet("color: #555555; font-size: 8pt;")
+        self.gene_info_label.setStyleSheet(f"color: #555555; font-size: {CAPTION_PT}pt;")
         gv.addWidget(self.gene_info_label)
 
         self.warning_label = QLabel("")
         self.warning_label.setWordWrap(True)
-        self.warning_label.setStyleSheet("color: #a05a00; font-size: 8pt;")
+        self.warning_label.setStyleSheet(f"color: #a05a00; font-size: {CAPTION_PT}pt;")
         gv.addWidget(self.warning_label)
 
         row = QHBoxLayout()

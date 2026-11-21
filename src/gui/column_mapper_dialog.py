@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt
 from typing import Dict, List, Optional
 import pandas as pd
 from models.data_models import DatasetType
+from gui.ui_theme import CAPTION_PT
 
 
 class ColumnMapperDialog(QDialog):
@@ -143,7 +144,7 @@ class ColumnMapperDialog(QDialog):
             # 데이터 미리보기 (첫 값)
             preview_label = QLabel("")
             preview_label.setMinimumWidth(150)
-            preview_label.setStyleSheet("color: gray; font-size: 10px;")
+            preview_label.setStyleSheet(f"color: gray; font-size: {CAPTION_PT}pt;")
             row_layout.addWidget(preview_label)
             self.mapping_combos[f"{std_col}_preview"] = preview_label
             

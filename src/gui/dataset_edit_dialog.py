@@ -12,6 +12,7 @@ import logging
 
 from models.data_models import PreloadedDatasetMetadata, DatasetType
 from utils.database_manager import DatabaseManager
+from gui.ui_theme import CAPTION_PT
 
 
 class DatasetEditDialog(QDialog):
@@ -52,7 +53,7 @@ class DatasetEditDialog(QDialog):
         info_layout = QFormLayout(info_group)
         
         self.info_id = QLabel(self.metadata.dataset_id)
-        self.info_id.setStyleSheet("color: gray; font-size: 9px;")
+        self.info_id.setStyleSheet(f"color: gray; font-size: {CAPTION_PT}pt;")
         info_layout.addRow("ID:", self.info_id)
         
         self.info_filename = QLabel(self.metadata.original_filename)

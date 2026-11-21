@@ -36,6 +36,7 @@ from PyQt6.QtGui import QColor as _QColor, QPixmap as _QPixmap, QIcon as _QIcon
 
 from models.data_models import Dataset, NormalizationType
 from gui.base_plot_dialog import BasePlotDialog
+from gui.ui_theme import CAPTION_PT
 from utils.export_paths import remembered_save_path
 
 
@@ -158,7 +159,7 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
         _row = 1
         if self._is_prefiltered:
             prefilter_label = QLabel("Pre-filtered — filters relaxed")
-            prefilter_label.setStyleSheet("color: #1565C0; font-size: 8pt;")
+            prefilter_label.setStyleSheet(f"color: #1565C0; font-size: {CAPTION_PT}pt;")
             filter_grid.addWidget(prefilter_label, _row, 0, 1, 4)
             _row += 1
 
@@ -172,7 +173,7 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
         )
 
         self.filter_info_label = QLabel("–")
-        self.filter_info_label.setStyleSheet("color: #555; font-size: 9pt;")
+        self.filter_info_label.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
 
         filter_grid.addWidget(QLabel("Top N:"), _row, 0)
         filter_grid.addWidget(self.top_n_spin, _row, 1)
@@ -274,7 +275,7 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
         self.enable_clusters_check.toggled.connect(self.n_clusters_spin.setEnabled)
 
         self.cluster_info_label = QLabel("–")
-        self.cluster_info_label.setStyleSheet("color: #555; font-size: 9pt;")
+        self.cluster_info_label.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
         self.cluster_info_label.setWordWrap(True)
 
         cut_grid.addWidget(QLabel("k ="), 1, 0)
@@ -373,7 +374,7 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
 
         norm_label_text = self.normalization_type.value.replace('_', ' ').title()
         self.norm_info_label = QLabel(norm_label_text)
-        self.norm_info_label.setStyleSheet("color: #555; font-size: 9pt;")
+        self.norm_info_label.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
         display_form.addRow("Normalization:", self.norm_info_label)
         display_form.addRow(QLabel("Z-score: row (per gene)"))
 

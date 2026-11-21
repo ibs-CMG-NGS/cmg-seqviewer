@@ -21,6 +21,7 @@ from PyQt6.QtCore import Qt
 from models.data_models import Dataset
 from gui.base_plot_dialog import BasePlotDialog
 from utils.export_paths import remembered_save_path
+from gui.ui_theme import CAPTION_PT
 
 
 class MAPlotDialog(BasePlotDialog):
@@ -222,7 +223,7 @@ class MAPlotDialog(BasePlotDialog):
             f"{len(self.annotation_custom_genes)} genes loaded"
             if self.annotation_custom_genes else "No file loaded"
         )
-        self.annot_file_label.setStyleSheet("color: grey; font-size: 10px;")
+        self.annot_file_label.setStyleSheet(f"color: grey; font-size: {CAPTION_PT}pt;")
         custom_list_layout.addWidget(self.annot_file_label)
         annot_layout.addRow("Gene list:", custom_list_layout)
 
@@ -329,7 +330,7 @@ class MAPlotDialog(BasePlotDialog):
             if genes:
                 self.annotation_custom_genes = genes
                 self.annot_file_label.setText(f"{len(genes)} genes loaded")
-                self.annot_file_label.setStyleSheet("color: green; font-size: 10px;")
+                self.annot_file_label.setStyleSheet(f"color: green; font-size: {CAPTION_PT}pt;")
                 self._update_plot()
             else:
                 QMessageBox.warning(self, "Empty File", "No gene names found in the file.")

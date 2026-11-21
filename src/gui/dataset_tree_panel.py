@@ -35,6 +35,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.ui_theme import CAPTION_PT, TOOLBAR_ICON_BTN_PX
+
 # UserRole 상수
 _ROLE_DATA      = Qt.ItemDataRole.UserRole
 _ROLE_KIND      = Qt.ItemDataRole.UserRole + 1
@@ -129,7 +131,7 @@ class DatasetTreePanel(QWidget):
 
         _btn_style = (
             "QPushButton{border:1px solid #bbb; background:#f5f5f5; "
-            "border-radius:3px; padding:2px 6px; font-size:13px;}"
+            f"border-radius:3px; padding:2px 6px; font-size:{TOOLBAR_ICON_BTN_PX}px;}}"
             "QPushButton:hover{background:#dceefb; border-color:#0078d4;}"
             "QPushButton:pressed{background:#b3d7f5;}"
             "QPushButton:disabled{color:#aaa; background:#f0f0f0;}"
@@ -163,7 +165,7 @@ class DatasetTreePanel(QWidget):
         toolbar.addWidget(self.rename_dataset_btn)
 
         self.info_label = QLabel("No datasets loaded")
-        self.info_label.setStyleSheet("color: gray; font-size: 11px;")
+        self.info_label.setStyleSheet(f"color: gray; font-size: {CAPTION_PT}pt;")
         self.info_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         toolbar.addWidget(self.info_label, stretch=1)
 

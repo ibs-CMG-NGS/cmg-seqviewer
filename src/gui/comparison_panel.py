@@ -11,6 +11,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import pyqtSignal
 from typing import List
 
+from gui.ui_theme import ACTION_BUTTON_PT
+
 
 class ComparisonPanel(QWidget):
     """데이터셋 비교 분석 패널"""
@@ -109,7 +111,7 @@ class ComparisonPanel(QWidget):
                 color: white;
                 padding: 10px;
                 font-weight: bold;
-                font-size: 11pt;
+                font-size: %spt;
                 border-radius: 5px;
             }
             QPushButton:hover {
@@ -118,7 +120,7 @@ class ComparisonPanel(QWidget):
             QPushButton:disabled {
                 background-color: #cccccc;
             }
-        """)
+        """ % ACTION_BUTTON_PT)
         self.compare_btn.clicked.connect(self._on_compare_clicked)
         
         # === 상태 표시 ===

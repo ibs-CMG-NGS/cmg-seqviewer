@@ -14,6 +14,7 @@ from PyQt6.QtCore import Qt
 
 from models.data_models import Dataset
 from gui.base_plot_dialog import BasePlotDialog
+from gui.ui_theme import CAPTION_PT
 
 
 class TSSDistanceDialog(BasePlotDialog):
@@ -59,7 +60,7 @@ class TSSDistanceDialog(BasePlotDialog):
 
         self.summary_label = QLabel()
         self.summary_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.summary_label.setStyleSheet("color: #555; font-size: 9pt;")
+        self.summary_label.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
         layout.addWidget(self.summary_label)
         self.range_spin.valueChanged.connect(self._update_plot)
         self.bins_spin.valueChanged.connect(self._update_plot)

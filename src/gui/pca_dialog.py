@@ -22,6 +22,7 @@ from PyQt6.QtCore import Qt
 
 from models.standard_columns import StandardColumns
 from gui.base_plot_dialog import BasePlotDialog
+from gui.ui_theme import CAPTION_PT
 
 
 # ── 아이콘 헬퍼 ─────────────────────────────────────────────────────────────
@@ -163,7 +164,7 @@ class PCADialog(BasePlotDialog):
                 sample_preview += f', … (+{len(self.sample_cols)-4})'
             lbl = QLabel(sample_preview)
             lbl.setWordWrap(True)
-            lbl.setStyleSheet("color: #555; font-size: 10px;")
+            lbl.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
             info_layout.addRow("Columns:", lbl)
         layout.addWidget(info_group)
 

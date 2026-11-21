@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from models.data_models import Dataset
+from gui.ui_theme import CAPTION_PT
 
 
 class GOFilterDialog(QDialog):
@@ -117,13 +118,13 @@ class GOFilterDialog(QDialog):
         
         # Preset buttons
         preset_label = QLabel("Quick presets:")
-        preset_label.setStyleSheet("color: #666; font-size: 9pt; margin-top: 5px;")
+        preset_label.setStyleSheet(f"color: #666; font-size: {CAPTION_PT}pt; margin-top: 5px;")
         layout.addWidget(preset_label)
         layout.addLayout(preset_layout)
         
         # Scientific notation 안내
         info_label = QLabel("💡 Supports scientific notation (e.g., 1e-5 = 0.00001)")
-        info_label.setStyleSheet("color: #666; font-size: 9pt; font-style: italic;")
+        info_label.setStyleSheet(f"color: #666; font-size: {CAPTION_PT}pt; font-style: italic;")
         layout.addWidget(info_label)
         
         # FDR 필터 활성화 체크박스

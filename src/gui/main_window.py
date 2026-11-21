@@ -25,6 +25,7 @@ import pandas as pd
 from core.fsm import FSM, State, Event
 from core.logger import QtLogHandler, LogBuffer, get_audit_logger
 from gui.filter_panel import FilterPanel
+from gui.ui_theme import CAPTION_PT, PANEL_TITLE_PT, ACTIVITY_BAR_ICON_PX
 from gui.dataset_tree_panel import DatasetTreePanel
 from gui.comparison_panel import ComparisonPanel
 from gui.visualization_dialog import VolcanoPlotWidget, VolcanoPlotDialog, HeatmapWidget, HeatmapDialog, PadjHistogramDialog, DotPlotDialog
@@ -243,7 +244,7 @@ class MainWindow(QMainWindow):
         tree_header_layout = QHBoxLayout(tree_header)
         tree_header_layout.setContentsMargins(6, 3, 3, 3)
         tree_title = QLabel("Datasets")
-        tree_title.setStyleSheet("font-weight:bold; font-size:11px;")
+        tree_title.setStyleSheet(f"font-weight:bold; font-size:{PANEL_TITLE_PT}pt;")
         tree_header_layout.addWidget(tree_title)
         tree_container_layout.addWidget(tree_header)
 
@@ -274,7 +275,7 @@ class MainWindow(QMainWindow):
         func_header_layout = QHBoxLayout(func_header)
         func_header_layout.setContentsMargins(6, 3, 3, 3)
         func_title = QLabel("Filter / Compare")
-        func_title.setStyleSheet("font-weight:bold; font-size:11px;")
+        func_title.setStyleSheet(f"font-weight:bold; font-size:{PANEL_TITLE_PT}pt;")
         func_header_layout.addWidget(func_title)
         func_container_layout.addWidget(func_header)
 
@@ -355,7 +356,7 @@ class MainWindow(QMainWindow):
         # 빈 placeholder 위젯으로 초기화
         _dock_placeholder = QLabel("No plot settings")
         _dock_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        _dock_placeholder.setStyleSheet("color: grey; font-size: 11px;")
+        _dock_placeholder.setStyleSheet(f"color: grey; font-size: {CAPTION_PT}pt;")
         self.plot_settings_dock.setWidget(_dock_placeholder)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.plot_settings_dock)
         self.plot_settings_dock.hide()
@@ -3131,7 +3132,7 @@ class MainWindow(QMainWindow):
                 background: transparent;
                 border: none;
                 color: #555;
-                font-size: 18px;
+                font-size: %spx;
                 border-radius: 4px;
                 padding: 6px 4px;
             }
@@ -3144,7 +3145,7 @@ class MainWindow(QMainWindow):
                 color: #005a9e;
                 border-left: 2px solid #0078d4;
             }
-        """)
+        """ % ACTIVITY_BAR_ICON_PX)
         bar_layout = QVBoxLayout(bar)
         bar_layout.setContentsMargins(2, 6, 2, 6)
         bar_layout.setSpacing(4)
