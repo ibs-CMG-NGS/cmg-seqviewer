@@ -2098,22 +2098,25 @@ class MainWindow(QMainWindow):
             return
         
         # Wide format으로 병합
-        # 1. 모든 유전자의 gene_id와 symbol 매핑 수집
-        gene_mapping = {}  # {identifier: {'gene_id': ..., 'symbol': ...}}
-        
-        for dataset_name, df in dataset_dfs.items():
-            for idx, row in df.iterrows():
-                gene_id = row.get('gene_id', '')
-                symbol = row.get('symbol', '')
-                
-                # 실제로 값이 있는 것을 기준으로 식별자 결정
-                identifier = symbol if symbol else gene_id
-                
-                if identifier and identifier not in gene_mapping:
-                    gene_mapping[identifier] = {
-                        'gene_id': gene_id if gene_id else '',
-                        'symbol': symbol if symbol else ''
-                    }
+        # 1. 모든 유전자의 gene_id와 symbol 매핑 수집 (행별 .iterrows() 대신
+        #    전체를 한 번에 concat 후 벡터화된 연산으로 처리 — 데이터셋/유전자가
+        #    많을수록 체감되는 O(rows) 파이썬 루프를 없앤다)
+        combined = pd.concat(
+            [df[['gene_id', 'symbol']] for df in dataset_dfs.values()],
+            ignore_index=True,
+        )
+        # 실제로 값이 있는 것을 기준으로 식별자 결정: symbol 우선, 없으면 gene_id
+        has_symbol = combined['symbol'].astype(bool)
+        combined = combined.assign(
+            identifier=combined['symbol'].where(has_symbol, combined['gene_id'])
+        )
+        combined = combined[combined['identifier'].astype(bool)]
+        combined = combined.drop_duplicates(subset='identifier', keep='first')
+        gene_mapping = (  # {identifier: {'gene_id': ..., 'symbol': ...}}
+            combined.set_index('identifier')[['gene_id', 'symbol']]
+            .fillna('')
+            .to_dict('index')
+        )
         
         # 2. 결과 DataFrame 생성 (gene_list 입력 순서 기준으로 정렬)
         result_rows = []
@@ -2612,22 +2615,25 @@ class MainWindow(QMainWindow):
             genes_to_show = all_genes
         
         # Wide format으로 병합
-        # 1. 모든 유전자의 gene_id와 symbol 매핑 수집
-        gene_mapping = {}  # {identifier: {'gene_id': ..., 'symbol': ...}}
-        
-        for dataset_name, df in dataset_dfs.items():
-            for idx, row in df.iterrows():
-                gene_id = row.get('gene_id', '')
-                symbol = row.get('symbol', '')
-                
-                # 실제로 값이 있는 것을 기준으로 식별자 결정
-                identifier = symbol if symbol else gene_id
-                
-                if identifier and identifier not in gene_mapping:
-                    gene_mapping[identifier] = {
-                        'gene_id': gene_id if gene_id else '',
-                        'symbol': symbol if symbol else ''
-                    }
+        # 1. 모든 유전자의 gene_id와 symbol 매핑 수집 (행별 .iterrows() 대신
+        #    전체를 한 번에 concat 후 벡터화된 연산으로 처리 — 데이터셋/유전자가
+        #    많을수록 체감되는 O(rows) 파이썬 루프를 없앤다)
+        combined = pd.concat(
+            [df[['gene_id', 'symbol']] for df in dataset_dfs.values()],
+            ignore_index=True,
+        )
+        # 실제로 값이 있는 것을 기준으로 식별자 결정: symbol 우선, 없으면 gene_id
+        has_symbol = combined['symbol'].astype(bool)
+        combined = combined.assign(
+            identifier=combined['symbol'].where(has_symbol, combined['gene_id'])
+        )
+        combined = combined[combined['identifier'].astype(bool)]
+        combined = combined.drop_duplicates(subset='identifier', keep='first')
+        gene_mapping = (  # {identifier: {'gene_id': ..., 'symbol': ...}}
+            combined.set_index('identifier')[['gene_id', 'symbol']]
+            .fillna('')
+            .to_dict('index')
+        )
         
         # 2. 결과 DataFrame 생성
         result_rows = []

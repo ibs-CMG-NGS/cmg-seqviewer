@@ -166,7 +166,7 @@ class GODotPlotDialog(BasePlotDialog):
 
     def _on_figure_size_changed(self):
         self.figure.set_size_inches(self.width_spin.value(), self.height_spin.value())
-        self.canvas.draw()
+        self.canvas.draw_idle()
 
     def _get_filtered_data(self) -> pd.DataFrame:
         return self.df.copy()

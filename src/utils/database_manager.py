@@ -976,6 +976,11 @@ class DatabaseManager:
             self.logger.error(f"Failed to save metadata: {e}")
             raise
 
+    # significant_genes 계산 기준 버전. 기준식이 또 바뀌면 이 값을 올려서
+    # PreloadedDatasetMetadata.sig_genes_criteria_version < 이 값인 데이터셋만
+    # 다시 스캔하게 한다.
+    _SIG_GENES_CRITERIA_VERSION = 1
+
     def _migrate_significant_genes(self):
         """
         기존 데이터셋의 significant_genes를 새 기준으로 소급 재계산.
@@ -984,7 +989,12 @@ class DatabaseManager:
         신버전 기준: padj < 0.05  AND  |log2FC| > 1
 
         log2fc 컬럼이 없는 데이터셋은 건드리지 않음.
-        변경이 발생한 경우에만 metadata.json 저장.
+
+        이미 현재 기준(_SIG_GENES_CRITERIA_VERSION)으로 확인된 데이터셋은
+        sig_genes_criteria_version 플래그로 건너뛴다 — 이 플래그가 없던 시절에는
+        매 앱 실행마다 모든 DE 데이터셋의 parquet 전체를 다시 읽어 2개 컬럼만
+        재확인했는데, 누적형 공유 DB에서는 데이터셋이 쌓일수록 시작 시간이
+        느려지는 원인이었다. 필요한 2개 컬럼만 읽어 1회성 비용도 줄인다.
         """
         updated_count = 0
         # 소스 디렉토리별로 변경 여부 추적
@@ -992,6 +1002,8 @@ class DatabaseManager:
 
         for meta in self.metadata_list:
             if meta.dataset_type != DatasetType.DIFFERENTIAL_EXPRESSION:
+                continue
+            if meta.sig_genes_criteria_version >= self._SIG_GENES_CRITERIA_VERSION:
                 continue
 
             source_dir = self._file_source_dirs.get(meta.file_path)
@@ -1003,13 +1015,17 @@ class DatabaseManager:
                 continue
 
             try:
-                df = pd.read_parquet(parquet_path, columns=None)
+                import pyarrow.parquet as pq
+                available = set(pq.ParquetFile(parquet_path).schema_arrow.names)
+                if 'log2fc' not in available or 'adj_pvalue' not in available:
+                    # 재계산에 필요한 컬럼이 없어 소급 적용 불가 — 그래도 앱을 열 때마다
+                    # 다시 스캔하지 않도록 "확인 완료"로 표시해둔다.
+                    meta.sig_genes_criteria_version = self._SIG_GENES_CRITERIA_VERSION
+                    updated_count += 1
+                    dirty_source_dirs.add(source_dir)
+                    continue
 
-                # log2fc 컬럼 없으면 재계산 불가 → 스킵
-                if 'log2fc' not in df.columns:
-                    continue
-                if 'adj_pvalue' not in df.columns:
-                    continue
+                df = pd.read_parquet(parquet_path, columns=['log2fc', 'adj_pvalue'])
 
                 padj_ok = pd.to_numeric(df['adj_pvalue'], errors='coerce') < 0.05
                 lfc_ok  = pd.to_numeric(df['log2fc'],     errors='coerce').abs() > 1
@@ -1020,8 +1036,9 @@ class DatabaseManager:
                         f"[migrate] {meta.alias}: sig_genes {meta.significant_genes} → {new_sig}"
                     )
                     meta.significant_genes = new_sig
-                    updated_count += 1
-                    dirty_source_dirs.add(source_dir)
+                meta.sig_genes_criteria_version = self._SIG_GENES_CRITERIA_VERSION
+                updated_count += 1
+                dirty_source_dirs.add(source_dir)
 
             except Exception as e:
                 self.logger.warning(f"[migrate] Could not process {meta.file_path}: {e}")

@@ -227,29 +227,35 @@ class Dataset:
         """
         if self.dataframe is None:
             return pd.DataFrame()
-        
-        filtered = self.dataframe.copy()
-        
+
+        # boolean-mask 인덱싱(filtered[...])은 매번 새 DataFrame을 만들어내므로,
+        # 조건이 하나라도 걸리면 그 시점에 이미 self.dataframe과 분리된다. 아래서
+        # self.dataframe과 같은 객체가 그대로 남는 경우(= 걸린 조건이 없음)에만
+        # 끝에서 한 번 복사해, 매 호출마다 전체를 선복사하던 낭비를 없앤다.
+        filtered = self.dataframe
+
         # Differential Expression 필터 (표준 컬럼명 직접 사용)
         if self.dataset_type == DatasetType.DIFFERENTIAL_EXPRESSION:
             if 'adj_pvalue_max' in filters:
                 if 'adj_pvalue' in filtered.columns:
                     filtered = filtered[filtered['adj_pvalue'] <= filters['adj_pvalue_max']]
-            
+
             if 'log2fc_min' in filters:
                 if 'log2fc' in filtered.columns:
                     filtered = filtered[abs(filtered['log2fc']) >= filters['log2fc_min']]
-            
+
             if 'gene_list' in filters and filters['gene_list']:
                 if 'gene_id' in filtered.columns:
                     filtered = filtered[filtered['gene_id'].isin(filters['gene_list'])]
-        
+
         # GO Analysis 필터 (표준 컬럼명 직접 사용)
         elif self.dataset_type == DatasetType.GO_ANALYSIS:
             if 'fdr_max' in filters:
                 if 'fdr' in filtered.columns:
                     filtered = filtered[filtered['fdr'] <= filters['fdr_max']]
-        
+
+        if filtered is self.dataframe:
+            filtered = filtered.copy()
         return filtered
     
     def get_genes(self, filters: Optional[Dict] = None) -> List[str]:
@@ -467,6 +473,11 @@ class PreloadedDatasetMetadata:
     row_count: int = 0                   # 행 개수
     gene_count: int = 0                  # 유전자 개수
     significant_genes: int = 0           # 유의미한 유전자 수 (padj<0.05)
+    sig_genes_criteria_version: int = 0  # significant_genes 계산 기준 버전(마이그레이션 완료 표시).
+                                          # 0 = 아직 현재 기준으로 재계산 안 됨(구버전 또는 미도입 시점
+                                          # 데이터). database_manager._migrate_significant_genes가 이
+                                          # 값으로 "이미 확인함"을 판단해, 매 실행마다 전체 parquet을
+                                          # 다시 읽지 않는다.
     cell_type_count: int = 0             # expression_summary/distribution: 세포타입 수
     sample_count: int = 0                # expression_distribution: sample/replicate 수
     
@@ -506,6 +517,7 @@ class PreloadedDatasetMetadata:
             'row_count': int(self.row_count),
             'gene_count': int(self.gene_count),
             'significant_genes': int(self.significant_genes),
+            'sig_genes_criteria_version': int(self.sig_genes_criteria_version),
             'cell_type_count': int(self.cell_type_count),
             'sample_count': int(self.sample_count),
             'import_date': self.import_date,
@@ -538,6 +550,7 @@ class PreloadedDatasetMetadata:
             row_count=data.get('row_count', 0),
             gene_count=data.get('gene_count', 0),
             significant_genes=data.get('significant_genes', 0),
+            sig_genes_criteria_version=data.get('sig_genes_criteria_version', 0),
             cell_type_count=data.get('cell_type_count', 0),
             sample_count=data.get('sample_count', 0),
             import_date=data.get('import_date', ''),

@@ -19,7 +19,14 @@ def render_multi_group_heatmap(df, params):
             group_colors({g:hex}), cmap, linkage, metric, cluster_rows(bool),
             cluster_cols(bool), cut(bool), k(int), z_auto(bool), z_min, z_max,
             show_gene_labels(bool), gene_fontsize, show_col_labels(bool),
-            fig_width, fig_height, title
+            fig_width, fig_height, title,
+            precomputed_row_linkage(optional scipy linkage matrix) — row 구성/metric/
+            method이 그대로인 재그리기(스타일/라벨만 변경)에서 호출측이 이전 결과를
+            넘기면 pdist+linkage 재계산(가장 비싼 부분)을 건너뛴다.
+
+    반환 info 에는 실제 사용된(또는 새로 계산된) row linkage가 'row_linkage' 로
+    담겨 돌아오므로, 호출측은 이를 캐시했다가 다음 호출의 precomputed_row_linkage로
+    재사용할 수 있다.
     """
     import matplotlib
     import matplotlib.pyplot as plt
@@ -121,9 +128,16 @@ def render_multi_group_heatmap(df, params):
                      'n_excluded_flat': n_excluded_flat}
 
     will_cluster_rows = do_cluster_rows and len(mat_z) >= 2
+    precomputed = params.get('precomputed_row_linkage')
     if will_cluster_rows:
-        row_dist = _sc_pdist(mat_z.values, metric=metric)
-        row_linkage_arr = _sc_linkage(row_dist, method=linkage)
+        if precomputed is not None:
+            # 호출측이 캐시해둔 linkage 재사용 — row 구성/metric/method가 바뀌지
+            # 않았다면(스타일/라벨만 바뀐 재그리기) pdist+linkage(가장 비싼 부분)를
+            # 건너뛴다.
+            row_linkage_arr = precomputed
+        else:
+            row_dist = _sc_pdist(mat_z.values, metric=metric)
+            row_linkage_arr = _sc_linkage(row_dist, method=linkage)
         if do_cut:
             clust_labels = _sc_fcluster(row_linkage_arr, k, criterion='maxclust')
             k_actual = len(set(clust_labels.tolist()))
@@ -177,4 +191,5 @@ def render_multi_group_heatmap(df, params):
 
     return cg.figure, {'cluster_gene_lists': cluster_gene_lists,
                        'cluster_colors': cluster_colors,
-                       'n_excluded_flat': n_excluded_flat}
+                       'n_excluded_flat': n_excluded_flat,
+                       'row_linkage': row_linkage_arr}

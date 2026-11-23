@@ -295,7 +295,7 @@ class MAPlotDialog(BasePlotDialog):
         self.fig_height = self.height_spin.value()
         self._saved_settings.update({'fig_width': self.fig_width, 'fig_height': self.fig_height})
         self.figure.set_size_inches(self.fig_width, self.fig_height)
-        self.canvas.draw()
+        self.canvas.draw_idle()
 
     def _on_annot_mode_changed(self):
         idx = self.annot_mode_combo.currentIndex()

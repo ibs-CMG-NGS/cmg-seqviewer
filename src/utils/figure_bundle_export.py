@@ -204,40 +204,44 @@ def _gene_bar_long(df: pd.DataFrame, params: Mapping[str, Any]) -> pd.DataFrame:
     gene_col = params.get("gene_col") or next(
         (c for c in ("symbol", "gene_id") if c in df.columns), df.columns[0])
     groups = params.get("sample_groups") or {}
-    rows = []
     if groups:
-        for _, row in df.iterrows():
-            for group, cols in groups.items():
-                for col in cols:
-                    if col in df.columns:
-                        rows.append({"symbol": row[gene_col], "group": group,
-                                     "value": row[col]})
+        parts = []
+        for group, cols in groups.items():
+            value_cols = [c for c in cols if c in df.columns]
+            if not value_cols:
+                continue
+            melted = df.melt(id_vars=[gene_col], value_vars=value_cols,
+                              var_name="_col", value_name="value")
+            melted["group"] = group
+            parts.append(melted[[gene_col, "group", "value"]])
+        out = (pd.concat(parts, ignore_index=True) if parts
+               else pd.DataFrame(columns=[gene_col, "group", "value"]))
     else:
-        for _, row in df.iterrows():
-            for col in df.columns:
-                if col == gene_col or not pd.api.types.is_numeric_dtype(df[col]):
-                    continue
-                rows.append({"symbol": row[gene_col], "group": col,
-                             "value": row[col]})
-    return pd.DataFrame(rows)
+        value_cols = [c for c in df.columns
+                      if c != gene_col and pd.api.types.is_numeric_dtype(df[c])]
+        out = df.melt(id_vars=[gene_col], value_vars=value_cols,
+                      var_name="group", value_name="value")
+    return out.rename(columns={gene_col: "symbol"})
 
 
 def _composition_long(df: pd.DataFrame) -> pd.DataFrame:
     if "cell_type" not in df.columns:
         return df
     mean_cols = [c for c in df.columns if str(c).startswith("PropMean.")]
-    rows = []
     if mean_cols:
-        for _, row in df.iterrows():
-            for col in mean_cols:
-                rows.append({"category": row["cell_type"],
-                             "part": str(col).split("PropMean.", 1)[1],
-                             "count": row[col]})
+        # "part" 라벨(PropMean. 접두사 제거)은 컬럼명 하나당 한 번만 정해지면 되므로,
+        # melt 전에 컬럼명 자체를 바꿔둔다 — 행마다 같은 split을 반복하지 않는다.
+        rename_map = {c: str(c).split("PropMean.", 1)[1] for c in mean_cols}
+        out = df.rename(columns=rename_map).melt(
+            id_vars=["cell_type"], value_vars=list(rename_map.values()),
+            var_name="part", value_name="count")
     elif "prop_ratio" in df.columns:
-        for _, row in df.iterrows():
-            rows.append({"category": row["cell_type"], "part": "PropRatio",
-                         "count": row["prop_ratio"]})
-    return pd.DataFrame(rows)
+        out = (df[["cell_type", "prop_ratio"]]
+               .rename(columns={"prop_ratio": "count"})
+               .assign(part="PropRatio"))
+    else:
+        return pd.DataFrame(columns=["category", "part", "count"])
+    return out.rename(columns={"cell_type": "category"})[["category", "part", "count"]]
 
 
 def _annotation_long(df: pd.DataFrame) -> pd.DataFrame:

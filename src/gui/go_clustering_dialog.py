@@ -38,6 +38,7 @@ from scipy.spatial import ConvexHull
 import pandas as pd
 import numpy as np
 import networkx as nx
+import itertools
 from math import ceil, sqrt
 
 from utils.go_clustering import GOClustering
@@ -1074,18 +1075,19 @@ class GOClusteringDialog(QDialog):
                 break
         
         if gene_col:
-            for i, row1 in self.clustered_df.iterrows():
-                genes1 = set(str(row1[gene_col]).split('/'))
-                for j, row2 in self.clustered_df.iterrows():
-                    if i >= j:
-                        continue
-                    genes2 = set(str(row2[gene_col]).split('/'))
-                    intersection = len(genes1 & genes2)
-                    union = len(genes1 | genes2)
-                    if union > 0:
-                        similarity = intersection / union
-                        if similarity > 0.3:
-                            G.add_edge(i, j, weight=similarity)
+            # 각 row의 gene set을 한 번만 미리 만들어두고(이전엔 중첩 .iterrows()마다
+            # 매번 다시 split), 모든 쌍을 한 번씩만 순회한다.
+            gene_sets = {
+                idx: set(str(val).split('/'))
+                for idx, val in self.clustered_df[gene_col].items()
+            }
+            for i, j in itertools.combinations(gene_sets.keys(), 2):
+                genes1, genes2 = gene_sets[i], gene_sets[j]
+                union = len(genes1 | genes2)
+                if union > 0:
+                    similarity = len(genes1 & genes2) / union
+                    if similarity > 0.3:
+                        G.add_edge(i, j, weight=similarity)
         
         self.network_graph = G
         

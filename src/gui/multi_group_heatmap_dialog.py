@@ -37,6 +37,7 @@ from PyQt6.QtGui import QColor as _QColor, QPixmap as _QPixmap, QIcon as _QIcon
 from models.data_models import Dataset, NormalizationType
 from gui.base_plot_dialog import BasePlotDialog
 from gui.ui_theme import CAPTION_PT
+from gui.busy_cursor import busy_cursor
 from utils.export_paths import remembered_save_path
 
 
@@ -123,6 +124,12 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
         # 그룹(색 블록) 표시 순서 — 기본은 감지된 순서, Display 패널에서 드래그로 재배치 가능.
         # 컬럼 클러스터링(cluster_cols)이 꺼져 있을 때만 실제로 컬럼 순서에 반영된다.
         self._group_order: list = list(self.sample_groups.keys())
+
+        # row linkage 캐시: 색상/폰트/라벨 같은 순수 스타일 재그리기는 세포 구성/거리
+        # 계산에 영향이 없으므로, 같은 클러스터링 입력(_linkage_cache_key)일 때
+        # pdist+linkage(가장 비싼 부분)를 다시 계산하지 않고 재사용한다.
+        self._linkage_cache_key: Optional[tuple] = None
+        self._linkage_cache_value = None
 
         super().__init__(f"Multi-Group Heatmap — {dataset.name}", parent, figsize=(14, 10))
         self._update_plot()
@@ -737,6 +744,24 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
 
     # ── Plot ──────────────────────────────────────────────────────────────
 
+    def _linkage_cache_key_for(self, render_df, sample_cols, plot_params) -> Optional[tuple]:
+        """클러스터링 결과를 좌우하는 입력만으로 캐시 키를 만든다.
+
+        색상/폰트/라벨/figure 크기 등 순수 스타일 파라미터는 일부러 제외한다 —
+        그런 값만 바뀐 재그리기에서는 이 키가 그대로 유지되어 비싼 pdist+linkage를
+        건너뛰게 하는 것이 이 캐시의 목적이다. row 개수가 큰 입력에서 전체 값을
+        튜플로 담는 대신 바이트 해시로 압축해 키 자체의 계산/보관 비용을 낮춘다.
+        """
+        if not plot_params.get('cluster_rows'):
+            return None
+        mat_bytes = render_df[sample_cols].to_numpy(dtype=float, copy=False).tobytes()
+        return (
+            hash(mat_bytes),
+            render_df.shape,
+            plot_params.get('metric'),
+            plot_params.get('linkage'),
+        )
+
     def _do_plot(self):
         self.figure.clear()
         try:
@@ -756,8 +781,16 @@ class MultiGroupHeatmapDialog(BasePlotDialog):
             self.filter_info_label.setText(str(n_genes))
 
             from plots.multi_group_heatmap import render_multi_group_heatmap
-            fig, info = render_multi_group_heatmap(
-                render_df, self._plot_params(sample_cols, n_genes))
+            plot_params = self._plot_params(sample_cols, n_genes)
+            cache_key = self._linkage_cache_key_for(render_df, sample_cols, plot_params)
+            if cache_key is not None and cache_key == self._linkage_cache_key:
+                plot_params['precomputed_row_linkage'] = self._linkage_cache_value
+
+            with busy_cursor():
+                fig, info = render_multi_group_heatmap(render_df, plot_params)
+
+            self._linkage_cache_key = cache_key
+            self._linkage_cache_value = info.get('row_linkage') if cache_key is not None else None
 
             # correlation/cosine 클러스터링 시 분산이 0인(=상수 발현) 유전자는 그 metric에서
             # 정의되지 않아 제외된다 — 조용히 사라지지 않도록 표시 개수에 반영한다.

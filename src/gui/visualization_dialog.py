@@ -1800,7 +1800,7 @@ class DotPlotDialog(BasePlotDialog):
         self._saved_settings['fig_height'] = height
 
         self.figure.set_size_inches(width, height)
-        self.canvas.draw()
+        self.canvas.draw_idle()
 
     # ── Plot ──────────────────────────────────────────────────────────────
 

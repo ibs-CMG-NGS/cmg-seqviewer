@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 import pandas as pd
 from PyQt6.QtCore import QObject, pyqtSignal, Qt
+from PyQt6.QtWidgets import QApplication
 
 from core.fsm import FSM, State, Event
 from core.logger import get_audit_logger
@@ -18,7 +19,7 @@ from models.standard_columns import StandardColumns
 from utils.data_loader import DataLoader
 from utils.statistics import StatisticalAnalyzer
 from services.filter_engine import FilterEngine
-from gui.workers import DataLoadWorker, FilterWorker, AnalysisWorker
+from gui.busy_cursor import busy_cursor as _busy_cursor
 
 
 class MainPresenter(QObject):
@@ -135,26 +136,33 @@ class MainPresenter(QObject):
 
         def column_mapper_callback(df, dataset_type, auto_mapping):
             from gui.column_mapper_dialog import ColumnMapperDialog
-            dialog = ColumnMapperDialog(df, dataset_type, auto_mapping, self.view)
-            if dialog.exec():
-                mapping = dialog.get_mapping()
-                if dialog.should_save_mapping():
-                    self.data_loader.save_custom_mapping(dataset_type, mapping)
-                    self.logger.debug("User mapping saved for future use")
-                return mapping
-            return None
+            # load_any_dataset()은 _busy_cursor() 안에서 호출되므로, 사용자가
+            # 실제로 조작해야 하는 이 모달 동안만 모래시계 커서를 잠깐 풀어준다.
+            QApplication.restoreOverrideCursor()
+            try:
+                dialog = ColumnMapperDialog(df, dataset_type, auto_mapping, self.view)
+                if dialog.exec():
+                    mapping = dialog.get_mapping()
+                    if dialog.should_save_mapping():
+                        self.data_loader.save_custom_mapping(dataset_type, mapping)
+                        self.logger.debug("User mapping saved for future use")
+                    return mapping
+                return None
+            finally:
+                QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
         try:
             # 파일 -> Dataset 판별/로딩 자체는 CLI와 공유하는 단일 진실원천
             # (utils.dataset_detection.load_any_dataset) — GUI는 그 결과를 받아
             # 탭/시그널 갱신만 한다.
             from utils.dataset_detection import load_any_dataset
-            dataset = load_any_dataset(
-                Path(file_path), self.data_loader, name=final_name,
-                dataset_type_hint=dataset_type_hint,
-                column_mapper_callback=column_mapper_callback,
-                logger=self.logger,
-            )
+            with _busy_cursor():
+                dataset = load_any_dataset(
+                    Path(file_path), self.data_loader, name=final_name,
+                    dataset_type_hint=dataset_type_hint,
+                    column_mapper_callback=column_mapper_callback,
+                    logger=self.logger,
+                )
             self._store_and_signal_dataset(dataset, start_time)
 
         except Exception as e:
@@ -267,142 +275,143 @@ class MainPresenter(QObject):
         )
         
         try:
-            # 필터링 모드에 따라 다르게 처리
-            if criteria.mode == FilterMode.COLUMN_SUBSET:
-                cols = criteria.subset_columns or []
-                if not cols:
-                    self.error_occurred.emit("No columns selected")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
-                filtered_df = self._subset_columns(cols)
-                n_keep = filtered_df.shape[1]
-                n_all = self.current_dataset.dataframe.shape[1]
-                tab_name = f"Columns: {n_keep} of {n_all}"
+            with _busy_cursor():
+                # 필터링 모드에 따라 다르게 처리
+                if criteria.mode == FilterMode.COLUMN_SUBSET:
+                    cols = criteria.subset_columns or []
+                    if not cols:
+                        self.error_occurred.emit("No columns selected")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
+                    filtered_df = self._subset_columns(cols)
+                    n_keep = filtered_df.shape[1]
+                    n_all = self.current_dataset.dataframe.shape[1]
+                    tab_name = f"Columns: {n_keep} of {n_all}"
 
-            elif criteria.mode == FilterMode.KEYWORD:
-                kw = (criteria.search_keyword or "").strip()
-                if not kw:
-                    self.error_occurred.emit("Search keyword is empty")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
-                col = criteria.search_column or self._keyword_search_column()
-                filtered_df = self._filter_by_keyword(kw, col)
-                where = f" in {col}" if col else ""
-                tab_name = f"Search: \"{kw}\"{where} ({len(filtered_df)})"
+                elif criteria.mode == FilterMode.KEYWORD:
+                    kw = (criteria.search_keyword or "").strip()
+                    if not kw:
+                        self.error_occurred.emit("Search keyword is empty")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
+                    col = criteria.search_column or self._keyword_search_column()
+                    filtered_df = self._filter_by_keyword(kw, col)
+                    where = f" in {col}" if col else ""
+                    tab_name = f"Search: \"{kw}\"{where} ({len(filtered_df)})"
 
-            elif criteria.mode == FilterMode.GENE_LIST:
-                # GO Term ID 모드 (term_id_list가 있을 때)
-                if criteria.term_id_list:
-                    filtered_df = self._filter_go_by_term_ids(criteria.term_id_list)
-                    tab_name = f"Filtered: GO Term IDs ({len(criteria.term_id_list)} terms)"
+                elif criteria.mode == FilterMode.GENE_LIST:
+                    # GO Term ID 모드 (term_id_list가 있을 때)
+                    if criteria.term_id_list:
+                        filtered_df = self._filter_go_by_term_ids(criteria.term_id_list)
+                        tab_name = f"Filtered: GO Term IDs ({len(criteria.term_id_list)} terms)"
 
-                # Gene Symbol/ID 모드
-                elif criteria.gene_list:
-                    filtered_df = self._filter_by_gene_list(criteria.gene_list)
-                    if self.current_dataset.dataset_type == DatasetType.GO_ANALYSIS:
-                        tab_name = f"Filtered: Gene Symbols ({len(criteria.gene_list)} genes)"
-                    else:
-                        tab_name = f"Filtered: Gene List ({len(criteria.gene_list)} genes)"
-
-                else:
-                    self.error_occurred.emit("Gene list is empty")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
-                
-            else:  # FilterMode.STATISTICAL
-                # Statistical 모드 - 데이터셋 타입에 따라 다르게 처리
-                dataset_type = self.current_dataset.dataset_type
-                
-                if dataset_type == DatasetType.DIFFERENTIAL_EXPRESSION:
-                    # DE 데이터: adj_pvalue와 log2fc 사용
-                    filtered_df = self._filter_by_statistics(
-                        adj_pvalue_max=criteria.adj_pvalue_max,
-                        log2fc_min=criteria.log2fc_min,
-                        fdr_max=None,  # DE에서는 사용 안함
-                        regulation_direction=criteria.regulation_direction,
-                    )
-                    tab_name = f"Filtered: p≤{criteria.adj_pvalue_max:.3g}, |FC|≥{criteria.log2fc_min:.3g}"
-                    if criteria.regulation_direction != "both":
-                        tab_name += f" ({criteria.regulation_direction.capitalize()})"
-                
-                elif dataset_type == DatasetType.GO_ANALYSIS:
-                    # GO 데이터: fdr, ontology, direction 사용
-                    filtered_df = self._filter_by_statistics(
-                        adj_pvalue_max=None,  # GO에서는 사용 안함
-                        log2fc_min=None,      # GO에서는 사용 안함
-                        fdr_max=criteria.fdr_max,
-                        ontology=criteria.ontology,
-                        go_direction=criteria.go_direction,
-                        fold_enrichment_min=getattr(criteria, 'fold_enrichment_min', 0.0),
-                        min_gene_count=getattr(criteria, 'go_min_gene_count', 0),
-                    )
-                    # 탭 이름에 필터 정보 포함 (유효숫자 줄이기)
-                    filters = []
-                    if criteria.fdr_max is not None:
-                        # FDR 값을 과학적 표기법 또는 적절한 자릿수로 표시
-                        if criteria.fdr_max < 0.001:
-                            filters.append(f"FDR≤{criteria.fdr_max:.1e}")
+                    # Gene Symbol/ID 모드
+                    elif criteria.gene_list:
+                        filtered_df = self._filter_by_gene_list(criteria.gene_list)
+                        if self.current_dataset.dataset_type == DatasetType.GO_ANALYSIS:
+                            tab_name = f"Filtered: Gene Symbols ({len(criteria.gene_list)} genes)"
                         else:
-                            filters.append(f"FDR≤{criteria.fdr_max:.3f}")
-                    if criteria.ontology != "All":
-                        filters.append(criteria.ontology)
-                    if criteria.go_direction != "All":
-                        filters.append(criteria.go_direction)
-                    tab_name = f"Filtered: {', '.join(filters)}"
+                            tab_name = f"Filtered: Gene List ({len(criteria.gene_list)} genes)"
 
-                elif dataset_type == DatasetType.MULTI_GROUP:
-                    # Multi-Group 데이터: padj와 baseMean 사용
-                    filtered_df = self._filter_mg_by_statistics(
-                        padj_max=criteria.mg_padj_max,
-                        basemean_min=criteria.mg_basemean_min,
-                    )
-                    tab_name = f"Filtered: padj≤{criteria.mg_padj_max:.3g}, baseMean≥{criteria.mg_basemean_min:.3g}"
+                    else:
+                        self.error_occurred.emit("Gene list is empty")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
+                
+                else:  # FilterMode.STATISTICAL
+                    # Statistical 모드 - 데이터셋 타입에 따라 다르게 처리
+                    dataset_type = self.current_dataset.dataset_type
+                
+                    if dataset_type == DatasetType.DIFFERENTIAL_EXPRESSION:
+                        # DE 데이터: adj_pvalue와 log2fc 사용
+                        filtered_df = self._filter_by_statistics(
+                            adj_pvalue_max=criteria.adj_pvalue_max,
+                            log2fc_min=criteria.log2fc_min,
+                            fdr_max=None,  # DE에서는 사용 안함
+                            regulation_direction=criteria.regulation_direction,
+                        )
+                        tab_name = f"Filtered: p≤{criteria.adj_pvalue_max:.3g}, |FC|≥{criteria.log2fc_min:.3g}"
+                        if criteria.regulation_direction != "both":
+                            tab_name += f" ({criteria.regulation_direction.capitalize()})"
+                
+                    elif dataset_type == DatasetType.GO_ANALYSIS:
+                        # GO 데이터: fdr, ontology, direction 사용
+                        filtered_df = self._filter_by_statistics(
+                            adj_pvalue_max=None,  # GO에서는 사용 안함
+                            log2fc_min=None,      # GO에서는 사용 안함
+                            fdr_max=criteria.fdr_max,
+                            ontology=criteria.ontology,
+                            go_direction=criteria.go_direction,
+                            fold_enrichment_min=getattr(criteria, 'fold_enrichment_min', 0.0),
+                            min_gene_count=getattr(criteria, 'go_min_gene_count', 0),
+                        )
+                        # 탭 이름에 필터 정보 포함 (유효숫자 줄이기)
+                        filters = []
+                        if criteria.fdr_max is not None:
+                            # FDR 값을 과학적 표기법 또는 적절한 자릿수로 표시
+                            if criteria.fdr_max < 0.001:
+                                filters.append(f"FDR≤{criteria.fdr_max:.1e}")
+                            else:
+                                filters.append(f"FDR≤{criteria.fdr_max:.3f}")
+                        if criteria.ontology != "All":
+                            filters.append(criteria.ontology)
+                        if criteria.go_direction != "All":
+                            filters.append(criteria.go_direction)
+                        tab_name = f"Filtered: {', '.join(filters)}"
 
-                elif dataset_type == DatasetType.COMPOSITION:
-                    # Cell-type composition: FDR 기준
-                    filtered_df = self._filter_composition_by_statistics(
-                        fdr_max=criteria.fdr_max)
-                    tab_name = f"Filtered: FDR≤{criteria.fdr_max:.3g}"
+                    elif dataset_type == DatasetType.MULTI_GROUP:
+                        # Multi-Group 데이터: padj와 baseMean 사용
+                        filtered_df = self._filter_mg_by_statistics(
+                            padj_max=criteria.mg_padj_max,
+                            basemean_min=criteria.mg_basemean_min,
+                        )
+                        tab_name = f"Filtered: padj≤{criteria.mg_padj_max:.3g}, baseMean≥{criteria.mg_basemean_min:.3g}"
 
-                elif dataset_type == DatasetType.EXPRESSION_SUMMARY:
-                    self.error_occurred.emit(
-                        "Expression summary supports Gene List / Keyword filtering "
-                        "only. Use the Gene List tab or the expression dialog's filters.")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
+                    elif dataset_type == DatasetType.COMPOSITION:
+                        # Cell-type composition: FDR 기준
+                        filtered_df = self._filter_composition_by_statistics(
+                            fdr_max=criteria.fdr_max)
+                        tab_name = f"Filtered: FDR≤{criteria.fdr_max:.3g}"
 
-                elif dataset_type == DatasetType.EXPRESSION_DISTRIBUTION:
-                    self.error_occurred.emit(
-                        "Expression distribution supports Gene List / Keyword "
-                        "filtering only. Use the Gene List tab or the distribution "
-                        "dialog's own filters.")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
+                    elif dataset_type == DatasetType.EXPRESSION_SUMMARY:
+                        self.error_occurred.emit(
+                            "Expression summary supports Gene List / Keyword filtering "
+                            "only. Use the Gene List tab or the expression dialog's filters.")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
 
-                elif dataset_type == DatasetType.ATAC_SEQ:
-                    # ATAC-seq: adj_pvalue, log2fc + ATAC 전용 필터
-                    filtered_df = self._filter_atac_by_statistics(
-                        adj_pvalue_max=criteria.adj_pvalue_max,
-                        log2fc_min=criteria.log2fc_min,
-                        regulation_direction=criteria.regulation_direction,
-                        atac_annotation=criteria.atac_annotation,
-                        atac_distance_max=criteria.atac_distance_max,
-                        atac_peak_width_min=criteria.atac_peak_width_min,
-                        atac_peak_width_max=criteria.atac_peak_width_max,
-                    )
-                    filters = [f"p≤{criteria.adj_pvalue_max:.3g}", f"|FC|≥{criteria.log2fc_min:.3g}"]
-                    if criteria.regulation_direction != "both":
-                        filters.append(criteria.regulation_direction.capitalize())
-                    if criteria.atac_annotation != "All":
-                        filters.append(criteria.atac_annotation)
-                    if criteria.atac_distance_max is not None:
-                        filters.append(f"TSS≤{criteria.atac_distance_max}bp")
-                    tab_name = f"Filtered: {', '.join(filters)}"
+                    elif dataset_type == DatasetType.EXPRESSION_DISTRIBUTION:
+                        self.error_occurred.emit(
+                            "Expression distribution supports Gene List / Keyword "
+                            "filtering only. Use the Gene List tab or the distribution "
+                            "dialog's own filters.")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
 
-                else:
-                    self.error_occurred.emit(f"Unsupported dataset type: {dataset_type.value}")
-                    self.fsm.trigger(Event.FILTER_FAILED)
-                    return
+                    elif dataset_type == DatasetType.ATAC_SEQ:
+                        # ATAC-seq: adj_pvalue, log2fc + ATAC 전용 필터
+                        filtered_df = self._filter_atac_by_statistics(
+                            adj_pvalue_max=criteria.adj_pvalue_max,
+                            log2fc_min=criteria.log2fc_min,
+                            regulation_direction=criteria.regulation_direction,
+                            atac_annotation=criteria.atac_annotation,
+                            atac_distance_max=criteria.atac_distance_max,
+                            atac_peak_width_min=criteria.atac_peak_width_min,
+                            atac_peak_width_max=criteria.atac_peak_width_max,
+                        )
+                        filters = [f"p≤{criteria.adj_pvalue_max:.3g}", f"|FC|≥{criteria.log2fc_min:.3g}"]
+                        if criteria.regulation_direction != "both":
+                            filters.append(criteria.regulation_direction.capitalize())
+                        if criteria.atac_annotation != "All":
+                            filters.append(criteria.atac_annotation)
+                        if criteria.atac_distance_max is not None:
+                            filters.append(f"TSS≤{criteria.atac_distance_max}bp")
+                        tab_name = f"Filtered: {', '.join(filters)}"
+
+                    else:
+                        self.error_occurred.emit(f"Unsupported dataset type: {dataset_type.value}")
+                        self.fsm.trigger(Event.FILTER_FAILED)
+                        return
             
             # 빈 결과 체크
             if filtered_df.empty:
