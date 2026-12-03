@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.5.1-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.5.2-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -32,7 +32,13 @@
 
 ---
 
-## Latest Update: v1.5.1 (Nov 2026)
+## Latest Update: v1.5.2 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.5.2.md)
+- [REFACTOR] **GUI font sizes centralized** into `src/gui/ui_theme.py`; removed a dead, unreferenced backup file.
+- [PERF] **Busy cursor** during dataset load/filter; **linkage caching** for the multi-group heatmap; removed hot-path `O(n^2)` loops and redundant DataFrame copies.
+
+### Previous: v1.5.1 (Nov 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.5.1.md)
 - [FIX] **About dialog version** now reads `src/version.py` instead of a hardcoded string; v1.5.0 GUI builds showed `1.4.1` in About. Use v1.5.1 GUI assets.
@@ -720,7 +726,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.5.1}
+  version = {1.5.2}
 }
 ```
 
