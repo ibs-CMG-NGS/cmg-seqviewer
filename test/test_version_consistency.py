@@ -52,6 +52,25 @@ def test_project_io_uses_version_module():
     assert '"app_version": APP_VERSION' in project_io
 
 
+def test_pyqt6_is_gui_extra_not_base_dependency(monkeypatch):
+    """GUI(PyQt6)는 선택적 extras_require['gui'] — CLI/MCP 기본 설치를 Qt 없이 가볍게 유지한다
+    (검증: PyQt6 import 차단 상태에서 cli.py/mcp_server.py 실행 확인, 2026-12-05)."""
+    import runpy
+    import setuptools
+
+    captured = {}
+    monkeypatch.setattr(setuptools, "setup", lambda **kwargs: captured.update(kwargs))
+    runpy.run_path(str(ROOT / "setup.py"), run_name="__not_main__")
+
+    install_requires = captured["install_requires"]
+    assert not any("PyQt6" in dep for dep in install_requires), (
+        "PyQt6 leaked back into install_requires -- headless CLI/MCP installs "
+        "would pull in Qt again"
+    )
+    gui_extra = captured["extras_require"]["gui"]
+    assert any("PyQt6" in dep for dep in gui_extra)
+
+
 def test_readme_badge_and_citation_match():
     readme = _read("README.md")
     assert f"release-v{VERSION}-" in readme, "README 배지 버전이 다릅니다"
