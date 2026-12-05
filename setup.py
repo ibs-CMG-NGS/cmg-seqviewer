@@ -46,12 +46,16 @@ setup(
     ],
     python_requires=">=3.10",   # pandas 3.x 요구사항 (PoC F11 실측 2026-09-02)
     install_requires=[
-        "PyQt6>=6.4.0",
+        # GUI(PyQt6)는 의도적으로 여기 없음 — CLI/MCP는 Qt-free 서비스 계층만 쓰므로
+        # 기본 설치를 headless(HPC/CI/AI client)에 가볍게 두고, GUI는 extras_require["gui"]
+        # 로 opt-in한다 (검증: PyQt6를 import 자체가 안 되게 막은 상태로 cli.py의
+        # load/filter/plot/enrichment/expression과 mcp_server.MCPToolService의
+        # load_dataset/expression_lookup/list_database까지 전부 실행 확인, 2026-12-05).
         "pandas>=2.0.0",
         "numpy>=1.24.0",
         "openpyxl>=3.1.0",
         "scipy>=1.10.0",
-        "matplotlib>=3.7.0",
+        "matplotlib>=3.7.0",   # CLI/MCP의 headless plot(Agg)에도 쓰임 — GUI 전용 아님
         "seaborn>=0.12.0",
         "matplotlib-venn>=0.11.0",
         "upsetplot>=0.8.0",
@@ -64,6 +68,9 @@ setup(
         "PyYAML>=6.0",  # CLI recipe files (src/cli.py `run`/`batch`)
     ],
     extras_require={
+        "gui": [
+            "PyQt6>=6.4.0",
+        ],
         "mcp": [
             "mcp>=2.3,<3",
         ],

@@ -1,6 +1,6 @@
 # CMG-SeqViewer MCP / AI Agent Integration Plan
 
-- **상태**: Phase 0/1/2 v1.2 구현 완료, Claude Code E2E 완료 (2026-11-15)
+- **상태**: Phase 0/1/2 v1.2 구현 완료, Claude Code E2E 완료 (2026-11-15). `run_enrichment_paste`/`run_enrichment_meta`(+prerank) 및 `search_genes`/`expression_lookup` 추가, OpenCode E2E 완료 (2026-12-04); Codex/Antigravity는 config 예시만 작성, E2E 미검증
 - **목표 버전**: v1.5.0 이후 (미정; 별도 `cmg-seqviewer-mcp` optional extra)
 - **작성일**: 2026-10-21
 - **관련 문서**: [CLI 도움말](../user/help/19-command-line-interface.md) · [파이프라인 연동](../developer/pipeline-integration.md) · [Expression Summary](../user/help/22-expression-summary.md)
@@ -33,7 +33,7 @@ cmg-seqviewer의 분석을 실행하고 결과를 확인할 수 있게 한다.
 - MCP 서버 자체에서 LLM/API 호출
 - 모든 GUI 기능의 CLI/MCP 노출
 - 원격/멀티유저 MCP 서버
-- GO/KEGG enrichment의 완전 자동화 (v1.2는 dataset-source ORA만)
+- GO/KEGG enrichment의 완전 자동화 (dataset/paste/meta-signature source ORA + meta prerank까지 지원, 2026-12-04)
 - AI 클라이언트로 raw table/full dataset을 기본 전송하는 것
 - 클라이언트 측 데이터 보관·학습 정책을 MCP 서버가 보장하는 것
 
@@ -57,9 +57,9 @@ only an optional later phase and is not the primary AI-agent path.
 | Services | `src/services/` Dataset/Database/FilterEngine/Filter/Analysis/Plot/HelpService | 공유 계층 확보. GUI presenter도 FilterEngine에 위임 |
 | 필터 | `FilterEngine` ← GUI `MainPresenter` / `FilterService` | 단일 순수 구현으로 통합 |
 | 플롯 | `src/plots/*.py` + `PlotService` (Agg) | **핵심 자산**. headless 이미지 생성 가능 |
-| DB | `DatabaseManager` import/load/search/export | MCP tool로 노출 가능 |
+| DB | `DatabaseManager` import/load/search/export | ✅ `list_database`/`describe_database`/`load_from_database`로 노출 (2026-12-05, `allow_database` opt-in — workspace 밖 전체 카탈로그이므로 별도 게이트) |
 | 도움말 | `docs/user/help/*.md` + `HelpService` | MCP **resources**로 그대로 제공 가능 |
-| MCP/서버 | `src/mcp_server.py` v1.2 (stdio, 12 tools, resources, prompts) | compare_datasets + run_enrichment 포함 |
+| MCP/서버 | `src/mcp_server.py` v1.2 (stdio, 19 tools, resources, prompts) | compare_datasets + run_enrichment(+paste/meta/prerank) + search_genes/expression_lookup + database(list/describe/load) 포함 |
 
 ### Implementation status (2026-11-14)
 
@@ -73,12 +73,20 @@ only an optional later phase and is not the primary AI-agent path.
 - ✅ MCP server v1.2 (stdio): `src/mcp_server.py`, `cmg-seqviewer-mcp`
 - ✅ MCP `compare_datasets`: counts by default; gene lists/table gated by policy
 - ✅ MCP `run_enrichment`: dataset-source ORA; network + aggregate/preview gated
-- ✅ MCP policy/audit: schema-only default, preview/images/write opt-in, JSONL audit
+- ✅ MCP `run_enrichment_paste`/`run_enrichment_meta`(+prerank): paste/meta-signature source, 동일 policy gating (2026-12-04)
+- ✅ MCP `search_genes`(always)/`expression_lookup`(aggregate/preview): Expression Summary
+  gene 검색 + gene×cell-type 조회, `plots.expression_dot.build_expression_long` 재사용 (2026-12-04)
+- ✅ MCP `list_database`/`describe_database`/`load_from_database`: 로컬 DB 노출, 신규
+  `allow_database` opt-in(기본 false) — workspace allowlist와 별개 게이트(아래 §14 결정 9 참고).
+  `load_from_database`는 manifest 기반 import 경로를 타므로 companion이 붙어, `expression_lookup`
+  mean-only degrade 문제를 이 경로로 해결 (2026-12-05). `researcher`/`notes`/`project_name`은
+  aggregate/preview gated, DB 내부 `file_path`는 항상 미노출
+- ✅ MCP policy/audit: schema-only default, preview/images/write/database opt-in, JSONL audit
 - ✅ MCP resources: help, dataset schema, pipeline doc, workflow notes
 - ✅ MCP prompts: DE, expression summary, composition
 - ✅ `AnalysisService`: headless compare over `StatisticalAnalyzer`
 - ✅ CLI `datasets list|describe` + `compare`
-- Verification: `431 passed, 4 deselected`; service/CLI/MCP tests included
+- Verification: `462 passed, 4 deselected`; service/CLI/MCP tests included (2026-12-05)
 
 ### 현재 CLI의 한계
 
@@ -152,7 +160,7 @@ src/services/
 기존 명령/옵션은 유지하고 추가:
 
 ```
-cmg-seqviewer-cli datasets list|describe
+cmg-seqviewer-cli datasets list|describe|load
 cmg-seqviewer-cli load <file> --json
 cmg-seqviewer-cli filter <file> --mode statistical|gene-list|keyword|column-subset ...  # implemented
 cmg-seqviewer-cli summary <file> --json
@@ -160,12 +168,16 @@ cmg-seqviewer-cli query <file> --columns ... --limit ... --offset ...
 cmg-seqviewer-cli plot <file> --plot-type volcano --params-json '{...}' --out out.png
 cmg-seqviewer-cli export <file> --format csv|xlsx|parquet --out out.csv
 cmg-seqviewer-cli compare <file1> <file2> ... --json
+cmg-seqviewer-cli enrichment <file> --mode dataset|paste|meta [--prerank] ...  # 2026-12-05
+cmg-seqviewer-cli expression search-genes|lookup <file> ...                   # 2026-12-05
 cmg-seqviewer-cli schema|help
 ```
 
 - 모든 명령에 `--json`/`--out` 규약
 - headless 플롯은 `matplotlib.use("Agg")` 사용
 - exit code: 0 성공, 1 실패 (기존 규약 유지)
+- ✅ `enrichment`/`expression`/`datasets load` 2026-12-05 추가 — MCP의 동등 tool과
+  동일한 서비스 계층(`EnrichmentService`/`ExpressionSummaryService`/`DatabaseService`) 재사용
 
 ## 7. MCP Server v1
 
@@ -175,7 +187,14 @@ cmg-seqviewer-cli schema|help
 - `cmg-seqviewer-mcp` 콘솔 스크립트
 - `mcp` SDK는 **optional extra** (`pip install "cmg-seqviewer[mcp]"`)
 - HTTP/SSE는 v2 이후 (localhost + token)
-- 공식 지원 클라이언트(v1): **Claude Desktop + Cursor**
+- 공식 지원 클라이언트(v1): **Claude Desktop + Cursor** (E2E 검증은 Claude Code + OpenCode, §9/§14 참고)
+- 클라이언트 중립성: 서버는 표준 stdio MCP(공식 `mcp` Python SDK)만 사용, Claude 전용
+  확장 없음 — 이론상 모든 MCP 호환 클라이언트(Codex, OpenCode, Antigravity 등)에서 동작.
+  단, 각 클라이언트의 config 포맷은 다름(JSON `mcpServers` map / OpenCode `opencode.json`
+  `mcp.servers` / Codex TOML `~/.codex/config.toml` `[mcp_servers.*]`) — 예시는
+  `docs/developer/mcp-integration.md#client-configuration` 참고. ✅ OpenCode 1.19.5 E2E
+  완료 (2026-12-04, tool discovery 14개 + load/describe/summarize + NETWORK_DENIED
+  게이트). Codex/Antigravity는 config 예시만 작성, 실제 E2E 미검증.
 
 ### 7.2 Tools
 
@@ -191,6 +210,13 @@ cmg-seqviewer-cli schema|help
 | `export_table` | handle + format/out_path |
 | `compare_datasets` | handles + method → table/summary |
 | `run_enrichment` | handle + direction/libraries/engine → ORA summary/table (v1.2) |
+| `run_enrichment_paste` | gene_list + libraries/engine → ORA summary/table (handle 불필요, 2026-12-04) |
+| `run_enrichment_meta` | handle(meta-signature) + meta_cutoff/prerank → ORA 또는 GSEA prerank summary/table (2026-12-04) |
+| `search_genes` | handle(expression_summary) + query → gene_id/gene_name substring 매치 목록 (2026-12-04) |
+| `expression_lookup` | handle(expression_summary) + genes/top_n_cell_types → gene×cell-type mean/pct/n_cells (2026-12-04) |
+| `list_database` | query/filters → 로컬 DB 카탈로그 목록 (workspace 무관, `allow_database` 필요, 2026-12-05) |
+| `describe_database` | dataset_id → DB 메타데이터 + schema (`allow_database` 필요, 2026-12-05) |
+| `load_from_database` | dataset_id → handle (companion 포함, `allow_database` 필요, 2026-12-05) |
 | `get_help` | topic → 도움말 markdown |
 
 **plot_type (v1 우선순위)**
@@ -369,19 +395,44 @@ Phase 3 제외 시 **2–3주**, 포함 시 **4–5주** (1인 기준).
 - GUI bridge의 보안/복잡도 → v2로 연기
 - WSLg GUI 제약 → MCP headless로 우회, bridge는 비권장
 - MCP SDK/스펙 변경 → 버전 pin + 호환성 테스트
+- **로컬 DB는 workspace allowlist 밖**: `list_database`/`describe_database`/`load_from_database`를 켜면
+  이 머신에 임포트된 모든 프로젝트의 카탈로그(연구자 이니셜·메모·프로젝트명 포함 가능)가 현재
+  workspace와 무관하게 노출됨 → 완화책: 별도 `allow_database` opt-in(기본 false, 명시적 동의 없이는
+  꺼짐) + `researcher`/`notes`/`project_name`은 기존 aggregate/preview 노출 등급을 그대로 적용 +
+  DB 내부 `file_path`(bare filename)는 cwd 우연 일치로도 새지 않도록 항상 제거(2026-12-05 버그 수정,
+  OpenCode E2E로 재현·확인 후 반영)
 
 ## 14. Decisions
 
 확정된 기본값:
 
 1. **v1 범위**: headless 결과(JSON + opt-in PNG + artifact)만. GUI bridge는 Phase 3 선택.
-2. **공식 지원 클라이언트**: Claude Desktop + Cursor.
+2. **공식 지원 클라이언트**: Claude Desktop + Cursor (E2E는 Claude Code + OpenCode로 수행).
+   서버는 표준 stdio MCP만 사용해 클라이언트 중립적이므로 Codex/Antigravity 등 다른
+   MCP 클라이언트도 설정 포맷만 맞으면 동작할 것으로 예상 — config 예시는
+   §7.1·`docs/developer/mcp-integration.md`에 작성. ✅ OpenCode E2E 완료(2026-12-04);
+   Codex/Antigravity는 여전히 미검증.
 3. **v1 필수 plot**: volcano, heatmap, PCA, composition, expression_dot.
 4. **GO/KEGG enrichment**: v1.2 dataset-source ORA (`allow_network` + aggregate/preview).
 5. **쓰기 권한**: 기본 read-only + export 허용 (DB import/삭제는 opt-in).
 6. **패키징**: 별도 `cmg-seqviewer-mcp` 콘솔 스크립트 + `[mcp]` optional extra.
 7. **데이터 정책 기본값**: `schema_only` (row/image/aggregate는 프로젝트별 opt-in). MCP는 optional extra이며, 사용자가 `cmg-seqviewer-mcp`를 실행할 때만 동작한다.
-8. **배포 경계**: GUI installer에는 CLI/MCP를 번들하지 않는다. CLI/MCP는 pip/source의 optional extra로 제공하고, 추후 별도 CLI tools/AI tools artifact를 검토한다.
+8. **배포 경계**: GUI installer에는 CLI/MCP를 번들하지 않는다. CLI/MCP는 pip/source의 optional extra로 제공한다.
+   ✅ "추후 별도 CLI tools/AI tools artifact 검토"는 **별도 pip 패키지로 쪼개지 않고, 기존
+   패키지 안에서 `install_requires`/`extras_require`만 재배치**하는 쪽으로 해결 (2026-12-05):
+   PyQt6를 `install_requires`에서 `extras_require["gui"]`로 이동, headless core(CLI+MCP
+   서비스 계층 대부분)는 PyQt6 없이 기본 설치만으로 동작하도록 함. 근거: `src/services/`가
+   이미 Qt-free 설계였고, 패키지를 물리적으로 쪼개면 `core`/`gui`/`cli` 3분할 리팩터링이
+   필요해 이 프로젝트 규모 대비 유지보수 부담이 과함. import-hook으로 PyQt6를 완전히 막은
+   채 `cli.py` 전체 명령(enrichment 포함)과 `MCPToolService`(database 포함)를 실제로 실행해
+   검증, `test_pyqt6_is_gui_extra_not_base_dependency`로 회귀 방지 고정.
+9. **로컬 DB 읽기 접근(list/describe/load)**: workspace allowlist로 막지 않고 별도 opt-in
+   `allow_database`(기본 false)로 게이트한다. 근거: workspace allowlist는 원래
+   `load_dataset`의 path traversal 방지용이지 "프로젝트 격리"용이 아니었고, GUI의
+   Database Browser도 애초에 workspace 구분 없이 전체 카탈로그를 보여주는 설계라
+   DB에 workspace 경계를 적용하는 것 자체가 맞지 않음. 대신 "DB 전체를 AI에게
+   보여줄지"를 `allow_network`/`allow_write`와 동일한 패턴의 명시적 스위치로 분리.
+   DB import/edit/delete는 여전히 비노출(결정 5).
 
 추가 협의 가능:
 
@@ -393,7 +444,17 @@ Phase 3 제외 시 **2–3주**, 포함 시 **4–5주** (1인 기준).
 1. Phase 0: ✅ privacy threat model/노출 레벨 + tool schema + client 설정 문서
 2. Phase 1: ✅ services + CLI inspection/plot/export/datasets/compare + pure `FilterEngine`
 3. Phase 2: ✅ `cmg-seqviewer-mcp` stdio v1.2 + resources/prompts + compare + enrichment
-4. Phase 3 이후: GUI bridge, paste/meta/prerank enrichment, 추가 클라이언트
-5. ✅ Claude Code E2E 완료 (list/load/summarize/compare/help/filter/plot/policy gate); Claude Desktop/Cursor는 선택적 반복
+4. Phase 3 이후: GUI bridge, 추가 클라이언트(Codex/Antigravity E2E). ✅ paste/meta/prerank
+   enrichment MCP 노출 완료 (2026-12-04)
+5. ✅ Claude Code E2E 완료 (list/load/summarize/compare/help/filter/plot/policy gate,
+   2026-11-15); ✅ OpenCode 1.19.5 E2E 완료 (tool discovery/load/describe/summarize/
+   NETWORK_DENIED gate, 2026-12-04); Claude Desktop/Cursor/Codex/Antigravity는 선택적 반복
 6. 모든 Phase에서 privacy acceptance criteria(7.7) 충족 여부를 릴리스 게이트로 확인
-7. enrichment는 v1.2에서 dataset-source ORA로 구현
+7. enrichment는 v1.2에서 dataset-source ORA로 구현, v1.3에서 paste/meta/prerank로 확장 (2026-12-04)
+8. ✅ Expression Summary gene 검색/조회(`search_genes`/`expression_lookup`) MCP 노출 완료,
+   OpenCode E2E 포함 (2026-12-04). Expression Distribution(violin/box) dialog 워크플로우는
+   미착수(long-format이라 기존 generic query_rows/filter_dataset으로 상당 부분 커버될 가능성 — 재검토 필요)
+9. ✅ MCP용 database list/describe/load 추가 완료 — `allow_database` opt-in,
+   OpenCode E2E 포함 (2026-12-05). 이로써 §8 companion 접근 불가 문제 해결됨.
+10. 다음 단계 후보 (우선순위 미확정): (a) Codex/Antigravity 중 최소 1개 실제 E2E 검증,
+    (b) Expression Distribution 워크플로우 재검토, (c) GUI bridge 재검토

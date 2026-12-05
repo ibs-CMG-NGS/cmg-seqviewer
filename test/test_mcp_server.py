@@ -46,6 +46,45 @@ def _service(tmp_path, **policy_kwargs):
     return MCPToolService(MCPPolicy(**kwargs))
 
 
+def _seed_database(db_dir, **meta_kwargs):
+    """Import one DE dataset into an isolated (non-global) local database."""
+    from models.data_models import Dataset, DatasetType, PreloadedDatasetMetadata
+    from utils.database_manager import DatabaseManager
+
+    dataset = Dataset(
+        "de",
+        DatasetType.DIFFERENTIAL_EXPRESSION,
+        dataframe=pd.DataFrame(
+            {
+                "gene_id": ["G1", "G2", "G3"],
+                "log2fc": [2.0, -3.0, 0.1],
+                "adj_pvalue": [0.01, 0.02, 0.8],
+            }
+        ),
+    )
+    meta_fields = dict(
+        dataset_id="",
+        alias="Test DE dataset",
+        original_filename="de.csv",
+        dataset_type=DatasetType.DIFFERENTIAL_EXPRESSION,
+        researcher=["jdoe"],
+        notes="internal pilot notes",
+        project_name="secret-project",
+    )
+    meta_fields.update(meta_kwargs)
+    metadata = PreloadedDatasetMetadata(**meta_fields)
+    manager = DatabaseManager(database_dir=Path(db_dir))
+    assert manager.import_dataset(dataset, metadata)
+    return metadata.dataset_id
+
+
+def _service_with_db(tmp_path, db_dir, **policy_kwargs):
+    _de_csv(tmp_path)
+    kwargs = {"workspace_root": tmp_path, "audit_log": tmp_path / "audit.jsonl"}
+    kwargs.update(policy_kwargs)
+    return MCPToolService(MCPPolicy(**kwargs), database_dir=db_dir)
+
+
 def test_policy_defaults_are_schema_only(tmp_path):
     policy = MCPPolicy(workspace_root=tmp_path, audit_log=None)
     assert policy.data_policy == "schema_only"
@@ -53,6 +92,7 @@ def test_policy_defaults_are_schema_only(tmp_path):
     assert policy.allow_images is False
     assert policy.allow_write is False
     assert policy.allow_network is False
+    assert policy.allow_database is False
     assert policy.max_preview_rows == 20
 
 
@@ -170,11 +210,11 @@ def test_compare_requires_two_handles(tmp_path):
     assert out["error_code"] == "TOO_FEW_DATASETS"
 
 
-def _fake_enrichment_result():
+def _fake_enrichment_result(source="dataset", dataset_name="Enrichment: de"):
     from models.enrichment_models import EnrichmentRequest, EnrichmentResult
 
     request = EnrichmentRequest(
-        source="dataset",
+        source=source,
         dataset_name="de",
         fc_min=1.0,
         fdr_max=0.05,
@@ -198,8 +238,24 @@ def _fake_enrichment_result():
         metadata={"n_deg": 2, "engine_effective": "fake"},
         warnings=[],
         engine_used="fake",
-        dataset_name="Enrichment: de",
+        dataset_name=dataset_name,
     )
+
+
+def _meta_csv(tmp_path):
+    path = tmp_path / "meta.csv"
+    pd.DataFrame(
+        {
+            "gene_id": ["G1", "G2", "G3"],
+            "symbol": ["G1", "G2", "G3"],
+            "log2fc": [2.0, -2.0, 0.1],
+            "adj_pvalue": [0.01, 0.02, 0.8],
+            "meta_fdr_fisher": [0.01, 0.02, 0.8],
+            "meta_log2fc_mean": [2.0, -2.0, 0.1],
+            "meta_z": [3.0, -3.0, 0.1],
+        }
+    ).to_csv(path, index=False)
+    return path
 
 
 def test_enrichment_requires_network_and_aggregate_policy(tmp_path):
@@ -239,6 +295,138 @@ def test_enrichment_top_terms_and_table_policy(tmp_path, monkeypatch):
     assert len(out["table"]) == 1
 
 
+def test_enrichment_paste_requires_network_and_aggregate_policy(tmp_path):
+    svc = _service(tmp_path)
+    assert svc.run_enrichment_paste(["G1", "G2"])["error_code"] == "NETWORK_DENIED"
+
+    network = _service(tmp_path, allow_network=True)
+    assert (
+        network.run_enrichment_paste(["G1", "G2"])["error_code"]
+        == "ENRICHMENT_POLICY_DENIED"
+    )
+
+
+def test_enrichment_paste_top_terms_and_table_policy(tmp_path, monkeypatch):
+    svc = _service(tmp_path, allow_network=True, data_policy="aggregate")
+    monkeypatch.setattr(
+        svc.enrichment,
+        "run_paste",
+        lambda request: _fake_enrichment_result(
+            source="paste", dataset_name="Enrichment: Gene List"
+        ),
+    )
+    out = svc.run_enrichment_paste(["G1", "G2"])
+    assert out["n_terms"] == 2
+    assert out["dataset_name"] == "Enrichment: Gene List"
+    assert "handle" not in out
+    assert "table" not in out
+    assert (
+        svc.run_enrichment_paste(["G1", "G2"], include_table=True)["error_code"]
+        == "TABLE_DENIED"
+    )
+
+    preview = _service(tmp_path, allow_network=True, data_policy="preview")
+    monkeypatch.setattr(
+        preview.enrichment,
+        "run_paste",
+        lambda request: _fake_enrichment_result(
+            source="paste", dataset_name="Enrichment: Gene List"
+        ),
+    )
+    out = preview.run_enrichment_paste(["G1", "G2"], include_table=True, top_n=1)
+    assert len(out["table"]) == 1
+
+
+def test_enrichment_meta_requires_network_and_aggregate_policy(tmp_path):
+    _meta_csv(tmp_path)
+    svc = _service(tmp_path)
+    handle = svc.load_dataset("meta.csv", "differential_expression")["handle"]
+    assert svc.run_enrichment_meta(handle)["error_code"] == "NETWORK_DENIED"
+
+    network = _service(tmp_path, allow_network=True)
+    handle = network.load_dataset("meta.csv", "differential_expression")["handle"]
+    assert (
+        network.run_enrichment_meta(handle)["error_code"] == "ENRICHMENT_POLICY_DENIED"
+    )
+
+
+def test_enrichment_meta_top_terms_table_and_prerank(tmp_path, monkeypatch):
+    _meta_csv(tmp_path)
+    svc = _service(tmp_path, allow_network=True, data_policy="aggregate")
+    handle = svc.load_dataset("meta.csv", "differential_expression")["handle"]
+    monkeypatch.setattr(
+        svc.enrichment,
+        "run_meta",
+        lambda dataset, request: _fake_enrichment_result(
+            source="meta", dataset_name="Enrichment: Meta Comparison"
+        ),
+    )
+    out = svc.run_enrichment_meta(handle, prerank=True)
+    assert out["n_terms"] == 2
+    assert out["prerank"] is True
+    assert out["handle"] == handle
+    assert "table" not in out
+    assert (
+        svc.run_enrichment_meta(handle, include_table=True)["error_code"]
+        == "TABLE_DENIED"
+    )
+
+    preview = _service(tmp_path, allow_network=True, data_policy="preview")
+    handle = preview.load_dataset("meta.csv", "differential_expression")["handle"]
+    monkeypatch.setattr(
+        preview.enrichment,
+        "run_meta",
+        lambda dataset, request: _fake_enrichment_result(
+            source="meta", dataset_name="Enrichment: Meta Comparison"
+        ),
+    )
+    out = preview.run_enrichment_meta(handle, include_table=True, top_n=1)
+    assert len(out["table"]) == 1
+
+
+def _expr_csv(tmp_path):
+    path = tmp_path / "expr.csv"
+    pd.DataFrame(
+        {
+            "gene_id": ["Nkx2-4", "Sim1"],
+            "gene_name": ["Nkx2-4", "Sim1"],
+            "CT1": [5.0, 0.5],
+            "CT2": [1.0, 3.0],
+            "CT3": [0.0, 2.0],
+        }
+    ).to_csv(path, index=False)
+    return path
+
+
+def test_search_genes_is_always_allowed(tmp_path):
+    _expr_csv(tmp_path)
+    svc = _service(tmp_path)
+    handle = svc.load_dataset("expr.csv", "expression_summary")["handle"]
+    out = svc.search_genes(handle, "nkx")
+    assert out["genes"] == [{"gene_id": "Nkx2-4", "gene_name": "Nkx2-4"}]
+    assert out["count"] == 1
+
+
+def test_expression_lookup_requires_aggregate_policy(tmp_path):
+    _expr_csv(tmp_path)
+    svc = _service(tmp_path)
+    handle = svc.load_dataset("expr.csv", "expression_summary")["handle"]
+    assert (
+        svc.expression_lookup(handle, ["Nkx2-4"])["error_code"]
+        == "EXPRESSION_VALUES_DENIED"
+    )
+
+
+def test_expression_lookup_returns_ranked_rows(tmp_path):
+    _expr_csv(tmp_path)
+    svc = _service(tmp_path, data_policy="aggregate")
+    handle = svc.load_dataset("expr.csv", "expression_summary")["handle"]
+    out = svc.expression_lookup(handle, ["Nkx2-4"], top_n_cell_types=2)
+    assert out["n_rows"] == 2
+    cell_types = {row["cell_type"] for row in out["rows"]}
+    assert cell_types == {"CT1", "CT2"}
+
+
 def test_preview_images_write_and_audit(tmp_path):
     svc = _service(
         tmp_path,
@@ -264,6 +452,92 @@ def test_preview_images_write_and_audit(tmp_path):
     audit = (tmp_path / "audit.jsonl").read_text(encoding="utf-8")
     assert '"tool": "query_rows"' in audit
     assert "G1" not in audit
+
+
+def test_database_tools_denied_by_default(tmp_path):
+    db_dir = tmp_path / "appdb"
+    _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir)
+    assert svc.list_database()["error_code"] == "DATABASE_DENIED"
+    assert svc.describe_database("whatever")["error_code"] == "DATABASE_DENIED"
+    assert svc.load_from_database("whatever")["error_code"] == "DATABASE_DENIED"
+
+
+def test_database_list_redacts_identifying_fields_at_schema_only(tmp_path):
+    db_dir = tmp_path / "appdb"
+    dataset_id = _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True)
+    out = svc.list_database()
+    assert len(out["datasets"]) == 1
+    entry = out["datasets"][0]
+    assert entry["dataset_id"] == dataset_id
+    assert entry["alias"] == "Test DE dataset"
+    assert entry["row_count"] == 3
+    assert "researcher" not in entry
+    assert "notes" not in entry
+    assert "project_name" not in entry
+    assert "file_path" not in entry  # never resolves inside the MCP workspace
+
+
+def test_database_list_shows_identifying_fields_with_aggregate_policy(tmp_path):
+    db_dir = tmp_path / "appdb"
+    _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True, data_policy="aggregate")
+    entry = svc.list_database()["datasets"][0]
+    assert entry["researcher"] == ["jdoe"]
+    assert entry["notes"] == "internal pilot notes"
+    assert entry["project_name"] == "secret-project"
+    # the DB-internal filename must be dropped even when other identifying
+    # fields are shown — it's never a workspace path.
+    assert "file_path" not in entry
+
+
+def test_database_list_drops_file_path_even_when_cwd_equals_workspace(tmp_path, monkeypatch):
+    db_dir = tmp_path / "appdb"
+    _seed_database(db_dir)
+    monkeypatch.chdir(tmp_path)  # file_path is a bare filename; make it resolvable under cwd
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True, data_policy="preview")
+    entry = svc.list_database()["datasets"][0]
+    assert "file_path" not in entry
+
+
+def test_database_list_filters_by_query(tmp_path):
+    db_dir = tmp_path / "appdb"
+    _seed_database(db_dir, alias="Alpha")
+    _seed_database(db_dir, alias="Beta")
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True)
+    out = svc.list_database(query="alpha")
+    assert [d["alias"] for d in out["datasets"]] == ["Alpha"]
+
+
+def test_describe_database_redacts_and_includes_schema(tmp_path):
+    db_dir = tmp_path / "appdb"
+    dataset_id = _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True)
+    out = svc.describe_database(dataset_id)
+    assert out["dataset_id"] == dataset_id
+    assert "researcher" not in out
+    assert out["schema"]["rows"] == 3
+
+
+def test_load_from_database_returns_usable_handle(tmp_path):
+    db_dir = tmp_path / "appdb"
+    dataset_id = _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir, allow_database=True, data_policy="preview")
+    loaded = svc.load_from_database(dataset_id)
+    assert loaded["rows"] == 3
+    handle = loaded["handle"]
+    rows = svc.query_rows(handle)
+    assert rows["rows"] == 3
+
+
+def test_database_tools_do_not_touch_disk_until_enabled(tmp_path, monkeypatch):
+    db_dir = tmp_path / "appdb"
+    _seed_database(db_dir)
+    svc = _service_with_db(tmp_path, db_dir)  # allow_database defaults to False
+    # Constructing the service must not have scanned/created the DB dir on its own —
+    # only _seed_database (the test fixture) touched it so far.
+    assert svc._database is None
 
 
 def test_path_traversal_and_absolute_outside_are_denied(tmp_path):
@@ -380,7 +654,7 @@ def test_stdio_end_to_end(tmp_path):
                 init = await session.initialize()
                 assert init.server_info.name == "cmg-seqviewer"
                 tools = await session.list_tools()
-                assert len(tools.tools) == 12
+                assert len(tools.tools) == 19
                 result = await session.call_tool(
                     "load_dataset",
                     {"path": "de.csv", "type_hint": "differential_expression"},
