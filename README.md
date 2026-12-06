@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.5.2-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.5.3-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -32,7 +32,17 @@
 
 ---
 
-## Latest Update: v1.5.2 (Dec 2026)
+## Latest Update: v1.5.3 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.5.3.md)
+- [NEW] **MCP: paste/meta-signature GO/KEGG enrichment** (`run_enrichment_paste`, `run_enrichment_meta` with GSEA prerank) — previously dataset-source ORA only
+- [NEW] **MCP: Expression Summary gene search/lookup** (`search_genes`, `expression_lookup`) — gene x cell-type values without a GUI session
+- [NEW] **MCP: local database access** (`list_database`/`describe_database`/`load_from_database`), gated by a new `allow_database` opt-in since it is not workspace-scoped (it is the whole local catalog, same as the GUI's Database Browser)
+- [NEW] **CLI parity**: `enrichment` (dataset/paste/meta/prerank), `expression search-genes|lookup`, and `datasets load` — mirror the new MCP tools, built on the same headless service layer
+- [CHANGE] **PyQt6 is now `extras_require["gui"]`, not a base dependency** — `pip install rna-seq-data-analyzer` (CLI) and `pip install "rna-seq-data-analyzer[mcp]"` no longer pull in Qt; add `[gui]` for the desktop app. Verified by blocking PyQt6 at the import level and running the full CLI/MCP command set. If you relied on the base install also giving you the GUI, add `[gui]` explicitly.
+- [DOC] Multi-client MCP setup (Claude Desktop/Cursor/Claude Code/Codex/OpenCode/Antigravity), worked examples with real tool-call transcripts, and a rendered-plot screenshot in both the CLI and MCP help pages
+
+### Previous: v1.5.2 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.5.2.md)
 - [REFACTOR] **GUI font sizes centralized** into `src/gui/ui_theme.py`; removed a dead, unreferenced backup file.
@@ -258,7 +268,7 @@
 - **IGV Integration**: Send peaks / genes to a running IGV session via HTTP remote control
 
 ### Command Line Interface
-- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` commands — no GUI/display required, reuses the same loading and filtering logic as the desktop app
+- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` / `summary` / `query` / `plot` / `export` / `compare` / `enrichment` / `expression` / `datasets` commands — no GUI/display required, reuses the same loading, filtering, enrichment, and expression-lookup logic as the desktop app
 - **Recipe files** (YAML/JSON): Record a confirmed load → filter → export procedure once, then replay it (`run`) or apply it across every file matched by a glob pattern (`batch`), with an optional JSON manifest of per-file results
 
 ---
@@ -313,15 +323,34 @@ pip install -r requirements.txt
 python src/main.py
 ```
 
-**Command line interface** (no GUI/display needed — see [Quick Start §7](#7-command-line-interface-headless)):
+#### Install variants (pip)
 
-```bash
-# From a source checkout, either works:
-python src/cli.py --help
-# or install the console script (adds `cmg-seqviewer-cli` to PATH):
-pip install -e .
-cmg-seqviewer-cli --help
-```
+`rna-seq-data-analyzer` is one package with everything optional except the
+headless core, so the install you run matches what you actually need —
+headless CLI/MCP users never pull in PyQt6:
+
+| You want | Install | Gets you |
+|---|---|---|
+| CLI only (scripts, HPC, CI) | `pip install rna-seq-data-analyzer` | `cmg-seqviewer-cli` — no PyQt6, no `mcp` SDK |
+| AI agent / MCP only | `pip install "rna-seq-data-analyzer[mcp]"` | `cmg-seqviewer-mcp` + everything above — still no PyQt6 |
+| Desktop GUI | `pip install "rna-seq-data-analyzer[gui]"` | `rna-seq-analyzer` (the GUI) + everything above |
+| GUI + AI agent (one env, both ways in) | `pip install "rna-seq-data-analyzer[gui,mcp]"` | all three entry points |
+| Contributor / full dev setup | `pip install -e ".[gui,mcp,dev]"` | everything, editable, plus test/lint tools |
+
+From a source checkout, use `-e .` with the same extras, e.g.
+`pip install -e ".[mcp]"`. Running `python src/cli.py --help` or
+`PYTHONPATH=src python -m cli --help` also works without installing the
+package at all (same for `src/mcp_server.py`), as long as the base
+dependencies (`pip install -r requirements.txt`, or just the non-GUI ones)
+are present.
+
+Running the GUI (`rna-seq-analyzer`, or `python src/main.py`) without the
+`[gui]` extra / PyQt6 installed fails fast with a clear message telling you
+to install it — it does not silently break partway through startup.
+
+See [Command-Line Interface](docs/user/help/19-command-line-interface.md) and
+[AI Agent / MCP](docs/user/help/19a-ai-agent-mcp.md) for the full command/tool
+reference once installed.
 
 ---
 
@@ -476,6 +505,11 @@ cmg-seqviewer-cli run recipe.yaml
 cmg-seqviewer-cli batch recipe.yaml --inputs "data/*.xlsx" \
   --out-dir results/ --manifest manifest.json
 ```
+
+GO/KEGG enrichment, Expression Summary gene lookup, and database list/describe/load
+are also available — see
+[Command-Line Interface](docs/user/help/19-command-line-interface.md) for the
+full command reference.
 
 A recipe (`recipe.yaml`) records an input file, a filter (fields match the
 `FilterCriteria` used by the Filter Panel), and an output path:
@@ -726,7 +760,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.5.2}
+  version = {1.5.3}
 }
 ```
 

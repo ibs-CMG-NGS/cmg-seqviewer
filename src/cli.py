@@ -15,18 +15,20 @@ what's actually in the file) — the CLI never silently produces a broken
 dataset.
 
 Subcommands:
-    load      — report a file's detected type/rows/columns/validity
-    filter    — load + apply a filter (statistical/gene list/keyword/columns)
-    run       — load + filter + export, driven by a recipe file (utils/recipe.py)
-    batch     — apply one recipe's filter/output settings across many input files
-    summary   — JSON-safe dataset summary
-    query     — select columns/rows and print or export
-    plot      — render a registered plot type headlessly
-    export    — write the loaded table as CSV/TSV/XLSX/Parquet
-    datasets  — list/describe the pre-loaded database
-    compare   — compare >=2 DE datasets (common/unique genes)
-    schema    — list plot types and help sections
-    help      — search/read the F1 help
+    load        — report a file's detected type/rows/columns/validity
+    filter      — load + apply a filter (statistical/gene list/keyword/columns)
+    run         — load + filter + export, driven by a recipe file (utils/recipe.py)
+    batch       — apply one recipe's filter/output settings across many input files
+    summary     — JSON-safe dataset summary
+    query       — select columns/rows and print or export
+    plot        — render a registered plot type headlessly
+    export      — write the loaded table as CSV/TSV/XLSX/Parquet
+    datasets    — list/describe/load the pre-loaded database
+    compare     — compare >=2 DE datasets (common/unique genes)
+    enrichment  — GO/KEGG enrichment (dataset/paste/meta source, +GSEA prerank)
+    expression  — Expression Summary gene search and gene x cell-type lookup
+    schema      — list plot types and help sections
+    help        — search/read the F1 help
 
 Usage:
     python -m cli load data.xlsx
@@ -40,7 +42,13 @@ Usage:
     python -m cli batch recipe.yaml --inputs "data/*.xlsx" --out-dir results/ --manifest results/manifest.json
     python -m cli datasets list --json
     python -m cli datasets describe <dataset_id> --json
+    python -m cli datasets load <dataset_id> --out de.parquet
     python -m cli compare a.csv b.csv --json --include-table
+    python -m cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 --libraries BP KEGG
+    python -m cli enrichment --mode paste --gene-list-file genes.txt --libraries BP
+    python -m cli enrichment meta_signature.csv --mode meta --meta-cutoff 0.05 --prerank
+    python -m cli expression search-genes atlas.parquet --query nkx
+    python -m cli expression lookup atlas.parquet --genes Nkx2-4 Sim1 --top-n-cell-types 10
 
 `load`/`filter` accept CSV/TSV/Parquet inputs as well as Excel. `--type`
 accepts atac / differential_expression / go_analysis / multi_group / composition /
@@ -257,6 +265,19 @@ def cmd_datasets_describe(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_datasets_load(args: argparse.Namespace) -> int:
+    """DB 엔트리를 파일로 export — filter/plot/export/enrichment 등 후속 명령에 연계.
+
+    주의: export된 파일은 평범한 표 포맷(parquet/csv/...)이라 companion 메타데이터
+    (expression_summary의 pct_matrix/gene_index/cell_type_summary)는 따라오지 않는다.
+    """
+    dataset = _database_service(args).load(args.dataset_id)
+    from services.dataset_service import DatasetService
+    out = DatasetService().export(dataset, args.out, fmt=args.format)
+    print(f"wrote: {out} ({len(dataset.dataframe)} rows)")
+    return 0
+
+
 def _read_gene_list(path: Optional[str]) -> Optional[list[str]]:
     if not path:
         return None
@@ -297,6 +318,128 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"unique {name}: {count}")
     if args.include_table and "comparison_table" in payload:
         print(pd.DataFrame(payload["comparison_table"]).to_string(index=False))
+    return 0
+
+
+def cmd_enrichment(args: argparse.Namespace) -> int:
+    """GO/KEGG enrichment — dataset/paste/meta source (mirrors MCP run_enrichment*)."""
+    logger = logging.getLogger("cmg_cli.enrichment")
+    from models.enrichment_models import EnrichmentRequest
+    from services.enrichment_service import EnrichmentService
+
+    background = _read_gene_list(args.background_file)
+    libraries = list(args.libraries or [])
+    service = EnrichmentService(logger=logger)
+
+    if args.mode == "paste":
+        genes = _read_gene_list(args.gene_list_file)
+        if not genes:
+            print("paste mode requires --gene-list-file.", file=sys.stderr)
+            return 1
+        request = EnrichmentRequest(
+            source="paste", gene_list=genes, organism=args.organism,
+            libraries=libraries, engine=args.engine, background=background,
+            extra={"one_sided": args.one_sided},
+        )
+        result = service.run_paste(request)
+    elif args.mode == "meta":
+        if not args.file:
+            print("meta mode requires the meta-signature input file.", file=sys.stderr)
+            return 1
+        dataset = _load(Path(args.file), args.type, logger)
+        request = EnrichmentRequest(
+            source="meta", meta_cutoff=args.meta_cutoff,
+            meta_direction_required=args.meta_direction_required,
+            organism=args.organism, libraries=libraries, engine=args.engine,
+            background=background,
+            extra={"one_sided": args.one_sided, "prerank": args.prerank},
+        )
+        result = service.run_meta(dataset, request)
+    else:
+        if not args.file:
+            print("dataset mode requires an input file.", file=sys.stderr)
+            return 1
+        dataset = _load(Path(args.file), args.type, logger)
+        request = EnrichmentRequest(
+            source="dataset", dataset_name=dataset.name,
+            fc_min=args.fc_min, fdr_max=args.fdr_max, direction=args.direction,
+            organism=args.organism, libraries=libraries, engine=args.engine,
+            background=background, extra={"one_sided": args.one_sided},
+        )
+        result = service.run_dataset(dataset, request)
+
+    df = result.dataframe
+    payload = {
+        "dataset_name": result.dataset_name,
+        "engine_used": result.engine_used,
+        "n_terms": int(len(df)),
+        "n_input_genes": result.metadata.get("n_deg"),
+        "warnings": list(result.warnings),
+        "metadata": result.metadata,
+    }
+    if args.out:
+        _write_table(df, Path(args.out))
+        payload["artifact"] = str(args.out)
+    limit = max(0, int(args.table_limit))
+    if args.include_table:
+        payload["table"] = json.loads(df.head(limit).to_json(orient="records"))
+
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"terms: {payload['n_terms']}")
+    print(f"input_genes: {payload['n_input_genes']}")
+    print(f"engine_used: {payload['engine_used']}")
+    for w in payload["warnings"]:
+        print(f"warning: {w}")
+    if args.out:
+        print(f"wrote: {args.out}")
+    if args.include_table and not df.empty:
+        print(df.head(limit).to_string(index=False))
+    return 0
+
+
+def cmd_expression_search_genes(args: argparse.Namespace) -> int:
+    logger = logging.getLogger("cmg_cli.expression")
+    dataset = _load(Path(args.file), args.type, logger)
+    from services.expression_summary_service import ExpressionSummaryService
+
+    hits = ExpressionSummaryService(logger).search_genes(dataset, args.query, limit=args.limit)
+    if args.json:
+        print(json.dumps(hits, ensure_ascii=False, indent=2))
+        return 0
+    if not hits:
+        print("no genes matched")
+        return 0
+    for hit in hits:
+        print(f"{hit['gene_id']}\t{hit['gene_name']}")
+    return 0
+
+
+def cmd_expression_lookup(args: argparse.Namespace) -> int:
+    logger = logging.getLogger("cmg_cli.expression")
+    dataset = _load(Path(args.file), args.type, logger)
+    from services.expression_summary_service import ExpressionSummaryService
+
+    long_df = ExpressionSummaryService(logger).lookup(
+        dataset, args.genes, top_n_cell_types=args.top_n_cell_types,
+        min_pct_expressing=args.min_pct_expressing, min_n_cells=args.min_n_cells,
+    )
+    if args.out:
+        _write_table(long_df, Path(args.out))
+        print(f"wrote: {args.out} ({len(long_df)} rows)")
+        return 0
+    limit = max(0, int(args.table_limit))
+    if args.json:
+        print(json.dumps(
+            json.loads(long_df.head(limit).to_json(orient="records")),
+            ensure_ascii=False, indent=2))
+        return 0
+    if long_df.empty:
+        print("no expression rows (check gene names / thresholds)")
+        return 0
+    print(long_df.head(limit).to_string(index=False))
     return 0
 
 
@@ -636,6 +779,17 @@ def build_parser() -> argparse.ArgumentParser:
                                help="JSON으로 출력")
     p_ds_describe.set_defaults(func=cmd_datasets_describe)
 
+    p_ds_load = dsub.add_parser(
+        "load", help="데이터베이스 엔트리를 파일로 export (filter/plot/enrichment 등에 연계)")
+    p_ds_load.add_argument("dataset_id", help="데이터셋 ID")
+    p_ds_load.add_argument("--database-dir", default=None,
+                           help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_ds_load.add_argument("--out", required=True,
+                           help="출력 파일 (.csv/.tsv/.xlsx/.parquet)")
+    p_ds_load.add_argument("--format", choices=["csv", "tsv", "xlsx", "parquet"],
+                           default=None, help="출력 포맷 (기본: --out 확장자)")
+    p_ds_load.set_defaults(func=cmd_datasets_load)
+
     p_compare = sub.add_parser(
         "compare", help="DE 데이터셋 2개 이상의 유전자 overlap 비교")
     p_compare.add_argument("files", nargs="+",
@@ -656,6 +810,83 @@ def build_parser() -> argparse.ArgumentParser:
                            help="JSON 테이블 최대 행 (default: 50)")
     p_compare.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_compare.set_defaults(func=cmd_compare)
+
+    p_enrich = sub.add_parser(
+        "enrichment", help="GO/KEGG enrichment (dataset/paste/meta source)")
+    p_enrich.add_argument("file", nargs="?", default=None,
+                          help="DE 또는 meta-signature 입력 파일 (--mode paste에서는 생략)")
+    p_enrich.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                          help="명시적 데이터셋 타입 힌트")
+    p_enrich.add_argument("--mode", choices=["dataset", "paste", "meta"], default="dataset",
+                          help="enrichment source (default: dataset)")
+    p_enrich.add_argument("--direction", choices=["UP", "DOWN", "TOTAL"], default="TOTAL",
+                          help="dataset 모드: 방향 (default: TOTAL)")
+    p_enrich.add_argument("--fc-min", type=float, default=1.0,
+                          help="dataset 모드: |log2FC| 하한 (default: 1.0)")
+    p_enrich.add_argument("--fdr-max", type=float, default=0.05,
+                          help="dataset 모드: adjusted p-value 상한 (default: 0.05)")
+    p_enrich.add_argument("--organism", choices=["human", "mouse"], default="human",
+                          help="종 (default: human)")
+    p_enrich.add_argument("--libraries", nargs="+", default=None,
+                          choices=["BP", "CC", "MF", "KEGG"],
+                          help="ontology 목록 (기본: BP CC MF KEGG 전체)")
+    p_enrich.add_argument("--engine", choices=["auto", "online", "local", "offline"],
+                          default="auto", help="enrichment 엔진 (default: auto)")
+    p_enrich.add_argument("--background-file", default=None,
+                          help="custom background 유전자 목록 파일 (한 줄에 하나)")
+    p_enrich.add_argument("--one-sided", action="store_true",
+                          help="Fisher one-sided 테스트 적용")
+    p_enrich.add_argument("--gene-list-file", default=None,
+                          help="paste 모드: 유전자 목록 파일 (한 줄에 하나)")
+    p_enrich.add_argument("--meta-cutoff", type=float, default=0.05,
+                          help="meta 모드: meta_fdr_fisher 상한 (default: 0.05)")
+    p_enrich.add_argument("--meta-direction-required", action="store_true",
+                          help="meta 모드: meta_direction과 부호 불일치 행 제거")
+    p_enrich.add_argument("--prerank", action="store_true",
+                          help="meta 모드: ORA 대신 GSEA prerank 실행")
+    p_enrich.add_argument("--out", default=None,
+                          help="결과 테이블 저장 경로 (.csv/.tsv/.xlsx/.parquet)")
+    p_enrich.add_argument("--include-table", action="store_true",
+                          help="JSON/텍스트에 결과 테이블 포함")
+    p_enrich.add_argument("--table-limit", type=int, default=50,
+                          help="JSON/텍스트 테이블 최대 행 (default: 50)")
+    p_enrich.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_enrich.set_defaults(func=cmd_enrichment)
+
+    p_expr = sub.add_parser(
+        "expression", help="Expression Summary(gene x cell-type) 검색/조회")
+    esub = p_expr.add_subparsers(dest="expression_command", required=True)
+
+    p_expr_search = esub.add_parser(
+        "search-genes", help="gene_id/gene_name 부분문자열 검색")
+    p_expr_search.add_argument("file", help="expression_summary 입력 파일")
+    p_expr_search.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                               help="명시적 데이터셋 타입 힌트")
+    p_expr_search.add_argument("--query", required=True, help="검색어 (부분문자열)")
+    p_expr_search.add_argument("--limit", type=int, default=20,
+                               help="최대 결과 수 (default: 20)")
+    p_expr_search.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_expr_search.set_defaults(func=cmd_expression_search_genes)
+
+    p_expr_lookup = esub.add_parser(
+        "lookup", help="gene x cell-type 값 조회 (top-N cell type 랭킹)")
+    p_expr_lookup.add_argument("file", help="expression_summary 입력 파일")
+    p_expr_lookup.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                               help="명시적 데이터셋 타입 힌트")
+    p_expr_lookup.add_argument("--genes", nargs="+", required=True,
+                               help="조회할 gene_id/gene_name 목록")
+    p_expr_lookup.add_argument("--top-n-cell-types", type=int, default=10,
+                               help="평균 발현 기준 상위 N개 cell type (0=전체, default: 10)")
+    p_expr_lookup.add_argument("--min-pct-expressing", type=float, default=0.0,
+                               help="pct_expressing 하한 (default: 0.0)")
+    p_expr_lookup.add_argument("--min-n-cells", type=float, default=0.0,
+                               help="n_cells 하한 (default: 0.0)")
+    p_expr_lookup.add_argument("--out", default=None,
+                               help="결과 저장 경로 (.csv/.tsv/.xlsx/.parquet)")
+    p_expr_lookup.add_argument("--table-limit", type=int, default=50,
+                               help="JSON/텍스트 출력 최대 행 (default: 50)")
+    p_expr_lookup.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_expr_lookup.set_defaults(func=cmd_expression_lookup)
 
     return parser
 

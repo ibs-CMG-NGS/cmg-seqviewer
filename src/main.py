@@ -134,12 +134,18 @@ if getattr(sys, 'frozen', False):
         # Silent fail - frozen apps don't have terminal output
         pass
 
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt
+try:
+    from PyQt6.QtWidgets import QApplication
+    from PyQt6.QtCore import Qt
 
-# 이제 상대 import 사용 가능
-from gui.main_window import MainWindow
-from core.logger import setup_logger
+    # 이제 상대 import 사용 가능
+    from gui.main_window import MainWindow
+    from core.logger import setup_logger
+except ImportError as exc:
+    raise RuntimeError(
+        "PyQt6 is not installed. The GUI is an optional extra: "
+        "pip install 'rna-seq-data-analyzer[gui]'"
+    ) from exc
 
 
 def cleanup_qt_handlers():

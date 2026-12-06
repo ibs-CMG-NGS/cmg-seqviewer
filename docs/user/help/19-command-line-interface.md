@@ -25,11 +25,16 @@ of opening a GUI dialog.
 
 ### Installation and invocation
 
-Installed as a console script (see **README → Installation**):
-
 ```bash
+pip install rna-seq-data-analyzer
 cmg-seqviewer-cli --help
 ```
+
+This is the **base install — no PyQt6**. The CLI has no GUI dependency at
+all (verified: it runs correctly with PyQt6 import blocked entirely), so a
+plain `pip install rna-seq-data-analyzer` is enough; you do not need the
+`[gui]` extra just to use the CLI. See **README → Installation → Install
+variants** for the GUI/MCP/dev extras.
 
 From a source checkout, the equivalent is:
 
@@ -55,8 +60,10 @@ PYTHONPATH=src python -m cli --help
 | `query` | Select columns/rows without filtering |
 | `plot` | Render a registered plot type headlessly |
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
-| `datasets` | List or describe datasets in the pre-loaded database |
+| `datasets` | List, describe, or load datasets from the pre-loaded database |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
+| `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, or meta-signature source (+GSEA prerank) |
+| `expression` | Expression Summary gene search and gene x cell-type lookup |
 | `schema` | List plot types and help sections |
 | `help` | Search or print the built-in F1 help |
 
@@ -376,6 +383,19 @@ cmg-seqviewer-cli datasets describe <dataset_id> --json
 to read metadata only. `--query` searches alias/notes/tags/researcher;
 `--cell-type`, `--organism`, `--researcher`, and `--tag` add filters.
 
+`datasets load` exports a database entry to a plain file so it can feed into
+`filter`/`plot`/`export`/`compare`/`enrichment`/`expression`:
+
+```bash
+cmg-seqviewer-cli datasets load <dataset_id> --out de.parquet
+cmg-seqviewer-cli filter de.parquet --adj-pvalue-max 0.05 --log2fc-min 1.0
+```
+
+The exported file is a plain table — Expression Summary companion data
+(`pct_matrix`/`gene_index`/`cell_type_summary`) does not travel with it, so
+`expression lookup` on a file loaded this way degrades to mean-only ranking
+the same way it would on any bare file (see `expression` below).
+
 ### `compare`
 
 Compares two or more DE datasets using the same `StatisticalAnalyzer` as the
@@ -393,6 +413,60 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 `--include-table` includes the table in JSON (limited by `--table-limit`,
 default 50); `--out` writes the full table and adds its path to JSON as
 `artifact`.
+
+### `enrichment`
+
+GO/KEGG enrichment from three sources, mirroring the MCP
+`run_enrichment`/`run_enrichment_paste`/`run_enrichment_meta` tools and the
+GUI's Enrichment Analysis dialog:
+
+```bash
+# dataset source (ORA on a DE file's significant genes)
+cmg-seqviewer-cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 \
+  --libraries BP KEGG --out results/go_terms.csv
+
+# pasted gene list (no dataset needed)
+cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
+  --libraries BP --json --include-table
+
+# meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
+# e.g. exported from the GUI's Compare > Statistics Filtering)
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
+  --meta-cutoff 0.05 --out results/meta_go.csv
+
+# GSEA prerank instead of ORA on the same meta-signature source
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
+```
+
+`--mode` selects the source (`dataset` default, `paste`, `meta`); `file` is
+required for `dataset`/`meta` and omitted for `paste`. `--engine` is
+`auto`/`online`/`local`/`offline` — use `offline` for a CI run with no
+network, which routes to the local GOATOOLS/gseapy path and cached
+annotations only. `--background-file` sets a custom background gene list
+(forces the local engine). `--include-table` adds the result table to
+JSON/text output (capped by `--table-limit`, default 50); `--out` writes the
+full table to a file regardless of `--include-table`.
+
+### `expression`
+
+Gene search and gene x cell-type lookup on an Expression Summary (wide
+gene x cell-type matrix) dataset, mirroring the MCP
+`search_genes`/`expression_lookup` tools:
+
+```bash
+cmg-seqviewer-cli expression search-genes atlas.parquet --query nkx
+cmg-seqviewer-cli expression lookup atlas.parquet \
+  --genes Nkx2-4 Sim1 --top-n-cell-types 10 --json
+```
+
+`search-genes` is a case-insensitive substring match over `gene_id`/`gene_name`
+(`--limit`, default 20). `lookup` returns one row per (gene, cell type) with
+`mean_expression`/`pct_expressing`/`n_cells`, ranked to the top N cell types
+by mean expression (`--top-n-cell-types 0` keeps all); `--min-pct-expressing`
+and `--min-n-cells` mark low-confidence rows. Without companion data
+(`pct_matrix`/`cell_type_summary` — only attached by the GUI's manifest-based
+Import Folder, not a bare file) `pct_expressing`/`n_cells` stay empty and
+ranking falls back to mean expression alone.
 
 ### `schema` and `help`
 
@@ -436,6 +510,23 @@ cmg-seqviewer-cli plot results/DE_filtered.csv --plot-type volcano \
   --out results/volcano.png
 cmg-seqviewer-cli export results/DE_filtered.csv --out results/DE_filtered.xlsx
 ```
+
+`load` and `filter` each print one line; `plot` prints the file it wrote:
+
+```
+type: differential_expression
+rows: 400
+columns: gene_id, log2fc, pvalue, adj_pvalue, baseMean
+valid: True
+filtered: 66/400 rows
+wrote: results/DE_filtered.csv
+wrote: results/volcano.png
+```
+
+`results/volcano.png` (rendered here with
+`--params-json '{"log2fc_threshold": 1.0, "padj_threshold": 0.05}'`):
+
+![Volcano plot rendered by `cmg-seqviewer-cli plot`](assets/19-cli-volcano-example.png)
 
 ### Gene list → filtered table
 

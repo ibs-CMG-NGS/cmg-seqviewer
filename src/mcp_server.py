@@ -24,8 +24,10 @@ from typing import Any, Callable, Dict, Optional
 
 from models.data_models import Dataset, DatasetType, FilterCriteria, FilterMode
 from services.analysis_service import AnalysisService
+from services.database_service import DatabaseService
 from services.dataset_service import DatasetService
 from services.enrichment_service import EnrichmentService
+from services.expression_summary_service import ExpressionSummaryService
 from services.filter_service import FilterService
 from services.help_service import HelpService
 from services.plot_service import PlotService
@@ -91,6 +93,7 @@ class MCPPolicy:
     allow_images: bool = False
     allow_write: bool = False
     allow_network: bool = False
+    allow_database: bool = False
     max_preview_rows: int = 20
     workspace_root: Path = field(default_factory=Path.cwd)
     audit_log: Optional[Path] = field(
@@ -190,6 +193,7 @@ class MCPToolService:
         policy: Optional[MCPPolicy] = None,
         registry: Optional[DatasetRegistry] = None,
         logger: Optional[logging.Logger] = None,
+        database_dir: Optional[str | Path] = None,
     ):
         self.policy = policy or MCPPolicy()
         self.registry = registry or DatasetRegistry()
@@ -198,8 +202,11 @@ class MCPToolService:
         self.filters = FilterService(self.logger)
         self.analysis = AnalysisService(self.logger)
         self.enrichment = EnrichmentService(logger=self.logger)
+        self.expression = ExpressionSummaryService(self.logger)
         self.plots = PlotService(self.logger)
         self.help = HelpService()
+        self._database_dir = database_dir
+        self._database: Optional[DatabaseService] = None
 
     # ── Helpers ──────────────────────────────────────────────────────────
     def _base(self) -> dict:
@@ -266,6 +273,36 @@ class MCPToolService:
         info.update(self._base())
         info["handle"] = handle
         return info
+
+    _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name")
+
+    def _require_database(self) -> DatabaseService:
+        if not self.policy.allow_database:
+            raise ToolError(
+                "DATABASE_DENIED",
+                "Local database access is disabled by policy.",
+                "Set allow_database=true in .cmg-mcp-policy.json. This exposes "
+                "every dataset already imported into the app's local database "
+                "on this machine, not just the current workspace.",
+            )
+        if self._database is None:
+            self._database = DatabaseService(
+                database_dir=self._database_dir, logger=self.logger
+            )
+        return self._database
+
+    def _redact_db_metadata(self, meta: dict) -> dict:
+        out = dict(meta)
+        # DB file_path is a bare filename inside the database's own datasets/
+        # dir, not a workspace path — _redact_paths' relative-to-workspace
+        # check isn't reliable for it (a bare name can coincidentally resolve
+        # under the workspace if the process cwd happens to match), so drop
+        # it unconditionally rather than depend on that heuristic.
+        out.pop("file_path", None)
+        if self.policy.data_policy == "schema_only":
+            for key in self._DB_IDENTIFYING_FIELDS:
+                out.pop(key, None)
+        return self._redact_paths(out)
 
     # ── Tools ────────────────────────────────────────────────────────────
     @_tool_error
@@ -390,23 +427,7 @@ class MCPToolService:
         self._audit("compare_datasets", handles[0], out)
         return out
 
-    @_tool_error
-    def run_enrichment(
-        self,
-        handle: str,
-        direction: str = "TOTAL",
-        fc_min: float = 1.0,
-        fdr_max: float = 0.05,
-        organism: str = "human",
-        libraries: Optional[list[str]] = None,
-        engine: str = "auto",
-        background: Optional[list[str]] = None,
-        one_sided: bool = False,
-        top_n: int = 20,
-        include_table: bool = False,
-    ) -> dict:
-        from models.enrichment_models import EnrichmentRequest
-
+    def _check_enrichment_policy(self, include_table: bool) -> None:
         if not self.policy.allow_network:
             raise ToolError(
                 "NETWORK_DENIED",
@@ -426,6 +447,48 @@ class MCPToolService:
                 "Set data_policy=preview in .cmg-mcp-policy.json.",
             )
 
+    def _enrichment_response(
+        self, result, top_n: int, include_table: bool, extra: dict
+    ) -> dict:
+        df = result.dataframe
+        limit = max(0, min(int(top_n), 100))
+        out = self._base()
+        out.update(extra)
+        out.update(
+            {
+                "dataset_name": result.dataset_name,
+                "engine_used": result.engine_used,
+                "n_input_genes": result.metadata.get("n_deg"),
+                "n_terms": int(len(df)),
+                "warnings": list(result.warnings),
+                "metadata": self._redact_paths(result.metadata),
+            }
+        )
+        if include_table:
+            out["table"] = json.loads(df.head(limit).to_json(orient="records"))
+        else:
+            out["top_terms"] = json.loads(df.head(limit).to_json(orient="records"))
+        return out
+
+    @_tool_error
+    def run_enrichment(
+        self,
+        handle: str,
+        direction: str = "TOTAL",
+        fc_min: float = 1.0,
+        fdr_max: float = 0.05,
+        organism: str = "human",
+        libraries: Optional[list[str]] = None,
+        engine: str = "auto",
+        background: Optional[list[str]] = None,
+        one_sided: bool = False,
+        top_n: int = 20,
+        include_table: bool = False,
+    ) -> dict:
+        from models.enrichment_models import EnrichmentRequest
+
+        self._check_enrichment_policy(include_table)
+
         dataset = self.registry.get(handle)
         request = EnrichmentRequest(
             source="dataset",
@@ -440,29 +503,171 @@ class MCPToolService:
             extra={"one_sided": bool(one_sided)},
         )
         result = self.enrichment.run_dataset(dataset, request)
-        df = result.dataframe
+        out = self._enrichment_response(
+            result,
+            top_n,
+            include_table,
+            {
+                "handle": handle,
+                "direction": direction,
+                "organism": organism,
+                "libraries": request.libraries or ["BP", "CC", "MF", "KEGG"],
+                "engine_requested": engine,
+            },
+        )
+        self._audit("run_enrichment", handle, out)
+        return out
+
+    @_tool_error
+    def run_enrichment_paste(
+        self,
+        gene_list: list[str],
+        organism: str = "human",
+        libraries: Optional[list[str]] = None,
+        engine: str = "auto",
+        background: Optional[list[str]] = None,
+        one_sided: bool = False,
+        top_n: int = 20,
+        include_table: bool = False,
+    ) -> dict:
+        """GO/KEGG ORA on a pasted gene list (no loaded dataset needed)."""
+        from models.enrichment_models import EnrichmentRequest
+
+        self._check_enrichment_policy(include_table)
+
+        request = EnrichmentRequest(
+            source="paste",
+            gene_list=list(gene_list or []),
+            organism=organism,
+            libraries=list(libraries or []),
+            engine=engine,
+            background=background,
+            extra={"one_sided": bool(one_sided)},
+        )
+        result = self.enrichment.run_paste(request)
+        out = self._enrichment_response(
+            result,
+            top_n,
+            include_table,
+            {
+                "organism": organism,
+                "libraries": request.libraries or ["BP", "CC", "MF", "KEGG"],
+                "engine_requested": engine,
+            },
+        )
+        self._audit("run_enrichment_paste", response=out)
+        return out
+
+    @_tool_error
+    def run_enrichment_meta(
+        self,
+        handle: str,
+        meta_cutoff: float = 0.05,
+        meta_direction_required: bool = False,
+        prerank: bool = False,
+        organism: str = "human",
+        libraries: Optional[list[str]] = None,
+        engine: str = "auto",
+        background: Optional[list[str]] = None,
+        one_sided: bool = False,
+        top_n: int = 20,
+        include_table: bool = False,
+    ) -> dict:
+        """GO/KEGG ORA (or GSEA prerank) on a loaded meta-signature handle.
+
+        The handle must point to a dataset with meta-analysis columns
+        (meta_fdr_fisher/meta_pvalue_fisher, meta_log2fc_mean, symbol), e.g.
+        one produced and exported by the GUI's Compare > Statistics Filtering.
+        """
+        from models.enrichment_models import EnrichmentRequest
+
+        self._check_enrichment_policy(include_table)
+
+        dataset = self.registry.get(handle)
+        request = EnrichmentRequest(
+            source="meta",
+            meta_cutoff=meta_cutoff,
+            meta_direction_required=bool(meta_direction_required),
+            organism=organism,
+            libraries=list(libraries or []),
+            engine=engine,
+            background=background,
+            extra={"one_sided": bool(one_sided), "prerank": bool(prerank)},
+        )
+        result = self.enrichment.run_meta(dataset, request)
+        out = self._enrichment_response(
+            result,
+            top_n,
+            include_table,
+            {
+                "handle": handle,
+                "meta_cutoff": meta_cutoff,
+                "prerank": bool(prerank),
+                "organism": organism,
+                "libraries": request.libraries or ["BP", "CC", "MF", "KEGG"],
+                "engine_requested": engine,
+            },
+        )
+        self._audit("run_enrichment_meta", handle, out)
+        return out
+
+    @_tool_error
+    def search_genes(self, handle: str, query: str, limit: int = 20) -> dict:
+        """Case-insensitive substring search over gene_id/gene_name (schema-level)."""
+        dataset = self.registry.get(handle)
+        hits = self.expression.search_genes(dataset, query, limit=limit)
+        out = self._base()
+        out.update({"handle": handle, "query": query, "genes": hits, "count": len(hits)})
+        self._audit("search_genes", handle, out)
+        return out
+
+    @_tool_error
+    def expression_lookup(
+        self,
+        handle: str,
+        genes: list[str],
+        top_n_cell_types: int = 10,
+        min_pct_expressing: float = 0.0,
+        min_n_cells: float = 0.0,
+        top_n: int = 50,
+    ) -> dict:
+        """Gene x cell-type expression slice for an expression_summary handle.
+
+        Returns per-cell-type mean_expression/pct_expressing/n_cells for the
+        requested genes, ranked to the top N cell types by mean expression.
+        """
+        if self.policy.data_policy not in ("aggregate", "preview"):
+            raise ToolError(
+                "EXPRESSION_VALUES_DENIED",
+                "Expression values require aggregate or preview data policy.",
+                "Set data_policy=aggregate (or preview) in .cmg-mcp-policy.json.",
+            )
+        dataset = self.registry.get(handle)
+        long = self.expression.lookup(
+            dataset,
+            genes,
+            top_n_cell_types=top_n_cell_types,
+            min_pct_expressing=min_pct_expressing,
+            min_n_cells=min_n_cells,
+        )
         limit = max(0, min(int(top_n), 100))
         out = self._base()
         out.update(
             {
                 "handle": handle,
-                "dataset_name": result.dataset_name,
-                "direction": direction,
-                "organism": organism,
-                "libraries": request.libraries or ["BP", "CC", "MF", "KEGG"],
-                "engine_requested": engine,
-                "engine_used": result.engine_used,
-                "n_input_genes": result.metadata.get("n_deg"),
-                "n_terms": int(len(df)),
-                "warnings": list(result.warnings),
-                "metadata": self._redact_paths(result.metadata),
+                "genes_requested": list(genes or []),
+                "top_n_cell_types": top_n_cell_types,
+                "n_rows": int(len(long)),
+                "rows": json.loads(
+                    long.head(limit)[
+                        [c for c in long.columns if c != "dimmed"]
+                    ].to_json(orient="records")
+                )
+                if not long.empty
+                else [],
             }
         )
-        if include_table:
-            out["table"] = json.loads(df.head(limit).to_json(orient="records"))
-        else:
-            out["top_terms"] = json.loads(df.head(limit).to_json(orient="records"))
-        self._audit("run_enrichment", handle, out)
+        self._audit("expression_lookup", handle, out)
         return out
 
     @_tool_error
@@ -550,6 +755,61 @@ class MCPToolService:
         return out
 
     @_tool_error
+    def list_database(
+        self,
+        query: str = "",
+        cell_type: str = "",
+        organism: str = "",
+        dataset_type: str = "",
+        researcher: str = "",
+        tags: Optional[list[str]] = None,
+    ) -> dict:
+        """List datasets already imported into the app's local database.
+
+        Unlike every other tool, this is not scoped to the current
+        workspace — it is the researcher's whole local catalog. Requires
+        `allow_database=true`.
+        """
+        db = self._require_database()
+        metas = db.list(
+            query=query,
+            cell_type=cell_type,
+            organism=organism,
+            dataset_type=dataset_type,
+            researcher=researcher,
+            tags=tags,
+        )
+        out = self._base()
+        out["datasets"] = [self._redact_db_metadata(m) for m in metas]
+        self._audit("list_database", response=out)
+        return out
+
+    @_tool_error
+    def describe_database(self, dataset_id: str, include_schema: bool = True) -> dict:
+        db = self._require_database()
+        info = db.describe(dataset_id, include_schema=include_schema)
+        out = self._base()
+        out.update(self._redact_db_metadata(info))
+        self._audit("describe_database", response=out)
+        return out
+
+    @_tool_error
+    def load_from_database(self, dataset_id: str) -> dict:
+        """Load a database entry into a handle, same as `load_dataset`.
+
+        Unlike `load_dataset`, this follows the app's manifest-based import
+        path, so companion data (pct_matrix/gene_index/cell_type_summary for
+        Expression Summary datasets) comes attached when it was imported
+        with a manifest.
+        """
+        db = self._require_database()
+        dataset = db.load(dataset_id)
+        handle = self.registry.add(dataset, f"database:{dataset_id}")
+        out = self._describe(dataset, handle)
+        self._audit("load_from_database", handle, out)
+        return out
+
+    @_tool_error
     def get_help(
         self, query: Optional[str] = None, section: Optional[str] = None
     ) -> dict:
@@ -568,10 +828,11 @@ class MCPToolService:
 
 _WORKFLOWS = {
     "de-analysis": '# DE analysis\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. `filter_dataset(handle, mode="statistical", criteria={...})`\n3. `plot(handle, plot_type="volcano")`\n4. `summarize_dataset(handle)`\n',
-    "expression-summary": '# Expression summary\n\n1. `load_dataset(path, type_hint="expression_summary")`\n2. `describe_dataset(handle)`\n3. `plot(handle, plot_type="expression_dot")`\n',
+    "expression-summary": '# Expression summary\n\n1. `load_dataset(path, type_hint="expression_summary")`\n2. `describe_dataset(handle)`\n3. `search_genes(handle, query="...")` to find a gene_id/gene_name (always allowed)\n4. `expression_lookup(handle, genes=[...], top_n_cell_types=10)` for numeric values (needs `aggregate`/`preview`)\n5. `plot(handle, plot_type="expression_dot")` for the image (needs `allow_images`+`allow_write`)\n',
     "composition": '# Composition\n\n1. `load_dataset(path, type_hint="composition")`\n2. `summarize_dataset(handle)`\n3. `plot(handle, plot_type="composition")`\n',
     "compare-datasets": "# Compare datasets\n\n1. `load_dataset` for each DE file\n2. `compare_datasets(handles=[...])` for overlap counts\n3. Add `include_genes=true` only with aggregate/preview policy\n",
-    "enrichment": '# GO/KEGG enrichment\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. Ensure `allow_network=true` and `data_policy=aggregate`/`preview`\n3. `run_enrichment(handle, direction="TOTAL", libraries=[...])`\n',
+    "enrichment": '# GO/KEGG enrichment\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. Ensure `allow_network=true` and `data_policy=aggregate`/`preview`\n3. Dataset source: `run_enrichment(handle, direction="TOTAL", libraries=[...])`\n4. Pasted gene list: `run_enrichment_paste(gene_list=[...], libraries=[...])`\n5. Meta-signature handle (has meta_fdr_fisher/meta_log2fc_mean/symbol columns): `run_enrichment_meta(handle, meta_cutoff=0.05, libraries=[...])`; add `prerank=true` for GSEA prerank instead of ORA\n',
+    "database": '# Local database\n\nRequires `allow_database=true` — this is NOT scoped to the current workspace; it lists every dataset imported into the app on this machine.\n\n1. `list_database(query="...", organism="...", tags=[...])` to search the catalog\n2. `describe_database(dataset_id)` for metadata + schema\n3. `load_from_database(dataset_id)` for a handle (brings Expression Summary companion data along, unlike `load_dataset`)\n',
 }
 
 TOOL_DESCRIPTIONS = {
@@ -582,15 +843,22 @@ TOOL_DESCRIPTIONS = {
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy.",
+    "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy.",
+    "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy.",
+    "search_genes": "Search gene_id/gene_name by substring on an expression_summary handle.",
+    "expression_lookup": "Gene x cell-type expression values for an expression_summary handle; aggregate/preview policy.",
     "query_rows": "Preview rows; requires preview policy opt-in.",
     "plot": "Render a registered plot type to a workspace image; requires image opt-in.",
     "export_table": "Export a handle to a workspace file; requires write opt-in.",
     "close_dataset": "Release a dataset handle.",
+    "list_database": "List the local database catalog (all projects on this machine); requires allow_database.",
+    "describe_database": "Describe one local database entry by dataset_id; requires allow_database.",
+    "load_from_database": "Load a local database entry into a handle (with companion data); requires allow_database.",
     "get_help": "Search/list F1 help sections or return one section as Markdown.",
 }
 
 
-def build_server(policy: Optional[MCPPolicy] = None):
+def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str | Path] = None):
     """Build the MCP server. Requires the optional `mcp` package."""
     try:
         from mcp.server.mcpserver import MCPServer
@@ -601,7 +869,7 @@ def build_server(policy: Optional[MCPPolicy] = None):
         ) from exc
     from version import __version__
 
-    service = MCPToolService(policy)
+    service = MCPToolService(policy, database_dir=database_dir)
     server = MCPServer(
         name="cmg-seqviewer",
         title="CMG-SeqViewer",
@@ -735,7 +1003,8 @@ def main() -> int:
     if not policy.enabled:
         print("CMG-SeqViewer MCP is disabled by .cmg-mcp-policy.json")
         return 1
-    server = build_server(policy)
+    database_dir = os.environ.get("CMG_MCP_DATABASE_DIR")
+    server = build_server(policy, database_dir=database_dir)
     server.run("stdio")
     return 0
 
