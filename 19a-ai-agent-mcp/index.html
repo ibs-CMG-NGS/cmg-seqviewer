@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -867,6 +867,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#local-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#feature-boundary-v12" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1064,15 +1086,18 @@
 
 <h1 id="19a-ai-agent-mcp-experimental">19a. AI Agent / MCP (experimental)<a class="headerlink" href="#19a-ai-agent-mcp-experimental" title="Permanent link">&para;</a></h1>
 <p>CMG-SeqViewer can expose a <strong>headless MCP server</strong> so an AI client you already
-use (Claude Desktop, Cursor, etc.) can inspect datasets, apply filters, render
-plots, export tables, and read the built-in help. The AI stays in your client;
-the app does not include a chat assistant and the AI cannot click the GUI.</p>
+use (Claude Desktop, Cursor, Claude Code, OpenAI Codex, OpenCode, Google
+Antigravity, or any other MCP-compliant client) can inspect datasets, apply
+filters, render plots, export tables, and read the built-in help. The server
+speaks plain stdio MCP with no client-specific behavior, so it is not tied to
+one vendor. The AI stays in your client; the app does not include a chat
+assistant and the AI cannot click the GUI.</p>
 <blockquote>
 <p><strong>Privacy warning.</strong> MCP tool results are sent to your AI client and may be
 logged, retained, or used by the model provider. A local server does <strong>not</strong>
 mean the data stays local. Do not enable MCP for identifiable human data
 without institutional IRB/DPIA review. The default is <strong>schema only</strong> (no row
-values); row preview, images, and writes are opt-in.</p>
+values); row preview, images, writes, and local-database access are opt-in.</p>
 </blockquote>
 <h2 id="which-interface-should-i-use">Which interface should I use?<a class="headerlink" href="#which-interface-should-i-use" title="Permanent link">&para;</a></h2>
 <table>
@@ -1096,7 +1121,7 @@ values); row preview, images, and writes are opt-in.</p>
 </tr>
 <tr>
 <td>MCP</td>
-<td>Claude Desktop, Cursor, and other MCP clients</td>
+<td>Any MCP-compliant client (Claude Desktop, Cursor, Claude Code, Codex, OpenCode, Antigravity, ...)</td>
 <td><strong>Yes</strong></td>
 </tr>
 <tr>
@@ -1107,14 +1132,20 @@ values); row preview, images, and writes are opt-in.</p>
 </tbody>
 </table>
 <p>AI clients should call the <strong>MCP server</strong>, not shell out to <code>cmg-seqviewer-cli</code>.
-CLI and MCP share the same <code>src/services/</code> layer, but they are not identical
-surfaces: CLI has <code>run</code>/<code>batch</code>/<code>datasets</code>, while MCP adds resources/prompts and
-the enrichment tool. The GUI remains the place for interactive work.</p>
+CLI and MCP share the same <code>src/services/</code> layer and have grown close to the
+same analysis coverage (enrichment, expression lookup, database load), but
+they are not identical surfaces: CLI has <code>run</code>/<code>batch</code> recipes for scripted
+reuse, while MCP adds resources/prompts, a session-scoped handle model, and
+privacy policy gating that the CLI (full local access, for humans/CI) does
+not need. The GUI remains the place for interactive work.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<p>MCP is an optional extra, so a normal install does not include it:</p>
 <pre><code class="language-bash">pip install &quot;rna-seq-data-analyzer[mcp]&quot;
 cmg-seqviewer-mcp
 </code></pre>
+<p>The <code>mcp</code> SDK is an optional extra; the base package has no GUI dependency
+either (PyQt6 is its own separate <code>[gui]</code> extra), so this install stays
+lightweight — no Qt pulled in just to run the MCP server. See
+<strong>README → Installation → Install variants</strong> for the full extras matrix.</p>
 <p>In a development checkout use <code>pip install -e ".[mcp]"</code>.</p>
 <h2 id="configure-a-workspace">Configure a workspace<a class="headerlink" href="#configure-a-workspace" title="Permanent link">&para;</a></h2>
 <p>Create <code>.cmg-mcp-policy.json</code> in the project folder you want the AI to access.
@@ -1125,11 +1156,13 @@ Start from this safe default:</p>
   &quot;allow_images&quot;: false,
   &quot;allow_write&quot;: false,
   &quot;allow_network&quot;: false,
+  &quot;allow_database&quot;: false,
   &quot;max_preview_rows&quot;: 20,
   &quot;enabled&quot;: true
 }
 </code></pre>
-<p>Point your MCP client at the server and set the workspace explicitly:</p>
+<p>Point your MCP client at the server and set the workspace explicitly. Claude
+Desktop, Cursor, Claude Code, and Antigravity all use an <code>mcpServers</code> JSON map:</p>
 <pre><code class="language-json">{
   &quot;mcpServers&quot;: {
     &quot;cmg-seqviewer&quot;: {
@@ -1140,6 +1173,11 @@ Start from this safe default:</p>
   }
 }
 </code></pre>
+<p>OpenCode and Codex use a different config shape (JSON <code>mcp.servers</code> block and
+TOML <code>[mcp_servers.*]</code> respectively) — see <code>docs/developer/mcp-integration.md</code>
+in the source tree for the full examples. Whichever client you use, it just
+needs to run the <code>cmg-seqviewer-mcp</code> command with <code>CMG_MCP_WORKSPACE</code> set;
+nothing else changes.</p>
 <p><code>CMG_MCP_DISABLE=1</code> turns the server off. The optional
 <code>CMG_MCP_POLICY</code> variable selects a different policy file.</p>
 <h2 id="what-the-ai-can-do">What the AI can do<a class="headerlink" href="#what-the-ai-can-do" title="Permanent link">&para;</a></h2>
@@ -1148,16 +1186,114 @@ Start from this safe default:</p>
 <li>Summarize a dataset and apply a filter to create a child dataset.</li>
 <li>Compare two or more DE datasets: overlap counts by default; gene lists need
   <code>aggregate</code>/<code>preview</code>, and a comparison table needs <code>preview</code>.</li>
-<li>Run GO/KEGG ORA on a DE dataset; this needs <code>allow_network=true</code> and an
-  <code>aggregate</code>/<code>preview</code> data policy.</li>
+<li>Run GO/KEGG ORA on a DE dataset, a pasted gene list, or a loaded
+  meta-signature dataset (and GSEA prerank on the meta-signature path); this
+  needs <code>allow_network=true</code> and an <code>aggregate</code>/<code>preview</code> data policy.</li>
 <li>Render a plot to a file (only when images and writes are enabled).</li>
 <li>Export a table to CSV/TSV/XLSX/Parquet (only when writes are enabled).</li>
 <li>Search the in-app help and read a help section.</li>
 <li>Read the pipeline integration spec and short workflow notes.</li>
+<li>List, describe, and load datasets from your local database — only if you
+  turn on <code>allow_database</code> (see "Local database" below; this one is
+  different from the others).</li>
 </ul>
 <p>The AI <strong>cannot</strong> read full tables through MCP, access files outside the
-workspace, or control the GUI. For full data, use the
-<a href="../19-command-line-interface/">command-line interface</a> or the app itself.</p>
+workspace (unless you opt into the local database), or control the GUI. For
+full data, use the <a href="../19-command-line-interface/">command-line interface</a> or
+the app itself.</p>
+<h2 id="local-database">Local database<a class="headerlink" href="#local-database" title="Permanent link">&para;</a></h2>
+<p><code>list_database</code>, <code>describe_database</code>, and <code>load_from_database</code> read the same
+local database the Database Browser shows you in the GUI. This is <strong>not</strong>
+limited to the current project folder — it is every dataset you have ever
+imported into the app on this machine, the same catalog the Database Browser
+always shows regardless of which file happens to be open. That's why it has
+its own switch, <code>allow_database</code> (default off), instead of being covered by
+pointing <code>CMG_MCP_WORKSPACE</code> at one project folder.</p>
+<p>Turn it on only if you're comfortable with the AI seeing your whole catalog,
+not just the current project:</p>
+<pre><code class="language-json">{&quot;allow_database&quot;: true}
+</code></pre>
+<p>Analyst initials (<code>researcher</code>), free-text <code>notes</code>, and <code>project_name</code> are
+hidden unless <code>data_policy</code> is <code>aggregate</code> or <code>preview</code>, same as everywhere
+else in this server. <code>load_from_database</code> is also the way to get full
+Expression Summary fidelity (<code>pct_expressing</code>/<code>n_cells</code> in
+<code>expression_lookup</code>) — it follows the same manifest-aware import path the
+Database Browser uses, so companion data comes along, unlike loading a bare
+file with <code>load_dataset</code>.</p>
+<h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
+<p>You talk to your AI client in plain language; it decides which MCP tools to
+call. These are real sessions (OpenCode 1.19.5, <code>deepseek-v4.1-flash</code>,
+captured 2026-12-04) — the prompt is what you'd type, the tool calls are what
+the AI chose to run, and the reply is what it got back.</p>
+<p><strong>"Load this DE table and summarize it."</strong></p>
+<pre><code>&gt; load de.csv as a differential_expression dataset, describe it, and summarize it
+
+⚙ load_dataset {&quot;path&quot;:&quot;de.csv&quot;,&quot;type_hint&quot;:&quot;differential_expression&quot;}
+⚙ describe_dataset {&quot;handle&quot;:&quot;2d4c6603-...&quot;}
+⚙ summarize_dataset {&quot;handle&quot;:&quot;2d4c6603-...&quot;}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;schema_version&quot;: &quot;1.0&quot;,
+  &quot;data_policy&quot;: &quot;aggregate&quot;,
+  &quot;handle&quot;: &quot;2d4c6603-477e-4ee3-b828-e54a65b67538&quot;,
+  &quot;summary&quot;: {
+    &quot;row_count&quot;: 5,
+    &quot;total_genes&quot;: 5,
+    &quot;significant_genes&quot;: 3,
+    &quot;upregulated&quot;: 2,
+    &quot;downregulated&quot;: 1
+  }
+}
+</code></pre>
+<p><strong>"Which cell types express this gene the most?"</strong> (on an Expression Summary
+dataset — see <a href="../22-expression-summary/">Expression Summary</a>):</p>
+<pre><code>&gt; search_genes for &quot;nkx&quot;, then expression_lookup for Nkx2-4 with top_n_cell_types=2
+
+⚙ search_genes {&quot;handle&quot;:&quot;...&quot;,&quot;query&quot;:&quot;nkx&quot;}
+⚙ expression_lookup {&quot;handle&quot;:&quot;...&quot;,&quot;genes&quot;:[&quot;Nkx2-4&quot;],&quot;top_n_cell_types&quot;:2}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>cell_type</th>
+<th>mean_expression</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C2_GABA-neuron</td>
+<td>5.5</td>
+</tr>
+<tr>
+<td>C3_Glut-neuron</td>
+<td>1.0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>"Render a volcano plot."</strong> (needs <code>allow_images=true</code> and
+<code>allow_write=true</code> in the policy file):</p>
+<pre><code>⚙ plot {&quot;handle&quot;:&quot;...&quot;,&quot;plot_type&quot;:&quot;volcano&quot;,&quot;params&quot;:{&quot;log2fc_threshold&quot;:1.0,&quot;padj_threshold&quot;:0.05},&quot;out_path&quot;:&quot;volcano.png&quot;}
+</code></pre>
+<p>This calls the exact same renderer as the CLI's <code>plot</code> subcommand and the
+GUI's Volcano Plot dialog — the PNG below was produced this way:</p>
+<p><img alt="Volcano plot rendered through the MCP plot tool" src="../assets/19a-mcp-plot-example.png" /></p>
+<p><strong>"What's in my database, and can you load one?"</strong> (needs <code>allow_database=true</code>;
+real session, OpenCode 1.19.5, captured 2026-12-05):</p>
+<pre><code>&gt; call list_database, then load_from_database on the dataset_id it returns
+
+⚙ list_database {}
+⚙ load_from_database {&quot;dataset_id&quot;:&quot;13179ee6-...&quot;}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;dataset_id&quot;: &quot;13179ee6-cb67-441b-abd4-166ccf515074&quot;,
+  &quot;alias&quot;: &quot;Demo DE dataset&quot;,
+  &quot;dataset_type&quot;: &quot;differential_expression&quot;,
+  &quot;row_count&quot;: 3,
+  &quot;significant_genes&quot;: 2
+}
+</code></pre>
+<p>Loaded handle: <code>9fda006a-...</code> — 3 rows. From here it behaves like any other
+handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>, ...).</p>
 <h2 id="feature-boundary-v12">Feature boundary (v1.2)<a class="headerlink" href="#feature-boundary-v12" title="Permanent link">&para;</a></h2>
 <p>Supported through MCP:</p>
 <ul>
@@ -1165,18 +1301,22 @@ workspace, or control the GUI. For full data, use the
 <li>Filtering (statistical, gene list, keyword, column subset)</li>
 <li>Headless plot rendering and table export (opt-in)</li>
 <li>DE dataset comparison</li>
-<li>Dataset-source GO/KEGG ORA (network opt-in)</li>
+<li>GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
+  dataset; GSEA prerank on the meta-signature path (network opt-in)</li>
+<li>Gene search (always) and gene x cell-type expression values
+  (<code>aggregate</code>/<code>preview</code> opt-in) on an Expression Summary dataset</li>
+<li>Local database list/describe/load (<code>allow_database</code> opt-in, not
+  workspace-scoped — see "Local database" above)</li>
 <li>F1 help and schema/workflow resources</li>
 </ul>
 <p>Not supported through MCP:</p>
 <ul>
 <li>Clicking or controlling the GUI; no GUI bridge yet</li>
 <li>Interactive column mapping</li>
-<li>Database import/edit/delete (MCP has no database tools)</li>
+<li>Database import/edit/delete (list/describe/load only)</li>
 <li>Project save/load, tabs, pinned plots, session state</li>
 <li>IGV integration, gene annotation, multi-omics integration</li>
-<li>Expression summary/distribution dialog-specific workflows</li>
-<li>Enrichment from pasted genes, meta-signature, or prerank (dataset-source ORA only)</li>
+<li>Expression Distribution (violin/box) dialog-specific workflows</li>
 <li>Full-table transfer (<code>L3</code>); use <code>export_table</code> or the CLI for local files</li>
 </ul>
 <h2 id="exposure-levels">Exposure levels<a class="headerlink" href="#exposure-levels" title="Permanent link">&para;</a></h2>
@@ -1217,13 +1357,26 @@ table exports need <code>allow_write</code> as well. Comparison gene lists and e
 results are data values, so they require <code>data_policy=aggregate</code> or <code>preview</code>;
 a comparison/enrichment table requires <code>preview</code>. Enrichment also needs
 <code>allow_network=true</code> because even local runs may need annotation caches.
+Local-database tools need the separate <code>allow_database</code> opt-in regardless of
+<code>data_policy</code> (it controls whether the catalog is visible at all, not how
+much of it); <code>researcher</code>/<code>notes</code>/<code>project_name</code> still follow the same
+<code>aggregate</code>/<code>preview</code> rule as everything else once it's on.
 The local audit log at <code>~/.cmg-seqviewer/mcp_audit.jsonl</code> records tool names,
 handle hashes, policy, and response sizes — not row values or absolute paths.</p>
 <h2 id="v12-limitations">v1.2 limitations<a class="headerlink" href="#v12-limitations" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Enrichment supports dataset-source ORA only (no paste/meta/prerank yet).</li>
 <li>No GUI bridge or live GUI control.</li>
 <li>No in-app chat; use your own MCP client.</li>
+<li>The meta-signature enrichment path expects a dataset that already has
+  meta-analysis columns (<code>meta_fdr_fisher</code>/<code>meta_pvalue_fisher</code>,
+  <code>meta_log2fc_mean</code>, <code>symbol</code>), e.g. one exported from the GUI's
+  Compare &gt; Statistics Filtering. MCP does not compute the meta-analysis
+  combination itself.</li>
+<li><code>expression_lookup</code> only sees <code>pct_expressing</code>/<code>n_cells</code> if the handle came
+  with companion data attached. Use <code>load_from_database</code> (needs
+  <code>allow_database</code>) for full fidelity; a bare file loaded with <code>load_dataset</code>
+  usually has no companions, so <code>expression_lookup</code> degrades to mean-only
+  ranking in that case.</li>
 </ul>
 <hr />
 <p><strong>See also</strong>: <a href="../19-command-line-interface/">Command-Line Interface</a> ·

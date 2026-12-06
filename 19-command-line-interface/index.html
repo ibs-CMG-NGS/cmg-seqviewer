@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1035,6 +1035,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#enrichment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        enrichment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#expression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        expression
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#schema-and-help" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1356,9 +1378,14 @@ if a file's columns cannot be auto-detected, the command fails immediately with
 a clear error (listing the required columns and what was actually found) instead
 of opening a GUI dialog.</p>
 <h3 id="installation-and-invocation">Installation and invocation<a class="headerlink" href="#installation-and-invocation" title="Permanent link">&para;</a></h3>
-<p>Installed as a console script (see <strong>README → Installation</strong>):</p>
-<pre><code class="language-bash">cmg-seqviewer-cli --help
+<pre><code class="language-bash">pip install rna-seq-data-analyzer
+cmg-seqviewer-cli --help
 </code></pre>
+<p>This is the <strong>base install — no PyQt6</strong>. The CLI has no GUI dependency at
+all (verified: it runs correctly with PyQt6 import blocked entirely), so a
+plain <code>pip install rna-seq-data-analyzer</code> is enough; you do not need the
+<code>[gui]</code> extra just to use the CLI. See <strong>README → Installation → Install
+variants</strong> for the GUI/MCP/dev extras.</p>
 <p>From a source checkout, the equivalent is:</p>
 <pre><code class="language-bash">python src/cli.py --help
 </code></pre>
@@ -1408,11 +1435,19 @@ of opening a GUI dialog.</p>
 </tr>
 <tr>
 <td><code>datasets</code></td>
-<td>List or describe datasets in the pre-loaded database</td>
+<td>List, describe, or load datasets from the pre-loaded database</td>
 </tr>
 <tr>
 <td><code>compare</code></td>
 <td>Compare two or more DE datasets (common/unique genes)</td>
+</tr>
+<tr>
+<td><code>enrichment</code></td>
+<td>GO/KEGG enrichment — dataset, pasted gene list, or meta-signature source (+GSEA prerank)</td>
+</tr>
+<tr>
+<td><code>expression</code></td>
+<td>Expression Summary gene search and gene x cell-type lookup</td>
 </tr>
 <tr>
 <td><code>schema</code></td>
@@ -1697,6 +1732,15 @@ cmg-seqviewer-cli datasets describe &lt;dataset_id&gt; --json
 <p><code>datasets describe</code> loads the parquet to include its schema; add <code>--no-schema</code>
 to read metadata only. <code>--query</code> searches alias/notes/tags/researcher;
 <code>--cell-type</code>, <code>--organism</code>, <code>--researcher</code>, and <code>--tag</code> add filters.</p>
+<p><code>datasets load</code> exports a database entry to a plain file so it can feed into
+<code>filter</code>/<code>plot</code>/<code>export</code>/<code>compare</code>/<code>enrichment</code>/<code>expression</code>:</p>
+<pre><code class="language-bash">cmg-seqviewer-cli datasets load &lt;dataset_id&gt; --out de.parquet
+cmg-seqviewer-cli filter de.parquet --adj-pvalue-max 0.05 --log2fc-min 1.0
+</code></pre>
+<p>The exported file is a plain table — Expression Summary companion data
+(<code>pct_matrix</code>/<code>gene_index</code>/<code>cell_type_summary</code>) does not travel with it, so
+<code>expression lookup</code> on a file loaded this way degrades to mean-only ranking
+the same way it would on any bare file (see <code>expression</code> below).</p>
 <h3 id="compare"><code>compare</code><a class="headerlink" href="#compare" title="Permanent link">&para;</a></h3>
 <p>Compares two or more DE datasets using the same <code>StatisticalAnalyzer</code> as the
 GUI. It reports common genes, per-dataset unique genes, and an optional
@@ -1710,6 +1754,50 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 <code>--include-table</code> includes the table in JSON (limited by <code>--table-limit</code>,
 default 50); <code>--out</code> writes the full table and adds its path to JSON as
 <code>artifact</code>.</p>
+<h3 id="enrichment"><code>enrichment</code><a class="headerlink" href="#enrichment" title="Permanent link">&para;</a></h3>
+<p>GO/KEGG enrichment from three sources, mirroring the MCP
+<code>run_enrichment</code>/<code>run_enrichment_paste</code>/<code>run_enrichment_meta</code> tools and the
+GUI's Enrichment Analysis dialog:</p>
+<pre><code class="language-bash"># dataset source (ORA on a DE file's significant genes)
+cmg-seqviewer-cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 \
+  --libraries BP KEGG --out results/go_terms.csv
+
+# pasted gene list (no dataset needed)
+cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
+  --libraries BP --json --include-table
+
+# meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
+# e.g. exported from the GUI's Compare &gt; Statistics Filtering)
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
+  --meta-cutoff 0.05 --out results/meta_go.csv
+
+# GSEA prerank instead of ORA on the same meta-signature source
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
+</code></pre>
+<p><code>--mode</code> selects the source (<code>dataset</code> default, <code>paste</code>, <code>meta</code>); <code>file</code> is
+required for <code>dataset</code>/<code>meta</code> and omitted for <code>paste</code>. <code>--engine</code> is
+<code>auto</code>/<code>online</code>/<code>local</code>/<code>offline</code> — use <code>offline</code> for a CI run with no
+network, which routes to the local GOATOOLS/gseapy path and cached
+annotations only. <code>--background-file</code> sets a custom background gene list
+(forces the local engine). <code>--include-table</code> adds the result table to
+JSON/text output (capped by <code>--table-limit</code>, default 50); <code>--out</code> writes the
+full table to a file regardless of <code>--include-table</code>.</p>
+<h3 id="expression"><code>expression</code><a class="headerlink" href="#expression" title="Permanent link">&para;</a></h3>
+<p>Gene search and gene x cell-type lookup on an Expression Summary (wide
+gene x cell-type matrix) dataset, mirroring the MCP
+<code>search_genes</code>/<code>expression_lookup</code> tools:</p>
+<pre><code class="language-bash">cmg-seqviewer-cli expression search-genes atlas.parquet --query nkx
+cmg-seqviewer-cli expression lookup atlas.parquet \
+  --genes Nkx2-4 Sim1 --top-n-cell-types 10 --json
+</code></pre>
+<p><code>search-genes</code> is a case-insensitive substring match over <code>gene_id</code>/<code>gene_name</code>
+(<code>--limit</code>, default 20). <code>lookup</code> returns one row per (gene, cell type) with
+<code>mean_expression</code>/<code>pct_expressing</code>/<code>n_cells</code>, ranked to the top N cell types
+by mean expression (<code>--top-n-cell-types 0</code> keeps all); <code>--min-pct-expressing</code>
+and <code>--min-n-cells</code> mark low-confidence rows. Without companion data
+(<code>pct_matrix</code>/<code>cell_type_summary</code> — only attached by the GUI's manifest-based
+Import Folder, not a bare file) <code>pct_expressing</code>/<code>n_cells</code> stay empty and
+ranking falls back to mean expression alone.</p>
 <h3 id="schema-and-help"><code>schema</code> and <code>help</code><a class="headerlink" href="#schema-and-help" title="Permanent link">&para;</a></h3>
 <p><code>schema</code> lists plot types and help sections; <code>help</code> searches or prints the
 Markdown F1 help:</p>
@@ -1740,6 +1828,18 @@ cmg-seqviewer-cli plot results/DE_filtered.csv --plot-type volcano \
   --out results/volcano.png
 cmg-seqviewer-cli export results/DE_filtered.csv --out results/DE_filtered.xlsx
 </code></pre>
+<p><code>load</code> and <code>filter</code> each print one line; <code>plot</code> prints the file it wrote:</p>
+<pre><code>type: differential_expression
+rows: 400
+columns: gene_id, log2fc, pvalue, adj_pvalue, baseMean
+valid: True
+filtered: 66/400 rows
+wrote: results/DE_filtered.csv
+wrote: results/volcano.png
+</code></pre>
+<p><code>results/volcano.png</code> (rendered here with
+<code>--params-json '{"log2fc_threshold": 1.0, "padj_threshold": 0.05}'</code>):</p>
+<p><img alt="Volcano plot rendered by cmg-seqviewer-cli plot" src="../assets/19-cli-volcano-example.png" /></p>
 <h3 id="gene-list-filtered-table">Gene list → filtered table<a class="headerlink" href="#gene-list-filtered-table" title="Permanent link">&para;</a></h3>
 <pre><code class="language-bash">cmg-seqviewer-cli filter data/DE.xlsx --mode gene_list \
   --gene-list-file genes.txt --out results/gene_list.csv
