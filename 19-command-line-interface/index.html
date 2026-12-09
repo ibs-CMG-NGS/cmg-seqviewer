@@ -1779,7 +1779,9 @@ required for <code>dataset</code>/<code>meta</code> and omitted for <code>paste<
 <code>auto</code>/<code>online</code>/<code>local</code>/<code>offline</code> — use <code>offline</code> for a CI run with no
 network, which routes to the local GOATOOLS/gseapy path and cached
 annotations only. <code>--background-file</code> sets a custom background gene list
-(forces the local engine). <code>--include-table</code> adds the result table to
+(forces the local engine). Without it, local GO uses every gene in the input
+table for <code>dataset</code> mode, and all GO-annotated genes of the organism for
+<code>paste</code>/<code>meta</code> mode. <code>--include-table</code> adds the result table to
 JSON/text output (capped by <code>--table-limit</code>, default 50); <code>--out</code> writes the
 full table to a file regardless of <code>--include-table</code>.</p>
 <h3 id="expression"><code>expression</code><a class="headerlink" href="#expression" title="Permanent link">&para;</a></h3>
