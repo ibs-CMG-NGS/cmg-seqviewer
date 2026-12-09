@@ -87,27 +87,65 @@ nothing else changes.
 `CMG_MCP_DISABLE=1` turns the server off. The optional
 `CMG_MCP_POLICY` variable selects a different policy file.
 
-## What the AI can do
+## What you can ask
 
-- List loaded datasets and inspect schema, dtypes, counts, and metadata.
-- Summarize a dataset and apply a filter to create a child dataset.
-- Compare two or more DE datasets: overlap counts by default; gene lists need
-  `aggregate`/`preview`, and a comparison table needs `preview`.
-- Run GO/KEGG ORA on a DE dataset, a pasted gene list, or a loaded
-  meta-signature dataset (and GSEA prerank on the meta-signature path); this
-  needs `allow_network=true` and an `aggregate`/`preview` data policy.
-- Render a plot to a file (only when images and writes are enabled).
-- Export a table to CSV/TSV/XLSX/Parquet (only when writes are enabled).
-- Search the in-app help and read a help section.
-- Read the pipeline integration spec and short workflow notes.
-- List, describe, and load datasets from your local database — only if you
-  turn on `allow_database` (see "Local database" below; this one is
-  different from the others).
+You don't call tools yourself — you ask in plain language and the AI picks
+the tool. The tables below show typical requests, the tool the AI ends up
+calling, and the policy setting it needs (see "Exposure levels" below).
+"default" means it works with the safe `schema_only` starting policy.
+
+**Explore**
+
+| You can ask… | Tool | Needs |
+|---|---|---|
+| "Open de.csv in this folder and summarize it" | `load_dataset`, `describe_dataset`, `summarize_dataset` | default |
+| "What HypoMap datasets are in my database?" | `list_database`, `describe_database`, `load_from_database` | `allow_database` |
+| "Show me the first 20 rows" | `query_rows` (max 100 rows) | `preview` |
+| "Find genes containing Nkx" | `search_genes` | default |
+| "Which cell types express Agrp the most?" | `expression_lookup` | `aggregate` |
+| "How do I set volcano plot thresholds?" | `get_help` (searches this help) | default |
+
+**Analyze**
+
+| You can ask… | Tool | Needs |
+|---|---|---|
+| "Filter to padj < 0.05 and \|log2FC\| > 1" (also gene list, keyword, or column subset) | `filter_dataset` | default |
+| "How many genes do A and B share? List them" | `compare_datasets` | counts: default; gene list: `aggregate`; table: `preview` |
+| "Run GO/KEGG on the UP genes" | `run_enrichment` | `allow_network` + `aggregate` |
+| "Run GO on this gene list: …" | `run_enrichment_paste` | `allow_network` + `aggregate` |
+| "Run GSEA prerank on this meta-analysis result" | `run_enrichment_meta` | `allow_network` + `aggregate` |
+
+**Visualize and save**
+
+| You can ask… | Tool | Needs |
+|---|---|---|
+| "Draw a volcano plot and save it" — also heatmap, PCA, composition, expression dot, GO dot/bar, multi-group heatmap, gene expression bar | `plot` (same renderer as the GUI) | `allow_images` + `allow_write` |
+| "Save the filtered result as xlsx" (CSV/TSV/XLSX/Parquet) | `export_table` | `allow_write` |
+
+Plots are saved as files in your workspace folder; open them from there.
+
+**To explore freely with your own data**, open up the policy file in the
+project folder (`.cmg-mcp-policy.json`):
+
+```json
+{
+  "data_policy": "preview",
+  "allow_images": true,
+  "allow_write": true,
+  "allow_network": true,
+  "allow_database": true,
+  "max_preview_rows": 100
+}
+```
+
+With this, result values are sent to your AI provider — check the privacy
+warning at the top of this page first.
 
 The AI **cannot** read full tables through MCP, access files outside the
-workspace (unless you opt into the local database), or control the GUI. For
-full data, use the [command-line interface](19-command-line-interface.md) or
-the app itself.
+workspace (unless you opt into the local database), import/edit/delete
+database entries, or control the GUI. See "Feature boundary" below for the
+full list. For full data, use the
+[command-line interface](19-command-line-interface.md) or the app itself.
 
 ## Local database
 
