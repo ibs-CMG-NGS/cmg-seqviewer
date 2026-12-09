@@ -1,6 +1,7 @@
 """MCP server v1: tool service, policy, resources, and registration."""
 
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -427,6 +428,86 @@ def test_expression_lookup_returns_ranked_rows(tmp_path):
     assert cell_types == {"CT1", "CT2"}
 
 
+def test_plot_preview_is_png_and_optional(tmp_path):
+    svc = _service(tmp_path, allow_images=True, allow_write=True)
+    handle = svc.load_dataset("de.csv", "differential_expression")["handle"]
+    out = svc.plot(handle, "volcano", out_path="v.svg")
+    assert out["artifact"] == "v.svg"
+    preview = out["image_preview"]
+    assert preview["mime_type"] == "image/png"  # PNG even when the artifact is SVG
+    assert base64.b64decode(preview["data"])[:8] == b"\x89PNG\r\n\x1a\n"
+
+    out = svc.plot(handle, "volcano", out_path="v2.png", return_image=False)
+    assert "image_preview" not in out
+
+
+def test_with_image_content_splits_text_and_image():
+    pytest.importorskip("mcp_types")
+    result = mcp_server._with_image_content(
+        {"artifact": "v.png", "image_preview": {"mime_type": "image/png", "data": "QUJD"}}
+    )
+    assert [b.type for b in result.content] == ["text", "image"]
+    assert json.loads(result.content[0].text) == {"artifact": "v.png"}
+    assert result.content[1].data == "QUJD"
+
+    errored = mcp_server._with_image_content({"error_code": "IMAGES_DENIED"})
+    assert [b.type for b in errored.content] == ["text"]
+
+
+def test_enrichment_result_handle_is_plottable_and_exportable(tmp_path, monkeypatch):
+    svc = _service(
+        tmp_path, allow_network=True, data_policy="aggregate",
+        allow_images=True, allow_write=True,
+    )
+    handle = svc.load_dataset("de.csv", "differential_expression")["handle"]
+    monkeypatch.setattr(
+        svc.enrichment, "run_dataset", lambda dataset, request: _fake_enrichment_result()
+    )
+    out = svc.run_enrichment(handle)
+    result_handle = out["result_handle"]
+    described = svc.describe_dataset(result_handle)
+    assert described["dataset_type"] == "go_analysis"
+    assert described["rows"] == 2
+    assert svc.list_datasets()["datasets"][-1]["handle"] == result_handle
+
+    exported = svc.export_table(result_handle, "go.csv")
+    assert exported["artifact"] == "go.csv"
+    assert len(pd.read_csv(tmp_path / "go.csv")) == 2
+
+
+def test_enrichment_paste_and_meta_also_return_result_handle(tmp_path, monkeypatch):
+    _meta_csv(tmp_path)
+    svc = _service(tmp_path, allow_network=True, data_policy="aggregate")
+    monkeypatch.setattr(
+        svc.enrichment, "run_paste",
+        lambda request: _fake_enrichment_result("paste", "Enrichment: Gene List"),
+    )
+    monkeypatch.setattr(
+        svc.enrichment, "run_meta",
+        lambda dataset, request: _fake_enrichment_result("meta", "Enrichment: Meta Comparison"),
+    )
+    paste = svc.run_enrichment_paste(["G1", "G2"])
+    assert svc.describe_dataset(paste["result_handle"])["name"] == "Enrichment: Gene List"
+    meta_handle = svc.load_dataset("meta.csv", "differential_expression")["handle"]
+    meta = svc.run_enrichment_meta(meta_handle)
+    assert svc.describe_dataset(meta["result_handle"])["dataset_type"] == "go_analysis"
+
+
+def test_compare_result_handle_holds_comparison_table(tmp_path):
+    svc = _service(tmp_path, allow_write=True)
+    a = svc.load_dataset("de.csv", "differential_expression")["handle"]
+    b = svc.load_dataset("de2.csv", "differential_expression")["handle"]
+    out = svc.compare_datasets([a, b])
+    assert "comparison_table" not in out  # still counts-only at schema_only
+    result_handle = out["result_handle"]
+    described = svc.describe_dataset(result_handle)
+    assert described["name"] == "Comparison: de vs de2"
+    assert "Gene" in described["columns"]
+    assert "G1" not in json.dumps(described)  # handle itself exposes no row values
+    svc.export_table(result_handle, "cmp.csv")
+    assert set(pd.read_csv(tmp_path / "cmp.csv")["Gene"]) == {"G1", "G2", "G3", "G4"}
+
+
 def test_preview_images_write_and_audit(tmp_path):
     svc = _service(
         tmp_path,
@@ -663,6 +744,57 @@ def test_stdio_end_to_end(tmp_path):
                 payload = json.loads(result.content[0].text)
                 assert payload["rows"] == 3
                 assert payload["handle"]
+
+    asyncio.run(run())
+
+
+def test_stdio_plot_returns_image_content(tmp_path):
+    pytest.importorskip("mcp.server.mcpserver")
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    _de_csv(tmp_path)
+    (tmp_path / ".cmg-mcp-policy.json").write_text(
+        json.dumps({"allow_images": True, "allow_write": True, "audit_log": None}),
+        encoding="utf-8",
+    )
+    repo = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(repo / "src"), "CMG_MCP_WORKSPACE": str(tmp_path)}
+    env.pop("CMG_MCP_DISABLE", None)
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "mcp_server"], env=env, cwd=str(repo)
+    )
+
+    async def run():
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                tools = {t.name: t for t in (await session.list_tools()).tools}
+                plot_args = tools["plot"].input_schema["properties"]
+                assert {"handle", "plot_type", "out_path", "return_image"} <= set(plot_args)
+
+                loaded = await session.call_tool(
+                    "load_dataset", {"path": "de.csv", "type_hint": "differential_expression"}
+                )
+                handle = json.loads(loaded.content[0].text)["handle"]
+                result = await session.call_tool(
+                    "plot", {"handle": handle, "plot_type": "volcano", "out_path": "v.png"}
+                )
+                assert result.is_error is False
+                kinds = [block.type for block in result.content]
+                assert kinds == ["text", "image"]
+                text = json.loads(result.content[0].text)
+                assert text["artifact"] == "v.png"
+                assert "image_preview" not in text  # base64 only in the image block
+                assert result.content[1].mime_type == "image/png"
+                assert base64.b64decode(result.content[1].data)[:8] == b"\x89PNG\r\n\x1a\n"
+
+                no_image = await session.call_tool(
+                    "plot",
+                    {"handle": handle, "plot_type": "volcano", "out_path": "v2.png",
+                     "return_image": False},
+                )
+                assert [block.type for block in no_image.content] == ["text"]
 
     asyncio.run(run())
 

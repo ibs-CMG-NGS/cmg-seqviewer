@@ -121,8 +121,14 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 |---|---|---|
 | "Draw a volcano plot and save it" — also heatmap, PCA, composition, expression dot, GO dot/bar, multi-group heatmap, gene expression bar | `plot` (same renderer as the GUI) | `allow_images` + `allow_write` |
 | "Save the filtered result as xlsx" (CSV/TSV/XLSX/Parquet) | `export_table` | `allow_write` |
+| "Run GO on the UP genes, then draw a GO dot plot and save the terms as xlsx" | `run_enrichment` → `plot` / `export_table` on its `result_handle` | as above for each step |
+| "Compare A and B and save the comparison table" | `compare_datasets` → `export_table` on its `result_handle` | `allow_write` |
 
-Plots are saved as files in your workspace folder; open them from there.
+Plots are saved as files in your workspace folder, and the AI also gets a
+small PNG preview back so it can look at what it drew — you can ask it to
+describe the plot or adjust it ("the labels overlap, show only the top 10
+terms"). Enrichment and comparison results come back as a new dataset
+(`result_handle`), so you can keep working on them: plot, filter, or export.
 
 **To explore freely with your own data**, open up the policy file in the
 project folder (`.cmg-mcp-policy.json`):
@@ -227,7 +233,11 @@ dataset — see [Expression Summary](22-expression-summary.md)):
 ```
 
 This calls the exact same renderer as the CLI's `plot` subcommand and the
-GUI's Volcano Plot dialog — the PNG below was produced this way:
+GUI's Volcano Plot dialog — the PNG below was produced this way. The tool
+also returns a smaller PNG preview to the AI, so in the same chat you can
+ask "how many UP and DOWN genes does the legend show?" (verified with a real
+client: the model read the legend counts off the preview correctly). Add
+`"return_image": false` to only save the file.
 
 ![Volcano plot rendered through the MCP `plot` tool](assets/19a-mcp-plot-example.png)
 
@@ -290,7 +300,8 @@ Not supported through MCP:
 | full table | not available through MCP | never |
 
 Images can contain gene symbols, cell types, and condition names, so
-`allow_images` is a separate opt-in. Plot artifacts also need `allow_write`;
+`allow_images` is a separate opt-in — with it on, `plot` both saves the image
+and sends a PNG preview to your AI client. Plot artifacts also need `allow_write`;
 table exports need `allow_write` as well. Comparison gene lists and enrichment
 results are data values, so they require `data_policy=aggregate` or `preview`;
 a comparison/enrichment table requires `preview`. Enrichment also needs

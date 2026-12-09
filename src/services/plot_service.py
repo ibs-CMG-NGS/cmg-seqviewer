@@ -1,6 +1,7 @@
 """Headless plot service — render a registered plot type to an image file."""
 from __future__ import annotations
 
+import io
 import logging
 from pathlib import Path
 from typing import Any, Mapping, Optional
@@ -64,3 +65,22 @@ class PlotService:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         fig = self.render_figure(data, plot_type, params=params, figsize=figsize)
         return save_figure(fig, out_path, fmt=fmt, dpi=dpi)
+
+    def render_with_preview(self, data: Dataset | pd.DataFrame, plot_type: str,
+                            out_path: str | Path,
+                            params: Optional[Mapping[str, Any]] = None,
+                            fmt: Optional[str] = None, dpi: int = 300,
+                            figsize: tuple[float, float] = (10.0, 7.0),
+                            preview_dpi: int = 100) -> tuple[Path, bytes]:
+        """Save the artifact like ``render`` and also return a small PNG preview.
+
+        The preview comes from the same figure (no second render) and is always
+        PNG regardless of the artifact format, so an AI client can look at it.
+        """
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        fig = self.render_figure(data, plot_type, params=params, figsize=figsize)
+        path = save_figure(fig, out_path, fmt=fmt, dpi=dpi)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=preview_dpi, bbox_inches="tight")
+        return path, buf.getvalue()
