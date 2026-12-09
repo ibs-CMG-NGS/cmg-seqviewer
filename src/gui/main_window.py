@@ -19,7 +19,6 @@ import logging
 import os
 from pathlib import Path
 from typing import Optional, List, Dict
-import numpy as np
 import pandas as pd
 
 from core.fsm import FSM, State, Event
@@ -2186,570 +2185,59 @@ class MainWindow(QMainWindow):
         self.populate_table(table, result_df)
         self.logger.info(f"Gene list comparison completed: {len(result_df)} genes across {len(datasets)} datasets")
 
+    def _show_meta_notice(self, level, title, text):
+        """MetaAnalysisService 알림/오류를 GUI 대화상자로 표시."""
+        box = {"information": QMessageBox.information,
+               "critical": QMessageBox.critical}.get(level, QMessageBox.warning)
+        box(self, title, text)
+
     def _compare_go_terms(self, datasets):
-        """GO Term Comparison — Union 방식으로 여러 GO 데이터셋 비교"""
-        from models.data_models import DatasetType, Dataset
-        from models.standard_columns import StandardColumns
+        """GO Term Comparison — Union 방식 (계산은 MetaAnalysisService.term_meta)."""
+        from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
 
-        # 모든 dataset이 GO_ANALYSIS 타입인지 확인
-        non_go = [d.name for d in datasets if d.dataset_type != DatasetType.GO_ANALYSIS]
-        if non_go:
-            QMessageBox.warning(
-                self,
-                "Invalid Dataset Type",
-                "GO Term Comparison requires all selected datasets to be GO/KEGG type.\n\n"
-                f"Non-GO datasets selected:\n" + "\n".join(f"  • {n}" for n in non_go)
-            )
-            return
-
-        tid_col  = StandardColumns.TERM_ID        # 'term_id'
-        desc_col = StandardColumns.DESCRIPTION    # 'description'
-        fe_col   = StandardColumns.FOLD_ENRICHMENT
-        fdr_col  = StandardColumns.FDR
-        gc_col   = StandardColumns.GENE_COUNT
-        ont_col  = StandardColumns.ONTOLOGY
-
-        # dataset 이름 → safe column prefix (공백 → '_', 중복 시 suffix)
-        def _make_safe_names(names):
-            seen = {}
-            result = []
-            for name in names:
-                safe = name.replace(' ', '_').replace('-', '_')
-                # 중복 처리
-                if safe in seen:
-                    seen[safe] += 1
-                    safe = f"{safe}_{seen[safe]}"  
-                else:
-                    seen[safe] = 0
-                result.append(safe)
-            return result
-
-        dataset_names = [d.name for d in datasets]
-        safe_names    = _make_safe_names(dataset_names)
-
-        # ── 필터 패널에서 GO Term ID 목록 읽기 ────────────────────────────
         criteria = self.filter_panel.get_filter_criteria()
-        requested_ids = None
-
-        if criteria.term_id_list:
-            # GO Term ID 모드로 입력된 ID 목록
-            requested_ids = [t.strip().upper() for t in criteria.term_id_list if t.strip()]
-        elif criteria.gene_list:
-            # Gene Symbol 모드이지만 GO ID 패턴일 수 있음 — 그대로 사용
-            import re
-            term_pattern = re.compile(
-                r'^GO:\d+$|^R-[A-Z]+-\d+$|^[a-z]{3}\d+$|^path:[a-z]{3}\d+$',
-                re.IGNORECASE
-            )
-            go_ids = [g.strip() for g in criteria.gene_list
-                      if term_pattern.match(g.strip())]
-            if go_ids:
-                requested_ids = [g.upper() for g in go_ids]
-
-        if not requested_ids:
-            QMessageBox.information(
-                self,
-                "GO Term ID List Required",
-                "Please enter GO/KEGG Term IDs in the Gene List tab (GO Term ID mode) "
-                "before running GO Term Comparison.\n\n"
-                "Example IDs: GO:0006955, hsa04110, R-HSA-168928"
-            )
+        term_ids = MetaAnalysisService.resolve_term_ids(criteria.term_id_list, criteria.gene_list)
+        try:
+            result = MetaAnalysisService(logger=self.logger).term_meta(datasets, term_ids)
+        except MetaAnalysisError as e:
+            self._show_meta_notice(e.level, e.title, e.text)
             return
+        for n in result.notices:
+            self._show_meta_notice(n.level, n.title, n.text)
 
-        # Union: 전체 term_id 수집, description/ontology는 첫 발견 기준
-        # requested_ids 목록에 있는 term_id만 포함
-        term_meta = {}  # term_id → {'description': ..., 'ontology': ...}
-        for ds in datasets:
-            df = ds.dataframe
-            if df is None or tid_col not in df.columns:
-                continue
-            for _, row in df.iterrows():
-                tid = str(row[tid_col]).strip()
-                if not tid or tid == 'nan':
-                    continue
-                # requested_ids 필터 적용
-                if tid.upper() not in requested_ids:
-                    continue
-                if tid not in term_meta:
-                    term_meta[tid] = {
-                        'description': str(row[desc_col]) if desc_col in df.columns else tid,
-                        'ontology':    str(row[ont_col])  if ont_col  in df.columns else ''
-                    }
-
-        if not term_meta:
-            found_any = False
-            for ds in datasets:
-                df = ds.dataframe
-                if df is not None and tid_col in df.columns:
-                    tids_in_ds = set(df[tid_col].astype(str).str.strip().str.upper())
-                    if any(r in tids_in_ds for r in requested_ids):
-                        found_any = True
-                        break
-            if not found_any:
-                QMessageBox.warning(
-                    self, "No Matching Terms",
-                    f"None of the {len(requested_ids)} requested term IDs were found "
-                    "in any of the selected datasets.\n\n"
-                    "Check that the term IDs match the format in your datasets."
-                )
-            else:
-                QMessageBox.warning(self, "No Terms",
-                                    "No GO/KEGG terms found in selected datasets.")
-            return
-
-        # 메타 결합엔 raw enrichment p-value 사용, 방향(부호)은 log2(fold enrichment)
-        pval_col = StandardColumns.PVALUE
-        from utils.meta_stats import combine_pvalues, benjamini_hochberg
-
-        # Wide-format DataFrame 조립
-        rows = []
-        for tid, meta in term_meta.items():
-            row = {'term_id': tid, 'description': meta['description'],
-                   'ontology': meta['ontology']}
-            m_pvals, m_effects = [], []   # term 수준 late aggregation 입력
-            for ds, safe in zip(datasets, safe_names):
-                df = ds.dataframe
-                if df is None or tid_col not in df.columns:
-                    row[f"{safe}_fe"]         = None
-                    row[f"{safe}_fdr"]        = None
-                    row[f"{safe}_gene_count"] = None
-                    continue
-                match = df[df[tid_col].astype(str).str.strip() == tid]
-                if match.empty:
-                    row[f"{safe}_fe"]         = None
-                    row[f"{safe}_fdr"]        = None
-                    row[f"{safe}_gene_count"] = None
-                else:
-                    first = match.iloc[0]
-                    fe_v = first[fe_col] if fe_col in df.columns else None
-                    row[f"{safe}_fe"]         = fe_v
-                    row[f"{safe}_fdr"]        = first[fdr_col] if fdr_col in df.columns else None
-                    row[f"{safe}_gene_count"] = first[gc_col]  if gc_col  in df.columns else None
-                    # 이 term이 검정된 데이터셋의 raw p + log2(FE) 수집
-                    if pval_col in df.columns:
-                        p_v = pd.to_numeric(first[pval_col], errors='coerce')
-                        fe_num = pd.to_numeric(fe_v, errors='coerce')
-                        eff = float(np.log2(fe_num)) if (np.isfinite(fe_num) and fe_num > 0) else np.nan
-                        m_pvals.append(p_v)
-                        m_effects.append(eff)
-
-            meta_res = combine_pvalues(m_pvals, m_effects)
-            if meta_res:
-                row['meta_pvalue_fisher']   = meta_res['meta_pvalue_fisher']
-                row['meta_pvalue_stouffer'] = meta_res['meta_pvalue_stouffer']
-                row['meta_log2fe_mean']     = meta_res['meta_log2fc_mean']
-                row['meta_direction']       = meta_res['meta_direction']
-                row['meta_found_in']        = f"{meta_res['meta_found_in']}/{len(datasets)}"
-            rows.append(row)
-
-        result_df = pd.DataFrame(rows)
-
-        # 메타 FDR: Fisher 결합 p를 term 전체에 대해 BH 보정
-        if 'meta_pvalue_fisher' in result_df.columns:
-            result_df['meta_fdr_fisher'] = benjamini_hochberg(
-                pd.to_numeric(result_df['meta_pvalue_fisher'], errors='coerce').to_numpy())
-
-        # 컬럼 순서 정렬: term 정보 → 메타 통계 → 데이터셋별 지표
-        base_cols = ['term_id', 'description', 'ontology']
-        meta_cols = ['meta_pvalue_fisher', 'meta_fdr_fisher', 'meta_pvalue_stouffer',
-                     'meta_log2fe_mean', 'meta_direction', 'meta_found_in']
-        ds_cols   = []
-        for safe in safe_names:
-            ds_cols += [f"{safe}_fe", f"{safe}_fdr", f"{safe}_gene_count"]
-        result_df = result_df[[c for c in base_cols + meta_cols + ds_cols if c in result_df.columns]]
-
-        # Dataset 객체 생성 (is_go_comparison 플래그)
-        tab_name = f"Comparison: GO Terms ({len(datasets)} datasets)"
-        comp_dataset = Dataset(
-            name=tab_name,
-            dataset_type=DatasetType.GO_ANALYSIS,
-            dataframe=result_df,
-            original_columns={},
-            metadata={
-                'is_go_comparison': True,
-                'dataset_names':    dataset_names,
-                'safe_names':       safe_names,
-                'n_terms_total':    len(result_df)
-            }
-        )
-
-        table = self._create_data_tab(tab_name, sheet_type='comparison')
-        self.populate_table(table, result_df, comp_dataset)
+        comp_dataset = result.to_dataset()
+        table = self._create_data_tab(result.title, sheet_type='comparison')
+        self.populate_table(table, result.table, comp_dataset)
 
         # 비교 탭으로 자동 이동
         new_tab_index = self.data_tabs.indexOf(table)
         if new_tab_index >= 0:
             self.data_tabs.setCurrentIndex(new_tab_index)
 
-        self.logger.info(
-            f"GO term comparison: {len(result_df)} terms across {len(datasets)} datasets"
-        )
-
-    def _full_gene_stats(self, df) -> dict:
-        """필터 이전 전체 df에서 유전자 식별자 → (log2fc, pvalue, lfcSE) 조회표.
-
-        메타 분석은 '유의한 데이터셋'만이 아니라 유전자가 검정된 모든 데이터셋의
-        통계를 결합해야 편향이 없으므로, 필터링 이전 전체 데이터를 사용한다.
-        Fisher/Stouffer 결합은 study 내에서 보정된 padj가 아니라 raw p-value로 하는
-        것이 정석이므로 raw pvalue를 우선 사용(없으면 padj로 폴백)한다.
-        SE(lfcSE)는 random-effects 효과크기 결합(M5)용이며, 없으면 NaN(해당 연구 제외).
-        symbol과 gene_id 양쪽을 키로 등록(첫 등장 우선)해 데이터셋 간 식별자
-        표기가 달라도 매칭되도록 한다.
-        """
-        if df is None or df.empty:
-            return {}
-        lfc_col = next((c for c in ('log2FC', 'log2fc', 'log2FoldChange', 'Log2FoldChange')
-                        if c in df.columns), None)
-        # raw p-value 우선, 없으면 adjusted p-value 폴백
-        p_col = next((c for c in ('pvalue', 'p_value', 'pval', 'PValue', 'P.Value',
-                                  'padj', 'adj_pvalue', 'Padj') if c in df.columns), None)
-        if lfc_col is None or p_col is None:
-            return {}
-        se_col = next((c for c in ('lfcse', 'lfcSE', 'lfc_se', 'stderr', 'se', 'SE')
-                       if c in df.columns), None)
-        lfc = pd.to_numeric(df[lfc_col], errors='coerce').to_numpy()
-        padj = pd.to_numeric(df[p_col], errors='coerce').to_numpy()
-        n = len(df)
-        se = (pd.to_numeric(df[se_col], errors='coerce').to_numpy()
-              if se_col else np.full(n, np.nan))
-        sym = df['symbol'].astype(str).to_numpy() if 'symbol' in df.columns else np.full(n, '')
-        gid = df['gene_id'].astype(str).to_numpy() if 'gene_id' in df.columns else np.full(n, '')
-        out = {}
-        for s, g, a, b, c in zip(sym, gid, lfc, padj, se):
-            for key in (s, g):
-                if key and key != 'nan' and key not in out:
-                    out[key] = (a, b, c)
-        return out
-
-    def _harmonize_cross_species(self, datasets):
-        """비인간 데이터셋을 human ortholog 심볼로 통일 (M2). 실패 시 None/원본 반환.
-
-        각 데이터셋의 종을 감지해 비인간이면 gene_id/symbol을 human으로 remap한 사본으로
-        교체한다. 매핑 결과 요약(실패 개수 포함)을 안내 다이얼로그로 보여준다.
-        """
-        import dataclasses
-        from utils.ortholog_mapper import OrthologMapper
-
-        mapper = OrthologMapper()
-        if not mapper.available():
-            QMessageBox.warning(
-                self, "Ortholog Map Missing",
-                "Cross-species 통일에 필요한 ortholog 테이블이 없습니다:\n"
-                f"{mapper._path}\n\n"
-                "scripts/build_ortholog_table.py 로 생성하거나 이 옵션을 끄세요.")
-            return None
-
-        eff, lines, any_mapped = [], [], False
-        for ds in datasets:
-            org = OrthologMapper.detect_organism(ds.dataframe, ds.metadata)
-            if org and org != 'human':
-                try:
-                    mdf, stat = mapper.map_to_human(ds.dataframe, org)
-                except Exception as e:
-                    self.logger.error(f"Ortholog mapping failed for {ds.name}: {e}")
-                    QMessageBox.critical(self, "Ortholog Mapping Error",
-                                         f"{ds.name} 매핑 실패:\n{e}")
-                    return None
-                eff.append(dataclasses.replace(ds, dataframe=mdf,
-                                               metadata=dict(ds.metadata)))
-                lines.append(f"• {ds.name}: {org} → human  "
-                             f"{stat['mapped']:,}/{stat['n_in']:,} mapped "
-                             f"({stat['unmapped']:,} dropped)")
-                any_mapped = True
-            else:
-                eff.append(ds)
-                lines.append(f"• {ds.name}: {org or 'unknown'} (no remap)")
-
-        self.logger.info("Cross-species harmonization:\n  " + "\n  ".join(lines))
-        if any_mapped:
-            QMessageBox.information(
-                self, "Cross-species Harmonization",
-                "비인간 데이터셋을 human ortholog로 통일했습니다:\n\n" + "\n".join(lines))
-        else:
-            QMessageBox.warning(
-                self, "Cross-species Harmonization",
-                "human 이외의 종이 감지되지 않아 remap이 일어나지 않았습니다.\n"
-                "(gene_id가 Ensembl ID(ENSMUSG 등)인지 확인)\n\n" + "\n".join(lines))
-        return eff
-
     def _compare_statistics(self, datasets):
-        """Statistics 필터링 비교 - Common/Unique 표시"""
-        from utils.meta_stats import combine_pvalues, benjamini_hochberg, random_effects
+        """Statistics 필터링 비교 — Common/Unique + 메타 통계 (MetaAnalysisService.gene_meta)."""
+        from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
+
         criteria = self.filter_panel.get_filter_criteria()
-
-        self.logger.info(f"Statistics comparison: log2FC >= {criteria.log2fc_min}, padj <= {criteria.adj_pvalue_max}")
-
-        # ── M2: Cross-species 상동 유전자 통일 (합치기 직전 선행 정렬) ──────────
-        # 비인간 데이터셋을 human 심볼 공간으로 remap → 이후 결합 로직은 그대로.
-        if getattr(self.comparison_panel, 'cross_species_check', None) is not None \
-                and self.comparison_panel.cross_species_check.isChecked():
-            datasets = self._harmonize_cross_species(datasets)
-            if not datasets:
-                return
-
-        # 메타 통계용: 필터 이전 전체 데이터셋의 유전자별 (log2fc, padj) 조회표
-        full_lookup = {ds.name: self._full_gene_stats(ds.dataframe) for ds in datasets}
-
-        # 각 데이터셋에 통계 필터 적용
-        dataset_dfs = {}
-        dataset_genes = {}
-        
-        for dataset in datasets:
-            df = dataset.dataframe.copy()
-            
-            # 통계 필터 적용
-            if 'log2FC' in df.columns:
-                df = df[abs(df['log2FC']) >= criteria.log2fc_min]
-            elif 'log2fc' in df.columns:
-                df = df[abs(df['log2fc']) >= criteria.log2fc_min]
-            elif 'log2FoldChange' in df.columns:
-                df = df[abs(df['log2FoldChange']) >= criteria.log2fc_min]
-            elif 'Log2FoldChange' in df.columns:
-                df = df[abs(df['Log2FoldChange']) >= criteria.log2fc_min]
-            
-            if 'padj' in df.columns:
-                df = df[df['padj'] <= criteria.adj_pvalue_max]
-            elif 'adj_pvalue' in df.columns:
-                df = df[df['adj_pvalue'] <= criteria.adj_pvalue_max]
-            elif 'Padj' in df.columns:
-                df = df[df['Padj'] <= criteria.adj_pvalue_max]
-            
-            if df.empty:
-                self.logger.warning(f"No genes passed statistical criteria in dataset: {dataset.name}")
-                continue
-            
-            self.logger.info(f"Found {len(df)} DEGs in dataset: {dataset.name}")
-            
-            # 표준 컬럼명으로 통일
-            if 'log2fc' in df.columns and 'log2FC' not in df.columns:
-                df = df.rename(columns={'log2fc': 'log2FC'})
-            if 'log2FoldChange' in df.columns and 'log2FC' not in df.columns:
-                df = df.rename(columns={'log2FoldChange': 'log2FC'})
-            if 'Log2FoldChange' in df.columns and 'log2FC' not in df.columns:
-                df = df.rename(columns={'Log2FoldChange': 'log2FC'})
-            if 'adj_pvalue' in df.columns and 'padj' not in df.columns:
-                df = df.rename(columns={'adj_pvalue': 'padj'})
-            if 'Padj' in df.columns and 'padj' not in df.columns:
-                df = df.rename(columns={'Padj': 'padj'})
-            
-            # 필요한 컬럼만 선택
-            result_df = pd.DataFrame()
-            
-            # gene_id와 symbol 구분해서 추출
-            if 'gene_id' in df.columns and 'symbol' in df.columns:
-                # 둘 다 있으면 각각 저장
-                result_df['gene_id'] = df['gene_id']
-                result_df['symbol'] = df['symbol']
-                # symbol을 사용해서 유전자 세트 생성
-                dataset_genes[dataset.name] = set(df['symbol'].dropna().unique())
-            elif 'symbol' in df.columns:
-                # symbol만 있는 경우: ENSMUSG 패턴이면 gene_id로, 아니면 symbol로
-                first_value = str(df['symbol'].iloc[0]) if not df.empty else ''
-                if first_value.startswith('ENSMUSG') or first_value.startswith('ENSG'):
-                    # Ensembl ID 패턴이면 gene_id로 취급
-                    result_df['gene_id'] = df['symbol']
-                    result_df['symbol'] = ''
-                    dataset_genes[dataset.name] = set(df['symbol'].dropna().unique())
-                else:
-                    # 일반 gene symbol이면 symbol로 취급
-                    result_df['gene_id'] = ''
-                    result_df['symbol'] = df['symbol']
-                    dataset_genes[dataset.name] = set(df['symbol'].dropna().unique())
-            elif 'gene_id' in df.columns:
-                # gene_id만 있으면 gene_id로 사용
-                result_df['gene_id'] = df['gene_id']
-                result_df['symbol'] = ''
-                dataset_genes[dataset.name] = set(df['gene_id'].dropna().unique())
-            else:
-                self.logger.warning(f"No gene identifier found in dataset: {dataset.name}")
-                continue
-            
-            self.logger.info(f"Extracted {len(dataset_genes[dataset.name])} unique genes from {dataset.name}")
-            
-            if 'log2FC' in df.columns:
-                result_df['log2FC'] = df['log2FC']
-            elif 'log2fc' in df.columns:
-                result_df['log2FC'] = df['log2fc']
-            elif 'log2FoldChange' in df.columns:
-                result_df['log2FC'] = df['log2FoldChange']
-            elif 'Log2FoldChange' in df.columns:
-                result_df['log2FC'] = df['Log2FoldChange']
-            
-            if 'padj' in df.columns:
-                result_df['padj'] = df['padj']
-            elif 'adj_pvalue' in df.columns:
-                result_df['padj'] = df['adj_pvalue']
-            elif 'Padj' in df.columns:
-                result_df['padj'] = df['Padj']
-            
-            if 'regulation' in df.columns:
-                result_df['regulation'] = df['regulation']
-            
-            dataset_dfs[dataset.name] = result_df
-        
-        if not dataset_dfs:
-            QMessageBox.warning(self, "No Results", 
-                              "No data matched the statistical criteria.")
+        cross = getattr(self.comparison_panel, 'cross_species_check', None)
+        try:
+            result = MetaAnalysisService(logger=self.logger).gene_meta(
+                datasets,
+                log2fc_min=criteria.log2fc_min,
+                adj_pvalue_max=criteria.adj_pvalue_max,
+                common_only=self.comparison_panel.common_genes_only.isChecked(),
+                include_unique=self.comparison_panel.include_unique.isChecked(),
+                cross_species=bool(cross is not None and cross.isChecked()),
+            )
+        except MetaAnalysisError as e:
+            self._show_meta_notice(e.level, e.title, e.text)
             return
-        
-        # 공통 유전자와 unique 유전자 계산
-        all_genes = set()
-        for genes in dataset_genes.values():
-            all_genes.update(genes)
-        
-        common_genes = set.intersection(*dataset_genes.values()) if len(dataset_genes) > 1 else all_genes
-        
-        # Comparison Panel 옵션 적용
-        common_genes_only = self.comparison_panel.common_genes_only.isChecked()
-        include_unique = self.comparison_panel.include_unique.isChecked()
-        
-        # 유전자 필터링 로직
-        if common_genes_only:
-            # 공통 유전자만 표시
-            genes_to_show = common_genes
-        elif not include_unique:
-            # Unique 제외 (교집합만)
-            genes_to_show = common_genes
-        else:
-            # 전체 유전자 (기본)
-            genes_to_show = all_genes
-        
-        # Wide format으로 병합
-        # 1. 모든 유전자의 gene_id와 symbol 매핑 수집 (행별 .iterrows() 대신
-        #    전체를 한 번에 concat 후 벡터화된 연산으로 처리 — 데이터셋/유전자가
-        #    많을수록 체감되는 O(rows) 파이썬 루프를 없앤다)
-        combined = pd.concat(
-            [df[['gene_id', 'symbol']] for df in dataset_dfs.values()],
-            ignore_index=True,
-        )
-        # 실제로 값이 있는 것을 기준으로 식별자 결정: symbol 우선, 없으면 gene_id
-        has_symbol = combined['symbol'].astype(bool)
-        combined = combined.assign(
-            identifier=combined['symbol'].where(has_symbol, combined['gene_id'])
-        )
-        combined = combined[combined['identifier'].astype(bool)]
-        combined = combined.drop_duplicates(subset='identifier', keep='first')
-        gene_mapping = (  # {identifier: {'gene_id': ..., 'symbol': ...}}
-            combined.set_index('identifier')[['gene_id', 'symbol']]
-            .fillna('')
-            .to_dict('index')
-        )
-        
-        # 2. 결과 DataFrame 생성
-        result_rows = []
-        # 타입 혼합 문제 방지를 위해 문자열로 변환 후 정렬
-        for identifier in sorted(gene_mapping.keys(), key=str):
-            # 필터링 옵션에 따라 유전자 포함 여부 결정
-            if identifier not in genes_to_show:
-                continue
-            
-            row = {}
-            
-            # gene_id와 symbol 설정
-            row['gene_id'] = gene_mapping[identifier]['gene_id']
-            row['symbol'] = gene_mapping[identifier]['symbol']
-            
-            # 공통/Unique 표시
-            is_common = identifier in common_genes
-            datasets_with_gene = [name for name, genes in dataset_genes.items() if identifier in genes]
-            
-            # 공통/Unique 상태
-            if is_common:
-                row['Status'] = 'Common'
-            else:
-                row['Status'] = f"Unique ({', '.join(datasets_with_gene)})"
-            
-            row['Found_in'] = f"{len(datasets_with_gene)}/{len(datasets)}"
-            
-            # 각 데이터셋의 log2FC, padj 추가
-            for dataset_name, df in dataset_dfs.items():
-                # identifier로 해당 행 찾기
-                gene_data = pd.DataFrame()
-                
-                if gene_mapping[identifier]['symbol']:
-                    gene_data = df[df['symbol'] == gene_mapping[identifier]['symbol']]
-                elif gene_mapping[identifier]['gene_id']:
-                    gene_data = df[df['gene_id'] == gene_mapping[identifier]['gene_id']]
-                
-                if not gene_data.empty:
-                    if 'log2FC' in gene_data.columns:
-                        row[f'{dataset_name}_log2FC'] = gene_data['log2FC'].iloc[0]
-                    if 'padj' in gene_data.columns:
-                        row[f'{dataset_name}_padj'] = gene_data['padj'].iloc[0]
-                    if 'regulation' in gene_data.columns:
-                        row[f'{dataset_name}_regulation'] = gene_data['regulation'].iloc[0]
-                else:
-                    row[f'{dataset_name}_log2FC'] = None
-                    row[f'{dataset_name}_padj'] = None
+        for n in result.notices:
+            self._show_meta_notice(n.level, n.title, n.text)
 
-            # 메타 통계: 유전자가 검정된 모든 데이터셋의 (log2fc, pvalue, SE)를 결합
-            gm = gene_mapping[identifier]
-            m_pvals, m_lfcs, m_ses = [], [], []
-            for ds in datasets:
-                stats = full_lookup.get(ds.name, {})
-                v = stats.get(gm['symbol']) or stats.get(gm['gene_id'])
-                if v is not None:
-                    lfc_v, padj_v, se_v = v
-                    m_pvals.append(padj_v)
-                    m_lfcs.append(lfc_v)
-                    m_ses.append(se_v)
-            # ① p-value 결합 (Fisher/Stouffer)
-            meta = combine_pvalues(m_pvals, m_lfcs)
-            if meta:
-                row['meta_pvalue_fisher'] = meta['meta_pvalue_fisher']
-                row['meta_pvalue_stouffer'] = meta['meta_pvalue_stouffer']
-                row['meta_log2fc_mean'] = meta['meta_log2fc_mean']
-                row['meta_direction'] = meta['meta_direction']
-                row['meta_found_in'] = f"{meta['meta_found_in']}/{len(datasets)}"
-            # ② 효과크기 결합 (random-effects, lfcSE 있을 때만)
-            re_res = random_effects(m_lfcs, m_ses)
-            if re_res:
-                row['meta_effect_log2fc'] = re_res['meta_effect_log2fc']
-                row['meta_effect_se']     = re_res['meta_effect_se']
-                row['meta_ci_low']        = re_res['meta_ci_low']
-                row['meta_ci_high']       = re_res['meta_ci_high']
-                row['meta_pvalue_re']     = re_res['meta_pvalue_re']
-                row['meta_i2']            = re_res['meta_i2']
+        table = self._create_data_tab(result.title, sheet_type='comparison')
+        self.populate_table(table, result.table)
 
-            result_rows.append(row)
-
-        result_df = pd.DataFrame(result_rows)
-
-        # 메타 FDR: Fisher 결합 p-value를 유전자 전체에 대해 BH 보정
-        if 'meta_pvalue_fisher' in result_df.columns:
-            result_df['meta_fdr_fisher'] = benjamini_hochberg(
-                pd.to_numeric(result_df['meta_pvalue_fisher'], errors='coerce').to_numpy())
-
-        # 컬럼 순서 정렬: gene_id, symbol, Status, Found_in, 메타 통계, D1_log2FC, D1_padj, ...
-        ordered_columns = ['gene_id', 'symbol', 'Status', 'Found_in',
-                           'meta_pvalue_fisher', 'meta_fdr_fisher', 'meta_pvalue_stouffer',
-                           'meta_log2fc_mean', 'meta_direction', 'meta_found_in',
-                           'meta_effect_log2fc', 'meta_effect_se', 'meta_ci_low', 'meta_ci_high',
-                           'meta_pvalue_re', 'meta_i2']
-        dataset_names = list(dataset_dfs.keys())
-        for dataset_name in dataset_names:
-            ordered_columns.append(f'{dataset_name}_log2FC')
-            ordered_columns.append(f'{dataset_name}_padj')
-            if f'{dataset_name}_regulation' in result_df.columns:
-                ordered_columns.append(f'{dataset_name}_regulation')
-        
-        # 존재하는 컬럼만 선택
-        ordered_columns = [col for col in ordered_columns if col in result_df.columns]
-        result_df = result_df[ordered_columns]
-        
-        # 탭 생성
-        comparison_tab_name = f"Comparison: Statistics ({len(datasets)} datasets)"
-        table = self._create_data_tab(comparison_tab_name, sheet_type='comparison')
-        self.populate_table(table, result_df)
-
-        # 통계 정보 로그
-        self.logger.info(f"Statistics comparison completed:")
-        self.logger.info(f"  - Total unique genes: {len(all_genes)}")
-        self.logger.info(f"  - Common genes (in all datasets): {len(common_genes)}")
-        for name, genes in dataset_genes.items():
-            unique_to_dataset = genes - set.union(*(g for n, g in dataset_genes.items() if n != name))
-            self.logger.info(f"  - Unique to {name}: {len(unique_to_dataset)}")
-    
     def _update_comparison_panel_datasets(self):
         """비교 패널의 데이터셋 리스트 업데이트, Multi-Omics 패널 콤보박스도 갱신"""
         dataset_names = self.dataset_manager.get_all_datasets()
