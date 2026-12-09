@@ -90,8 +90,11 @@ published dot plot.
 
 - **Online (Enrichr)**: fastest, database-rich; sends only the DEG symbols; no
  custom background (2A forces local).
-- **Local (GOATOOLS)**: full offline-capable GO; uses the DE table as population;
- recommended for mouse (no online mouse GO library).
+- **Local (GOATOOLS)**: full offline-capable GO; recommended for mouse (no online
+ mouse GO library). Population (background) = the custom background file if set,
+ else every gene in the DE table (dataset source), else — for a pasted gene list
+ or a meta-signature — all GO-annotated genes of the organism (a warning notes
+ this; load a background file to restrict it to the genes your experiment tested).
 - **Offline**: no network; requires the cache (obo/gene2go) from any previous run;
  KEGG inactive.
 - **Auto**: online when possible without a custom background, else local.

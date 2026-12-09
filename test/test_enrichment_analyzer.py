@@ -297,6 +297,57 @@ class TestGoatoolsIntegration:
         assert set(row["_gene_set"]) == {"GENE101", "GENE102"}
         assert row["direction"] == "UP" and row["ontology"] == "BP"
 
+    @staticmethod
+    def _sample_analyzer(tmp_path):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "g2b", str(FIXTURES / "gene2go_sample_build.py"))
+        g2b = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(g2b)
+        sample = tmp_path / "gene2go_9606_sample.gz"
+        g2b.write_gene2go_sample(sample)
+        cache = StubCache(tmp_path)
+        cache.gene2go_sample = sample
+        return EnrichmentAnalyzer(cache=cache), g2b
+
+    def test_no_background_uses_annotated_genome_not_self(self, tmp_path):
+        """Regression (v1.5.3): population=None used the study itself as the
+        population, so every term had k/n == M/N and p = FDR = 1.0."""
+        an, g2b = self._sample_analyzer(tmp_path)
+        records = an._goatools_call(g2b.STUDY, None, "human")
+        annotated = {r.pop_n for r in records}
+        assert annotated and min(annotated) > len(g2b.STUDY)   # not self-background
+        assert min(r.p_uncorrected for r in records) < 1.0
+        with_bg = {r.GO: r.p_uncorrected
+                   for r in an._goatools_call(g2b.STUDY, g2b.POPULATION, "human")}
+        assert any(p < 1.0 for p in with_bg.values())
+
+    def test_bg_ratio_matches_tested_counts(self, tmp_path, monkeypatch):
+        """bg_ratio M/N come from the counts GOATOOLS actually tested
+        (pop_count/pop_n), so they agree with the p-value."""
+        an, g2b = self._sample_analyzer(tmp_path)
+
+        class FakeMapper:
+            def reverse_name(self, gid):
+                return f"GENE{gid}"
+        monkeypatch.setattr(an, "_mapper_for", lambda org: FakeMapper())
+        monkeypatch.setattr(an, "_assoc_term_sizes",
+                            lambda org, w: pytest.fail("assoc fallback should not be needed"))
+        records = an._goatools_call(g2b.STUDY, g2b.POPULATION, "human")
+        raw = RawResult("UP_BP", "goatools", records, meta={"population": g2b.POPULATION})
+        df, _ = an.to_standard([raw], organism="human")
+        by_go = {r.GO: r for r in records}
+        for _, row in df.iterrows():
+            rec = by_go[row["term_id"]]
+            assert row["bg_ratio"] == f"{rec.pop_count}/{rec.pop_n}"
+
+    def test_assoc_term_sizes_uses_current_goatools_api(self, tmp_path):
+        """_assoc_term_sizes must not fail on goatools >= 1.4 (no get_assoc_nss)."""
+        an, _ = self._sample_analyzer(tmp_path)
+        warnings = []
+        sizes = an._assoc_term_sizes("human", warnings)
+        assert sizes and not any("term-size computation failed" in w for w in warnings)
+
 
 class TestLiveNetwork:
     """`-m network` — 실제 호출 검증 (plan §15: Phase 1 pytest -m network 1회).

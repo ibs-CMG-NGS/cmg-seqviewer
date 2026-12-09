@@ -443,7 +443,9 @@ required for `dataset`/`meta` and omitted for `paste`. `--engine` is
 `auto`/`online`/`local`/`offline` — use `offline` for a CI run with no
 network, which routes to the local GOATOOLS/gseapy path and cached
 annotations only. `--background-file` sets a custom background gene list
-(forces the local engine). `--include-table` adds the result table to
+(forces the local engine). Without it, local GO uses every gene in the input
+table for `dataset` mode, and all GO-annotated genes of the organism for
+`paste`/`meta` mode. `--include-table` adds the result table to
 JSON/text output (capped by `--table-limit`, default 50); `--out` writes the
 full table to a file regardless of `--include-table`.
 
