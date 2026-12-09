@@ -260,14 +260,14 @@ ranking by mean expression).
 | `describe_dataset` | Type, rows, columns, dtypes, required columns, metadata. | always |
 | `summarize_dataset` | JSON-safe dataset summary. | always |
 | `filter_dataset` | Apply a filter; return a new child handle and counts. | always |
-| `compare_datasets` | Compare >=2 DE handles; counts by default. | always (gene lists: `aggregate`/`preview`; table: `preview`) |
-| `run_enrichment` | GO/KEGG ORA on a DE handle. | `allow_network` + `aggregate`/`preview`; table: `preview` |
-| `run_enrichment_paste` | GO/KEGG ORA on a pasted gene list (no handle needed). | `allow_network` + `aggregate`/`preview`; table: `preview` |
-| `run_enrichment_meta` | GO/KEGG ORA or GSEA prerank on a meta-signature handle (needs `meta_fdr_fisher`/`meta_pvalue_fisher`, `meta_log2fc_mean`, `symbol` columns). | `allow_network` + `aggregate`/`preview`; table: `preview` |
+| `compare_datasets` | Compare >=2 DE handles; counts by default. Registers the comparison table as `result_handle` (type `unknown`). | always (gene lists: `aggregate`/`preview`; table: `preview`) |
+| `run_enrichment` | GO/KEGG ORA on a DE handle. Registers the result as `result_handle` (type `go_analysis`). | `allow_network` + `aggregate`/`preview`; table: `preview` |
+| `run_enrichment_paste` | GO/KEGG ORA on a pasted gene list (no handle needed). Returns `result_handle`. | `allow_network` + `aggregate`/`preview`; table: `preview` |
+| `run_enrichment_meta` | GO/KEGG ORA or GSEA prerank on a meta-signature handle (needs `meta_fdr_fisher`/`meta_pvalue_fisher`, `meta_log2fc_mean`, `symbol` columns). Returns `result_handle`. | `allow_network` + `aggregate`/`preview`; table: `preview` |
 | `search_genes` | Substring search over gene_id/gene_name on an `expression_summary` handle. | always |
 | `expression_lookup` | Gene x cell-type mean_expression/pct_expressing/n_cells on an `expression_summary` handle, ranked to the top N cell types. | `aggregate`/`preview` |
 | `query_rows` | Small row preview (default 20, max 100). | `preview` |
-| `plot` | Render a registered plot type to a workspace file. | `allow_images` + `allow_write` |
+| `plot` | Render a registered plot type to a workspace file and return a PNG preview image (`return_image=false` to skip). | `allow_images` + `allow_write` |
 | `export_table` | Export a handle to CSV/TSV/XLSX/Parquet. | `allow_write` |
 | `close_dataset` | Release a handle. | always |
 | `list_database` | List the local database catalog (all local projects, not workspace-scoped). | `allow_database`; `researcher`/`notes`/`project_name`: `aggregate`/`preview` |
@@ -276,6 +276,19 @@ ranking by mean expression).
 | `get_help` | List/search F1 help or return one section as Markdown. | always |
 
 `plot` needs both `allow_images` and `allow_write` because the image is an artifact.
+The response is a text block (the usual JSON) plus an MCP `image` content block:
+a 100 dpi PNG preview rendered from the same figure as the artifact (PNG even
+when the artifact is SVG/PDF), so the AI can look at what it drew. It is sent
+under the existing `allow_images` consent — the same reason that flag exists.
+Registered with `structured_output=False` via `_image_tool`; the tool method
+itself still returns a plain dict (with the base64 under `image_preview`) so it
+stays testable without the SDK.
+
+`run_enrichment*` and `compare_datasets` register their result as a new handle
+(`result_handle`), mirroring how the GUI registers enrichment results
+(`presenter.register_enrichment_result`: `go_analysis` + `enrichment_recipe`
+metadata). Registering a handle exposes nothing by itself — `query_rows`,
+`plot`, and `export_table` on it keep their own policy gates.
 `plot_type` is validated by `plots.registry`; v1 supports all registered
 headless renderers, including `volcano`, `heatmap`, `pca`, `composition`,
 `expression_dot`, `go_dot`, `go_bar`, `multi_group_heatmap`, and

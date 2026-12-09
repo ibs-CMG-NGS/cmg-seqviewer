@@ -456,5 +456,12 @@ Phase 3 제외 시 **2–3주**, 포함 시 **4–5주** (1인 기준).
    미착수(long-format이라 기존 generic query_rows/filter_dataset으로 상당 부분 커버될 가능성 — 재검토 필요)
 9. ✅ MCP용 database list/describe/load 추가 완료 — `allow_database` opt-in,
    OpenCode E2E 포함 (2026-12-05). 이로써 §8 companion 접근 불가 문제 해결됨.
-10. 다음 단계 후보 (우선순위 미확정): (a) Codex/Antigravity 중 최소 1개 실제 E2E 검증,
-    (b) Expression Distribution 워크플로우 재검토, (c) GUI bridge 재검토
+10. ✅ `plot` PNG preview 반환(AI가 그린 그림을 직접 봄, `allow_images` 동의 범위 안) +
+    `run_enrichment*`/`compare_datasets` 결과를 `result_handle`로 등록해 plot/export로
+    이어지게 함 (2026-12-09). 실제 클라이언트(OpenCode + Claude Haiku 5.5)에서 모델이
+    preview의 범례 수치를 정확히 읽는 것과 compare→result_handle→export 흐름을 확인.
+11. 다음 단계 후보 (우선순위 미확정): (a) plot 종류·파라미터 목록 tool, (b) aggregate
+    등급용 요약 tool(top-N 등), (c) Codex/Antigravity E2E, (d) Expression Distribution
+    재검토, (e) GUI bridge 재검토.
+    ⚠ 별건: local/offline enrichment 엔진이 goatools 버전 비호환(`get_assoc_nss` 없음)으로
+    term size를 hit count로 근사해 FDR이 전부 1.0으로 나옴 — GUI/CLI/MCP 공통, 수정 필요.

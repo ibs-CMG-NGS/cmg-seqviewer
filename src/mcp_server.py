@@ -11,6 +11,7 @@ Privacy defaults: schema_only, no row values, no images, no writes. A workspace
 
 from __future__ import annotations
 
+import base64
 import functools
 import hashlib
 import json
@@ -416,6 +417,16 @@ class MCPToolService:
         )
         out = self._base()
         out["handles"] = list(handles)
+        if result.comparison_table is not None:
+            # Gene + per-dataset log2FC/adj.pval columns — not a standard dataset
+            # type, so it is UNKNOWN: usable by query_rows/export_table/filter.
+            comparison = Dataset(
+                name="Comparison: " + " vs ".join(d.name for d in datasets),
+                dataset_type=DatasetType.UNKNOWN,
+                dataframe=result.comparison_table.copy(),
+                metadata=dict(result.metadata or {}),
+            )
+            out["result_handle"] = self.registry.add(comparison, "comparison")
         out.update(
             self.analysis.result_to_dict(
                 result,
@@ -452,10 +463,21 @@ class MCPToolService:
     ) -> dict:
         df = result.dataframe
         limit = max(0, min(int(top_n), 100))
+        # Same shape the GUI registers (presenter.register_enrichment_result), so
+        # plot(go_dot/go_bar), filter_dataset and export_table work on it.
+        result_dataset = Dataset(
+            name=result.dataset_name or "Enrichment",
+            dataset_type=DatasetType.GO_ANALYSIS,
+            dataframe=df,
+            metadata=dict(result.metadata or {}),
+        )
+        result_dataset.metadata.setdefault("enrichment_recipe", result.to_recipe_dict())
+        result_handle = self.registry.add(result_dataset, "enrichment")
         out = self._base()
         out.update(extra)
         out.update(
             {
+                "result_handle": result_handle,
                 "dataset_name": result.dataset_name,
                 "engine_used": result.engine_used,
                 "n_input_genes": result.metadata.get("n_deg"),
@@ -706,7 +728,14 @@ class MCPToolService:
         plot_type: str,
         params: Optional[dict] = None,
         out_path: str = "figure.png",
+        return_image: bool = True,
     ) -> dict:
+        """Render a plot to a workspace file; by default also return a PNG preview.
+
+        The preview lets the AI look at what it drew. It is sent under the same
+        `allow_images` consent the artifact already needs; pass
+        return_image=false to only write the file.
+        """
         if not self.policy.allow_images:
             raise ToolError(
                 "IMAGES_DENIED",
@@ -715,7 +744,9 @@ class MCPToolService:
             )
         dataset = self.registry.get(handle)
         resolved = self.policy.resolve_path(out_path, write=True)
-        path = self.plots.render(dataset, plot_type, resolved, params=params or {})
+        path, preview = self.plots.render_with_preview(
+            dataset, plot_type, resolved, params=params or {}
+        )
         out = self._base()
         out.update(
             {
@@ -725,6 +756,11 @@ class MCPToolService:
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             }
         )
+        if return_image:
+            out["image_preview"] = {
+                "mime_type": "image/png",
+                "data": base64.b64encode(preview).decode("ascii"),
+            }
         self._audit("plot", handle, out)
         return out
 
@@ -830,8 +866,8 @@ _WORKFLOWS = {
     "de-analysis": '# DE analysis\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. `filter_dataset(handle, mode="statistical", criteria={...})`\n3. `plot(handle, plot_type="volcano")`\n4. `summarize_dataset(handle)`\n',
     "expression-summary": '# Expression summary\n\n1. `load_dataset(path, type_hint="expression_summary")`\n2. `describe_dataset(handle)`\n3. `search_genes(handle, query="...")` to find a gene_id/gene_name (always allowed)\n4. `expression_lookup(handle, genes=[...], top_n_cell_types=10)` for numeric values (needs `aggregate`/`preview`)\n5. `plot(handle, plot_type="expression_dot")` for the image (needs `allow_images`+`allow_write`)\n',
     "composition": '# Composition\n\n1. `load_dataset(path, type_hint="composition")`\n2. `summarize_dataset(handle)`\n3. `plot(handle, plot_type="composition")`\n',
-    "compare-datasets": "# Compare datasets\n\n1. `load_dataset` for each DE file\n2. `compare_datasets(handles=[...])` for overlap counts\n3. Add `include_genes=true` only with aggregate/preview policy\n",
-    "enrichment": '# GO/KEGG enrichment\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. Ensure `allow_network=true` and `data_policy=aggregate`/`preview`\n3. Dataset source: `run_enrichment(handle, direction="TOTAL", libraries=[...])`\n4. Pasted gene list: `run_enrichment_paste(gene_list=[...], libraries=[...])`\n5. Meta-signature handle (has meta_fdr_fisher/meta_log2fc_mean/symbol columns): `run_enrichment_meta(handle, meta_cutoff=0.05, libraries=[...])`; add `prerank=true` for GSEA prerank instead of ORA\n',
+    "compare-datasets": "# Compare datasets\n\n1. `load_dataset` for each DE file\n2. `compare_datasets(handles=[...])` for overlap counts\n3. Add `include_genes=true` only with aggregate/preview policy\n4. The response has `result_handle` for the comparison table: `export_table(result_handle, ...)`\n",
+    "enrichment": '# GO/KEGG enrichment\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. Ensure `allow_network=true` and `data_policy=aggregate`/`preview`\n3. Dataset source: `run_enrichment(handle, direction="TOTAL", libraries=[...])`\n4. Pasted gene list: `run_enrichment_paste(gene_list=[...], libraries=[...])`\n5. Meta-signature handle (has meta_fdr_fisher/meta_log2fc_mean/symbol columns): `run_enrichment_meta(handle, meta_cutoff=0.05, libraries=[...])`; add `prerank=true` for GSEA prerank instead of ORA\n6. Each run returns `result_handle`: `plot(result_handle, plot_type="go_dot")` or `export_table(result_handle, "go.xlsx")`\n',
     "database": '# Local database\n\nRequires `allow_database=true` — this is NOT scoped to the current workspace; it lists every dataset imported into the app on this machine.\n\n1. `list_database(query="...", organism="...", tags=[...])` to search the catalog\n2. `describe_database(dataset_id)` for metadata + schema\n3. `load_from_database(dataset_id)` for a handle (brings Expression Summary companion data along, unlike `load_dataset`)\n',
 }
 
@@ -841,14 +877,14 @@ TOOL_DESCRIPTIONS = {
     "describe_dataset": "Describe a handle: type, rows, columns, dtypes, metadata.",
     "summarize_dataset": "Return a JSON-safe summary for a handle.",
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
-    "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in.",
-    "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy.",
-    "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy.",
-    "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy.",
+    "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
+    "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
+    "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
+    "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy. Returns result_handle.",
     "search_genes": "Search gene_id/gene_name by substring on an expression_summary handle.",
     "expression_lookup": "Gene x cell-type expression values for an expression_summary handle; aggregate/preview policy.",
     "query_rows": "Preview rows; requires preview policy opt-in.",
-    "plot": "Render a registered plot type to a workspace image; requires image opt-in.",
+    "plot": "Render a registered plot type to a workspace image and return a PNG preview you can look at (return_image=false to skip); requires image + write opt-in.",
     "export_table": "Export a handle to a workspace file; requires write opt-in.",
     "close_dataset": "Release a dataset handle.",
     "list_database": "List the local database catalog (all projects on this machine); requires allow_database.",
@@ -856,6 +892,37 @@ TOOL_DESCRIPTIONS = {
     "load_from_database": "Load a local database entry into a handle (with companion data); requires allow_database.",
     "get_help": "Search/list F1 help sections or return one section as Markdown.",
 }
+
+
+def _with_image_content(out: dict):
+    """Turn a tool dict carrying `image_preview` into text + image content blocks.
+
+    The JSON text is everything except the base64 preview, so clients that
+    only read text get the same payload as before.
+    """
+    from mcp_types import CallToolResult, ImageContent, TextContent
+
+    out = dict(out)
+    image = out.pop("image_preview", None)
+    content = [
+        TextContent(type="text", text=json.dumps(out, ensure_ascii=False, indent=2))
+    ]
+    if image:
+        content.append(
+            ImageContent(type="image", data=image["data"], mime_type=image["mime_type"])
+        )
+    return CallToolResult(content=content)
+
+
+def _image_tool(fn: Callable):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        return _with_image_content(fn(*args, **kwargs))
+
+    return wrapper
+
+
+_IMAGE_TOOLS = {"plot"}
 
 
 def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str | Path] = None):
@@ -877,7 +944,14 @@ def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str 
         version=__version__,
     )
     for name, description in TOOL_DESCRIPTIONS.items():
-        server.add_tool(getattr(service, name), name=name, description=description)
+        fn = getattr(service, name)
+        if name in _IMAGE_TOOLS:
+            server.add_tool(
+                _image_tool(fn), name=name, description=description,
+                structured_output=False,
+            )
+        else:
+            server.add_tool(fn, name=name, description=description)
 
     @server.resource("help://index", mime_type="application/json")
     def help_index() -> str:
