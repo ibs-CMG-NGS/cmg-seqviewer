@@ -856,10 +856,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-ai-can-do" class="md-nav__link">
+  <a href="#what-you-can-ask" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What the AI can do
+        What you can ask
       
     </span>
   </a>
@@ -1180,27 +1180,145 @@ needs to run the <code>cmg-seqviewer-mcp</code> command with <code>CMG_MCP_WORKS
 nothing else changes.</p>
 <p><code>CMG_MCP_DISABLE=1</code> turns the server off. The optional
 <code>CMG_MCP_POLICY</code> variable selects a different policy file.</p>
-<h2 id="what-the-ai-can-do">What the AI can do<a class="headerlink" href="#what-the-ai-can-do" title="Permanent link">&para;</a></h2>
-<ul>
-<li>List loaded datasets and inspect schema, dtypes, counts, and metadata.</li>
-<li>Summarize a dataset and apply a filter to create a child dataset.</li>
-<li>Compare two or more DE datasets: overlap counts by default; gene lists need
-  <code>aggregate</code>/<code>preview</code>, and a comparison table needs <code>preview</code>.</li>
-<li>Run GO/KEGG ORA on a DE dataset, a pasted gene list, or a loaded
-  meta-signature dataset (and GSEA prerank on the meta-signature path); this
-  needs <code>allow_network=true</code> and an <code>aggregate</code>/<code>preview</code> data policy.</li>
-<li>Render a plot to a file (only when images and writes are enabled).</li>
-<li>Export a table to CSV/TSV/XLSX/Parquet (only when writes are enabled).</li>
-<li>Search the in-app help and read a help section.</li>
-<li>Read the pipeline integration spec and short workflow notes.</li>
-<li>List, describe, and load datasets from your local database — only if you
-  turn on <code>allow_database</code> (see "Local database" below; this one is
-  different from the others).</li>
-</ul>
+<h2 id="what-you-can-ask">What you can ask<a class="headerlink" href="#what-you-can-ask" title="Permanent link">&para;</a></h2>
+<p>You don't call tools yourself — you ask in plain language and the AI picks
+the tool. The tables below show typical requests, the tool the AI ends up
+calling, and the policy setting it needs (see "Exposure levels" below).
+"default" means it works with the safe <code>schema_only</code> starting policy.</p>
+<p><strong>Explore</strong></p>
+<table>
+<thead>
+<tr>
+<th>You can ask…</th>
+<th>Tool</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Open de.csv in this folder and summarize it"</td>
+<td><code>load_dataset</code>, <code>describe_dataset</code>, <code>summarize_dataset</code></td>
+<td>default</td>
+</tr>
+<tr>
+<td>"What HypoMap datasets are in my database?"</td>
+<td><code>list_database</code>, <code>describe_database</code>, <code>load_from_database</code></td>
+<td><code>allow_database</code></td>
+</tr>
+<tr>
+<td>"Show me the first 20 rows"</td>
+<td><code>query_rows</code> (max 100 rows)</td>
+<td><code>preview</code></td>
+</tr>
+<tr>
+<td>"Find genes containing Nkx"</td>
+<td><code>search_genes</code></td>
+<td>default</td>
+</tr>
+<tr>
+<td>"Which cell types express Agrp the most?"</td>
+<td><code>expression_lookup</code></td>
+<td><code>aggregate</code></td>
+</tr>
+<tr>
+<td>"How do I set volcano plot thresholds?"</td>
+<td><code>get_help</code> (searches this help)</td>
+<td>default</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Analyze</strong></p>
+<table>
+<thead>
+<tr>
+<th>You can ask…</th>
+<th>Tool</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Filter to padj &lt; 0.05 and |log2FC| &gt; 1" (also gene list, keyword, or column subset)</td>
+<td><code>filter_dataset</code></td>
+<td>default</td>
+</tr>
+<tr>
+<td>"How many genes do A and B share? List them"</td>
+<td><code>compare_datasets</code></td>
+<td>counts: default; gene list: <code>aggregate</code>; table: <code>preview</code></td>
+</tr>
+<tr>
+<td>"Run GO/KEGG on the UP genes"</td>
+<td><code>run_enrichment</code></td>
+<td><code>allow_network</code> + <code>aggregate</code></td>
+</tr>
+<tr>
+<td>"Run GO on this gene list: …"</td>
+<td><code>run_enrichment_paste</code></td>
+<td><code>allow_network</code> + <code>aggregate</code></td>
+</tr>
+<tr>
+<td>"Run GSEA prerank on this meta-analysis result"</td>
+<td><code>run_enrichment_meta</code></td>
+<td><code>allow_network</code> + <code>aggregate</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Visualize and save</strong></p>
+<table>
+<thead>
+<tr>
+<th>You can ask…</th>
+<th>Tool</th>
+<th>Needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Draw a volcano plot and save it" — also heatmap, PCA, composition, expression dot, GO dot/bar, multi-group heatmap, gene expression bar</td>
+<td><code>plot</code> (same renderer as the GUI)</td>
+<td><code>allow_images</code> + <code>allow_write</code></td>
+</tr>
+<tr>
+<td>"Save the filtered result as xlsx" (CSV/TSV/XLSX/Parquet)</td>
+<td><code>export_table</code></td>
+<td><code>allow_write</code></td>
+</tr>
+<tr>
+<td>"Run GO on the UP genes, then draw a GO dot plot and save the terms as xlsx"</td>
+<td><code>run_enrichment</code> → <code>plot</code> / <code>export_table</code> on its <code>result_handle</code></td>
+<td>as above for each step</td>
+</tr>
+<tr>
+<td>"Compare A and B and save the comparison table"</td>
+<td><code>compare_datasets</code> → <code>export_table</code> on its <code>result_handle</code></td>
+<td><code>allow_write</code></td>
+</tr>
+</tbody>
+</table>
+<p>Plots are saved as files in your workspace folder, and the AI also gets a
+small PNG preview back so it can look at what it drew — you can ask it to
+describe the plot or adjust it ("the labels overlap, show only the top 10
+terms"). Enrichment and comparison results come back as a new dataset
+(<code>result_handle</code>), so you can keep working on them: plot, filter, or export.</p>
+<p><strong>To explore freely with your own data</strong>, open up the policy file in the
+project folder (<code>.cmg-mcp-policy.json</code>):</p>
+<pre><code class="language-json">{
+  &quot;data_policy&quot;: &quot;preview&quot;,
+  &quot;allow_images&quot;: true,
+  &quot;allow_write&quot;: true,
+  &quot;allow_network&quot;: true,
+  &quot;allow_database&quot;: true,
+  &quot;max_preview_rows&quot;: 100
+}
+</code></pre>
+<p>With this, result values are sent to your AI provider — check the privacy
+warning at the top of this page first.</p>
 <p>The AI <strong>cannot</strong> read full tables through MCP, access files outside the
-workspace (unless you opt into the local database), or control the GUI. For
-full data, use the <a href="../19-command-line-interface/">command-line interface</a> or
-the app itself.</p>
+workspace (unless you opt into the local database), import/edit/delete
+database entries, or control the GUI. See "Feature boundary" below for the
+full list. For full data, use the
+<a href="../19-command-line-interface/">command-line interface</a> or the app itself.</p>
 <h2 id="local-database">Local database<a class="headerlink" href="#local-database" title="Permanent link">&para;</a></h2>
 <p><code>list_database</code>, <code>describe_database</code>, and <code>load_from_database</code> read the same
 local database the Database Browser shows you in the GUI. This is <strong>not</strong>
@@ -1275,7 +1393,11 @@ dataset — see <a href="../22-expression-summary/">Expression Summary</a>):</p>
 <pre><code>⚙ plot {&quot;handle&quot;:&quot;...&quot;,&quot;plot_type&quot;:&quot;volcano&quot;,&quot;params&quot;:{&quot;log2fc_threshold&quot;:1.0,&quot;padj_threshold&quot;:0.05},&quot;out_path&quot;:&quot;volcano.png&quot;}
 </code></pre>
 <p>This calls the exact same renderer as the CLI's <code>plot</code> subcommand and the
-GUI's Volcano Plot dialog — the PNG below was produced this way:</p>
+GUI's Volcano Plot dialog — the PNG below was produced this way. The tool
+also returns a smaller PNG preview to the AI, so in the same chat you can
+ask "how many UP and DOWN genes does the legend show?" (verified with a real
+client: the model read the legend counts off the preview correctly). Add
+<code>"return_image": false</code> to only save the file.</p>
 <p><img alt="Volcano plot rendered through the MCP plot tool" src="../assets/19a-mcp-plot-example.png" /></p>
 <p><strong>"What's in my database, and can you load one?"</strong> (needs <code>allow_database=true</code>;
 real session, OpenCode 1.19.5, captured 2026-12-05):</p>
@@ -1352,7 +1474,8 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
 </tbody>
 </table>
 <p>Images can contain gene symbols, cell types, and condition names, so
-<code>allow_images</code> is a separate opt-in. Plot artifacts also need <code>allow_write</code>;
+<code>allow_images</code> is a separate opt-in — with it on, <code>plot</code> both saves the image
+and sends a PNG preview to your AI client. Plot artifacts also need <code>allow_write</code>;
 table exports need <code>allow_write</code> as well. Comparison gene lists and enrichment
 results are data values, so they require <code>data_policy=aggregate</code> or <code>preview</code>;
 a comparison/enrichment table requires <code>preview</code>. Enrichment also needs
