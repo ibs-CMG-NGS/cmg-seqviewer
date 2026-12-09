@@ -219,7 +219,9 @@ class EnrichmentAnalyzer:
                 "Gene mapping returned 0 hits — analysis cannot proceed (see the gene_info local cache download guide, G9/G14).",
             )
 
-        # 배경 population (GOATOOLS): custom background > population_symbols(DE 전체) > self
+        # 배경 population (GOATOOLS): custom background > population_symbols(DE 전체)
+        # > 해당 종의 GO 주석 유전자 전체 (_goatools_call). study 자신을 population으로
+        # 쓰면 모든 term이 k/n == M/N 이 되어 p=FDR=1.0 (무의미) — v1.5.3까지의 버그.
         population_entrez: Optional[List[int]] = None
         def _map_population(symbols: List[str], kind: str) -> Optional[List[int]]:
             try:
@@ -230,7 +232,7 @@ class EnrichmentAnalyzer:
                                       warnings=warnings) from exc
             entrez = [g for g in mapped_bg.values() if g is not None]
             if not entrez:
-                warnings.append(f"W1 {kind} mapping 0 hits — using DEG self-background.")
+                warnings.append(f"W1 {kind} mapping 0 hits — using all GO-annotated genes as background.")
             return entrez or None
 
         if background:
@@ -238,6 +240,12 @@ class EnrichmentAnalyzer:
         elif population_symbols:
             population_entrez = _map_population(population_symbols, "population_symbols")
         study_entrez = [g for g in mapped.values() if g is not None]
+        go_runs_local = (organism == "mouse"
+                         or not (online_available and engine_effective in ("auto", "online")))
+        if population_entrez is None and go_runs_local and any(lib != "KEGG" for lib in libraries):
+            warnings.append(
+                "W1 no background supplied — local GO uses all GO-annotated genes of the "
+                "organism as the population (supply a background for a DE-tested universe).")
 
         results: List[RawResult] = []
         for lib in libraries:
@@ -277,7 +285,7 @@ class EnrichmentAnalyzer:
                             RawResult(label, "goatools",
                                       self._goatools_call(study_entrez, population_entrez, organism,
                                   one_sided=one_sided),
-                                      meta={"population": population_entrez or list(study_entrez),
+                                      meta={"population": population_entrez or [],
                                             "engine_effective": engine_effective})
                         )
                     except EnrichmentError:
@@ -306,7 +314,7 @@ class EnrichmentAnalyzer:
                         RawResult(label, "goatools",
                                   self._goatools_call(study_entrez, population_entrez, organism,
                                   one_sided=one_sided),
-                                  meta={"population": population_entrez or list(study_entrez),
+                                  meta={"population": population_entrez or [],
                                         "engine_effective": engine_effective})
                     )
                 except EnrichmentError:
@@ -474,7 +482,15 @@ class EnrichmentAnalyzer:
         reader = Gene2GoReader(filename=str(g2g_path), taxids=[taxid], prt=io.StringIO())
         ns2assoc = reader.get_ns2assc()
 
-        population = population_entrez or list(study_entrez)  # v1 self-background (Phase 2가 DE 전체 전달)
+        if population_entrez:
+            population = list(population_entrez)
+        else:
+            # 기본 universe = 해당 종에서 GO 주석이 있는 유전자 전체 (clusterProfiler 기본과 동일).
+            annotated = set()
+            for assoc in ns2assoc.values():
+                annotated.update(assoc.keys())
+            population = sorted(annotated)
+        population = sorted(set(population) | set(study_entrez))
         goea = GOEnrichmentStudyNS(
             population, ns2assoc, dag,
             propagate_counts=True, alpha=0.05, methods=["fdr_bh"],
@@ -585,7 +601,7 @@ class EnrichmentAnalyzer:
                           organism: str, warnings: List[str],
                           n_bg_db: Optional[int]) -> pd.DataFrame:
         mapper = self._mapper_for(organism)
-        assoc_sizes = self._assoc_term_sizes(organism, warnings)
+        assoc_sizes: Optional[Dict[str, int]] = None   # 레코드에 pop_count 없을 때만 lazy 로드
         raw_meta = raw.meta or {}
         population_n = n_bg_db if n_bg_db is not None else len(raw_meta.get("population", [])) \
             if raw_meta else None
@@ -596,7 +612,15 @@ class EnrichmentAnalyzer:
             study_n = int(getattr(rec, "study_n", 0) or 0) or None
             p_fdr = getattr(rec, "p_fdr_bh", None)
             p_raw = getattr(rec, "p_uncorrected", getattr(rec, "pvalue", None))
-            m_size = assoc_sizes.get(term_id, study_count)
+            # M/N = GOATOOLS가 실제 검정에 쓴 값(pop_count/pop_n) 우선 — p-value와 일치.
+            pop_count = getattr(rec, "pop_count", None)
+            if pop_count is not None:
+                m_size = int(pop_count)
+            else:
+                if assoc_sizes is None:
+                    assoc_sizes = self._assoc_term_sizes(organism, warnings)
+                m_size = assoc_sizes.get(term_id, study_count)
+            rec_pop_n = int(getattr(rec, "pop_n", 0) or 0) or None
             genes = "/".join(
                 mapper.reverse_name(gid) for gid in getattr(rec, "study_items", [])
                 if mapper.reverse_name(gid)
@@ -609,7 +633,7 @@ class EnrichmentAnalyzer:
                 StandardColumns.PVALUE_GO: _num(p_raw),
                 StandardColumns.FDR: _num(p_fdr),
                 StandardColumns.GENE_RATIO: f"{study_count}/{study_n or study_count}",
-                StandardColumns.BG_RATIO: f"{m_size}/{population_n or study_n or study_count}",
+                StandardColumns.BG_RATIO: f"{m_size}/{rec_pop_n or population_n or study_n or study_count}",
                 "bg_count": m_size,
                 "odds_ratio": None,
                 "combined_score": None,
@@ -703,7 +727,7 @@ class EnrichmentAnalyzer:
             g2g = self._plain_gene2go(organism)   # Gene2GoReader는 gzip 미지원
             reader = Gene2GoReader(filename=str(g2g), taxids=[TAXID[organism]], prt=io.StringIO())
             sizes: Dict[str, int] = {}
-            for ns_assoc in reader.get_assoc_nss(TAXID[organism]).values():
+            for ns_assoc in reader.get_ns2assc().values():
                 for gid, go_ids in ns_assoc.items():
                     for go_id in go_ids:
                         sizes[go_id] = sizes.get(go_id, 0) + 1

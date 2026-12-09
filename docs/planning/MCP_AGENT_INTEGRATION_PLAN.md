@@ -463,5 +463,7 @@ Phase 3 제외 시 **2–3주**, 포함 시 **4–5주** (1인 기준).
 11. 다음 단계 후보 (우선순위 미확정): (a) plot 종류·파라미터 목록 tool, (b) aggregate
     등급용 요약 tool(top-N 등), (c) Codex/Antigravity E2E, (d) Expression Distribution
     재검토, (e) GUI bridge 재검토.
-    ⚠ 별건: local/offline enrichment 엔진이 goatools 버전 비호환(`get_assoc_nss` 없음)으로
-    term size를 hit count로 근사해 FDR이 전부 1.0으로 나옴 — GUI/CLI/MCP 공통, 수정 필요.
+    ✅ 해결 (2026-12-09): local/offline enrichment FDR=1.0 문제. 실제 원인은 background 없는
+    paste/meta 입력에서 population이 study 자신(self-background)으로 잡혀 모든 term이
+    p=FDR=1.0이 된 것. 기본 population을 해당 종의 GO 주석 유전자 전체로 바꾸고(경고 표시),
+    bg_ratio는 GOATOOLS가 실제 검정한 pop_count/pop_n을 표시, `get_assoc_nss`→`get_ns2assc`.
