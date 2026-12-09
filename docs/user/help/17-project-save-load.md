@@ -29,7 +29,11 @@ What is saved in the `.seqproj` file:
 4. **Filtered sheets** — filter parameters (replayed on restore)
 
 5. **Comparison sheets** — the source dataset names and comparison type
- (gene-list / statistics / GO-term), replayed on restore
+ (gene-list / statistics / GO-term), replayed on restore. **Meta-analysis
+ sheets** also store their dialog settings and are replayed with them.
+ Statistics / GO-term sheets saved by versions before the Compare /
+ Meta-analysis split contained meta columns; they are restored as
+ Meta-analysis sheets so their content does not change.
 
 6. **RNA–ATAC integration results** — the integration recipe
  (RNA/ATAC sources, method, thresholds), replayed on restore
@@ -91,7 +95,8 @@ These are reported in the **Project Restore — Partial** dialog so you know
 5. **GO Term clustering results** (Clustered sheets) — recreate via
  **Analysis → Cluster GO Terms**
 
-6. **Cross-species harmonized** and **meta-analysis** results
+6. **Cross-species harmonized** Compare sheets (the cross-species option is
+ not stored for Compare; Meta-analysis sheets store it)
 
 Other notes:
 

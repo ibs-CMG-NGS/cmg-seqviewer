@@ -57,13 +57,31 @@ def test_shared_control_groups_by_organism_and_control_label():
                                     "Acute_D1"]}]
 
 
-def test_gene_meta_warns_on_shared_control_and_not_otherwise():
+META_COLS = {"meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_re", "meta_direction"}
+
+
+def test_compare_mode_has_no_meta_columns_or_warning():
+    """Compare → Statistics: merged per-dataset table, never meta, whatever the datasets."""
+    svc = MetaAnalysisService()
+    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")], meta_stats=False)
+    assert r.notices == [] and r.title == "Comparison: Statistics (2 datasets)"
+    assert not META_COLS & set(r.table.columns)
+    assert {"Status", "Found_in", "A vs CONTROL_log2FC", "B vs CONTROL_padj"} <= set(r.table.columns)
+    meta = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")])
+    assert meta.title == "Meta-analysis: Genes (2 datasets)"
+    pd.testing.assert_frame_equal(r.table, meta.table[r.table.columns])
+
+
+def test_meta_warns_only_when_datasets_share_a_control():
     svc = MetaAnalysisService()
     r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")])
     assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
     assert "A vs CONTROL, B vs CONTROL" in r.notices[0].text
+    assert META_COLS <= set(r.table.columns)
     r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL", organism="human")])
-    assert r.notices == []
+    assert r.notices == [] and META_COLS <= set(r.table.columns)
+    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL"), _de("C vs CTRL")])
+    assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
 
 
 def test_term_meta_warns_on_shared_control():
@@ -74,6 +92,11 @@ def test_term_meta_warns_on_shared_control():
                 dataframe=go["GO_2"].dataframe, metadata={"organism": "mouse"})
     r = MetaAnalysisService().term_meta([a, b], GO_TERMS)
     assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
+    assert "meta_fdr_fisher" in r.table.columns and r.title.startswith("Meta-analysis: GO Terms")
+    r = MetaAnalysisService().term_meta([a, b], GO_TERMS, meta_stats=False)
+    assert r.notices == [] and "meta_fdr_fisher" not in r.table.columns
+    assert r.title.startswith("Comparison: GO Terms")
+    assert {"3H_vs_CONTROL_GO+KEGG_fe", "1D_vs_CONTROL_GO_fdr"} <= set(r.table.columns)
 
 
 # ── payload / term selection ─────────────────────────────────────────────────
@@ -176,7 +199,7 @@ def test_mcp_errors_are_structured(tmp_path):
 def test_mcp_shared_control_warning_in_response(tmp_path):
     svc = _mcp(tmp_path)
     out = svc.meta_genes(_register(svc, [_de("A vs CONTROL"), _de("B vs CONTROL")]))
-    assert out["shared_control_warning"] is True
+    assert out["shared_control_warning"] is True and out["meta_stats"] is True
     assert out["notices"][0]["title"] == SHARED_CONTROL_TITLE
 
 
@@ -279,3 +302,4 @@ def test_cli_meta_then_plot_from_saved_file(tmp_path, capsys):
     from services.dataset_service import DatasetService
     loaded = DatasetService().load(meta_csv)
     assert "meta_fdr_fisher" in loaded.dataframe.columns and len(loaded.dataframe) > 0
+

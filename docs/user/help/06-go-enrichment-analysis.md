@@ -1,12 +1,12 @@
 # 6. GO/KEGG Enrichment Analysis
 
 Extracts DEGs from a loaded DE dataset (or a pasted gene list, or a
-Comparison: Statistics meta sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
+Meta-analysis: Genes sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
 pathway enrichment.
 
-1. Prepare a DE dataset (or the current Comparison: Statistics sheet), then select
+1. Prepare a DE dataset (or the current Meta-analysis: Genes sheet), then select
  **Analysis → GO/KEGG Enrichment Analysis...**
-2. Choose the input source tab (Current DE / Paste / Comparison), thresholds,
+2. Choose the input source tab (Current DE / Paste / Meta-analysis), thresholds,
  species (Human/Mouse), libraries, and engine mode
 3. On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations
@@ -66,11 +66,11 @@ published dot plot.
 > use different statistical methods and backgrounds — numbers differ across modes
 > by design; compare trends, not absolute p-values (engine-difference caveat, plan P3-4).
 
-## 6.2 Meta-signature enrichment (Comparison: Statistics)
+## 6.2 Meta-signature enrichment (Meta-analysis: Genes)
 
-1. Run *Analysis → Compare Datasets* with 2+ datasets; open the
- **Comparison: Statistics** tab.
-2. Open the enrichment dialog and switch to the **Comparison: Statistics** tab.
+1. Run *Analysis → Meta-analysis (across experiments)* with 2+ DE datasets;
+ open the **Meta-analysis: Genes** tab (Section 11.7).
+2. Open the enrichment dialog and switch to the **Meta-analysis: Genes** tab.
 3. Set the meta FDR cutoff (default 0.05); optionally require `meta_direction`
  concordant rows.
 4. Choose the analysis method:

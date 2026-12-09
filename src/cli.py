@@ -901,7 +901,7 @@ def build_parser() -> argparse.ArgumentParser:
                        help="JSON 테이블 최대 행 (default: 50)")
         p.add_argument("--json", action="store_true", help="JSON으로 출력")
 
-    p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Statistics Filtering과 동일)")
+    p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
     _meta_common(p_mg)
     p_mg.add_argument("--log2fc-min", type=float, default=1.0,
                       help="|log2FC| 하한 (default: 1.0)")
@@ -915,7 +915,7 @@ def build_parser() -> argparse.ArgumentParser:
                       help="비인간 데이터셋을 human ortholog로 통일")
     p_mg.set_defaults(func=cmd_meta_genes)
 
-    p_mt = msub.add_parser("terms", help="GO/KEGG term 수준 meta (GUI GO Term Comparison과 동일)")
+    p_mt = msub.add_parser("terms", help="GO/KEGG term 수준 meta (GUI Analysis → Meta-analysis, GO/KEGG terms와 동일)")
     _meta_common(p_mt)
     p_mt.add_argument("--term-ids", nargs="+", default=None,
                       help="비교할 term ID (예: GO:0006955 hsa04110)")

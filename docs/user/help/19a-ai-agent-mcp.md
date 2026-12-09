@@ -283,7 +283,7 @@ Supported through MCP:
 - Headless plot rendering and table export (opt-in)
 - DE dataset comparison
 - Cross-dataset meta-analysis: gene level (`meta_genes`) and GO/KEGG term
-  level (`meta_terms`), with the same numbers as the GUI's Compare views
+  level (`meta_terms`), with the same numbers as the GUI's **Analysis → Meta-analysis**
 - GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)
 - Gene search (always) and gene x cell-type expression values
@@ -334,7 +334,7 @@ handle hashes, policy, and response sizes — not row values or absolute paths.
 - The meta-signature enrichment path expects a dataset with meta-analysis
   columns (`meta_fdr_fisher`/`meta_pvalue_fisher`, `meta_log2fc_mean`,
   `symbol`) — the `result_handle` of `meta_genes`, or a table exported from
-  the GUI's Compare > Statistics Filtering or the CLI's `meta genes`.
+  a GUI *Meta-analysis: Genes* sheet or the CLI's `meta genes`.
 - `expression_lookup` only sees `pct_expressing`/`n_cells` if the handle came
   with companion data attached. Use `load_from_database` (needs
   `allow_database`) for full fidelity; a bare file loaded with `load_dataset`

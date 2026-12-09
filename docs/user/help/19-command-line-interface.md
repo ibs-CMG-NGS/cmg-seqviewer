@@ -418,8 +418,8 @@ default 50); `--out` writes the full table and adds its path to JSON as
 ### `meta`
 
 Cross-dataset meta-analysis — the same computation as the GUI's
-**Compare → Statistics Filtering** (`meta genes`) and **GO Term Comparison**
-(`meta terms`); see Section 11.7 for what to combine. Inputs are files,
+**Analysis → Meta-analysis (across experiments)** — `meta genes` for the
+*Genes* level and `meta terms` for *GO/KEGG terms*; see Section 11.7 for what to combine. Inputs are files,
 database entries (`--db-id`, repeatable), or both — at least two in total.
 
 ```bash
@@ -463,7 +463,7 @@ cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
   --libraries BP --json --include-table
 
 # meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
-# e.g. exported from the GUI's Compare > Statistics Filtering)
+# e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv
 

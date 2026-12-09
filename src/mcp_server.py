@@ -499,8 +499,8 @@ class MCPToolService:
         include_table: bool = False,
         table_limit: int = 50,
     ) -> dict:
-        """Gene-level meta-analysis across >=2 DE handles (same as GUI Compare >
-        Statistics Filtering). Genes passing |log2FC| >= log2fc_min and
+        """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
+        Meta-analysis, Genes). Genes passing |log2FC| >= log2fc_min and
         padj <= adj_pvalue_max in any dataset are combined with Fisher, Stouffer
         and random-effects over each dataset's full table.
         """
@@ -535,7 +535,7 @@ class MCPToolService:
         table_limit: int = 50,
     ) -> dict:
         """Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI
-        Compare > GO Term Comparison). Without term_ids, uses every term with
+        Analysis > Meta-analysis, GO/KEGG terms). Without term_ids, uses every term with
         FDR <= term_fdr_max in at least one dataset (up to max_terms).
         """
         datasets = self._meta_inputs(handles, include_terms, include_table)
@@ -716,7 +716,7 @@ class MCPToolService:
 
         The handle must point to a dataset with meta-analysis columns
         (meta_fdr_fisher/meta_pvalue_fisher, meta_log2fc_mean, symbol), e.g.
-        one produced and exported by the GUI's Compare > Statistics Filtering.
+        the result_handle of meta_genes or a GUI Meta-analysis: Genes sheet export.
         """
         from models.enrichment_models import EnrichmentRequest
 
@@ -1012,8 +1012,8 @@ TOOL_DESCRIPTIONS = {
     "summarize_dataset": "Return a JSON-safe summary for a handle.",
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
-    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Statistics Filtering). Counts by default; gene names need aggregate, table rows need preview. Warns when datasets look like comparisons against one shared control (one experiment): combined p is then underestimated. Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
-    "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI GO Term Comparison). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
+    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Warns when datasets look like comparisons against one shared control (one experiment): combined p is then underestimated. Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
     "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
     "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy. Returns result_handle.",

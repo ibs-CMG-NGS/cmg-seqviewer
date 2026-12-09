@@ -553,6 +553,14 @@ class MainWindow(QMainWindow):
         # 항상 활성화
         analysis_menu.addAction(self.compare_action)
 
+        # 실험 간 meta 분석 — Compare(단순 병합)와 분리된 별도 경로 (roadmap §2.5)
+        self.meta_analysis_action = QAction("🧮 Meta-analysis (across experiments)...", self)
+        self.meta_analysis_action.setToolTip(
+            "여러 실험의 DE 또는 GO/KEGG 결과를 유전자/term 단위로 결합합니다 "
+            "(Fisher/Stouffer/random-effects).")
+        self.meta_analysis_action.triggered.connect(self._on_meta_analysis)
+        analysis_menu.addAction(self.meta_analysis_action)
+
         # 컬럼 부분선택 → 자식 시트 (비파괴적)
         self.column_subset_action = QAction("🧾 Select Columns → Subset Sheet...", self)
         self.column_subset_action.setToolTip(
@@ -798,7 +806,7 @@ class MainWindow(QMainWindow):
         self.annotation_compare_action.triggered.connect(self._on_annotation_comparison_requested)
         cross_menu.addAction(self.annotation_compare_action)
 
-        self.meta_volcano_action = QAction("🌋 Meta Volcano Plot (Comparison sheet)", self)
+        self.meta_volcano_action = QAction("🌋 Meta Volcano Plot (Meta-analysis sheet)", self)
         self.meta_volcano_action.triggered.connect(self._on_meta_volcano_requested)
         cross_menu.addAction(self.meta_volcano_action)
 
@@ -1556,7 +1564,7 @@ class MainWindow(QMainWindow):
             return
         
         # Statistical 필터: 현재 탭이 Filtered 또는 Comparison 탭이면 해당 데이터를 필터링
-        if current_tab_name.startswith("Filtered:") or current_tab_name.startswith("Comparison:"):
+        if current_tab_name.startswith(("Filtered:", "Comparison:", "Meta-analysis:")):
             self._filter_current_tab(criteria, current_tab_name, current_table)
         else:
             # Whole Dataset 탭인 경우 기존 방식 사용
@@ -1852,9 +1860,97 @@ class MainWindow(QMainWindow):
         # 직접 비교 수행 (Presenter는 단일 데이터셋 처리만 담당)
         self._perform_basic_comparison(dataset_names, comparison_type)
 
-    def _replay_comparison(self, dataset_names, comparison_type):
-        """프로젝트 복원 시 저장된 레시피로 비교 시트를 재생성."""
-        self._perform_basic_comparison(list(dataset_names), comparison_type)
+    def _replay_comparison(self, dataset_names, comparison_type, recipe=None):
+        """프로젝트 복원 시 저장된 레시피로 비교/meta 시트를 재생성."""
+        names = list(dataset_names)
+        recipe = recipe or {}
+        if comparison_type in ('meta_genes', 'meta_terms'):
+            self._run_meta_analysis(names, dict(recipe.get('meta_params') or {}))
+            return
+        if comparison_type in ('statistics', 'go_term') and recipe and 'meta_stats' not in recipe:
+            # 예전 프로젝트: Statistics/GO Term 비교가 meta 컬럼을 함께 만들던 시절의 시트.
+            # 내용이 바뀌지 않도록 meta 분석으로 복원한다 (현재 필터 값 사용 — 예전과 동일).
+            self._run_meta_analysis(names, self._legacy_meta_params(comparison_type))
+            return
+        self._perform_basic_comparison(names, comparison_type)
+
+    def _legacy_meta_params(self, comparison_type):
+        from services.meta_analysis_service import MetaAnalysisService
+        criteria = self.filter_panel.get_filter_criteria()
+        if comparison_type == 'go_term':
+            return {'level': 'terms',
+                    'term_ids': MetaAnalysisService.resolve_term_ids(
+                        criteria.term_id_list, criteria.gene_list)}
+        cross = getattr(self.comparison_panel, 'cross_species_check', None)
+        return {'level': 'genes', 'log2fc_min': criteria.log2fc_min,
+                'adj_pvalue_max': criteria.adj_pvalue_max,
+                'common_only': self.comparison_panel.common_genes_only.isChecked(),
+                'include_unique': self.comparison_panel.include_unique.isChecked(),
+                'cross_species': bool(cross is not None and cross.isChecked())}
+
+    def _on_meta_analysis(self):
+        """Analysis → Meta-analysis: 설정 대화상자 → 실험 간 meta 분석 시트."""
+        from gui.meta_analysis_dialog import MetaAnalysisDialog
+        criteria = self.filter_panel.get_filter_criteria()
+        dialog = MetaAnalysisDialog(self.presenter.datasets, self,
+                                    log2fc_min=criteria.log2fc_min,
+                                    adj_pvalue_max=criteria.adj_pvalue_max)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._run_meta_analysis(dialog.selected_names(), dialog.params())
+
+    def _run_meta_analysis(self, dataset_names, params):
+        """MetaAnalysisService 로 meta 분석을 돌려 'Meta-analysis: …' 시트를 만든다.
+
+        params: MetaAnalysisDialog.params() — level 'genes' | 'terms' + 옵션.
+        공유 Control 경고는 대화상자에서 이미 보여 주므로 여기서는 다시 띄우지 않는다.
+        """
+        from services.meta_analysis_service import (
+            SHARED_CONTROL_TITLE, MetaAnalysisError, MetaAnalysisService, select_term_ids)
+        datasets = [self.presenter.datasets[n] for n in dataset_names
+                    if n in self.presenter.datasets]
+        if len(datasets) < 2:
+            QMessageBox.warning(self, "Meta-analysis",
+                                "At least 2 loaded datasets are required.")
+            return
+        level = params.get('level', 'genes')
+        service = MetaAnalysisService(logger=self.logger)
+        try:
+            if level == 'terms':
+                ids = params.get('term_ids') or select_term_ids(
+                    datasets, fdr_max=float(params.get('term_fdr_max', 0.05)))
+                result = service.term_meta(datasets, ids)
+            else:
+                result = service.gene_meta(
+                    datasets,
+                    log2fc_min=float(params.get('log2fc_min', 1.0)),
+                    adj_pvalue_max=float(params.get('adj_pvalue_max', 0.05)),
+                    common_only=bool(params.get('common_only', False)),
+                    include_unique=bool(params.get('include_unique', True)),
+                    cross_species=bool(params.get('cross_species', False)),
+                )
+        except MetaAnalysisError as e:
+            self._show_meta_notice(e.level, e.title, e.text)
+            return
+        for n in result.notices:
+            if n.title != SHARED_CONTROL_TITLE:
+                self._show_meta_notice(n.level, n.title, n.text)
+
+        self._pending_sheet_recipe = {
+            'kind': 'comparison',
+            'dataset_names': [d.name for d in datasets],
+            'comparison_type': 'meta_terms' if level == 'terms' else 'meta_genes',
+            'meta_params': dict(params),
+        }
+        try:
+            table = self._create_data_tab(result.title, sheet_type='comparison')
+            self.populate_table(table, result.table,
+                                result.to_dataset() if level == 'terms' else None)
+        finally:
+            self._pending_sheet_recipe = None
+        idx = self.data_tabs.indexOf(table)
+        if idx >= 0:
+            self.data_tabs.setCurrentIndex(idx)
 
     def _replay_dataset_sheets(self, loaded_ds_name, sheets):
         """프로젝트 복원: 한 데이터셋의 filtered/plot 하위 시트를 재현한다."""
@@ -1969,6 +2065,9 @@ class MainWindow(QMainWindow):
                 'kind': 'comparison',
                 'dataset_names': list(dataset_names),
                 'comparison_type': comparison_type,
+                # 'meta_stats' 키가 있으면 새 형식(Compare = 병합만). 없으면 meta 컬럼을
+                # 같이 만들던 예전 프로젝트 → _replay_comparison 이 meta 분석으로 복원.
+                'meta_stats': False,
             }
             try:
                 # 비교 타입별 처리
@@ -2192,13 +2291,14 @@ class MainWindow(QMainWindow):
         box(self, title, text)
 
     def _compare_go_terms(self, datasets):
-        """GO Term Comparison — Union 방식 (계산은 MetaAnalysisService.term_meta)."""
+        """GO Term Comparison — Union 병합 (meta 통계 없음; meta 는 Analysis → Meta-analysis)."""
         from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
 
         criteria = self.filter_panel.get_filter_criteria()
         term_ids = MetaAnalysisService.resolve_term_ids(criteria.term_id_list, criteria.gene_list)
         try:
-            result = MetaAnalysisService(logger=self.logger).term_meta(datasets, term_ids)
+            result = MetaAnalysisService(logger=self.logger).term_meta(
+                datasets, term_ids, meta_stats=False)
         except MetaAnalysisError as e:
             self._show_meta_notice(e.level, e.title, e.text)
             return
@@ -2215,7 +2315,7 @@ class MainWindow(QMainWindow):
             self.data_tabs.setCurrentIndex(new_tab_index)
 
     def _compare_statistics(self, datasets):
-        """Statistics 필터링 비교 — Common/Unique + 메타 통계 (MetaAnalysisService.gene_meta)."""
+        """Statistics 필터링 비교 — Common/Unique 병합 (meta 통계 없음; meta 는 Analysis → Meta-analysis)."""
         from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
 
         criteria = self.filter_panel.get_filter_criteria()
@@ -2228,6 +2328,7 @@ class MainWindow(QMainWindow):
                 common_only=self.comparison_panel.common_genes_only.isChecked(),
                 include_unique=self.comparison_panel.include_unique.isChecked(),
                 cross_species=bool(cross is not None and cross.isChecked()),
+                meta_stats=False,
             )
         except MetaAnalysisError as e:
             self._show_meta_notice(e.level, e.title, e.text)
@@ -2847,7 +2948,7 @@ class MainWindow(QMainWindow):
         for tab_index in range(self.data_tabs.count()):
             # Comparison 탭은 건너뛰기
             tab_name = self.data_tabs.tabText(tab_index)
-            if tab_name.startswith("Comparison:"):
+            if tab_name.startswith(("Comparison:", "Meta-analysis:")):
                 continue
             
             if tab_index in self.tab_data:
@@ -3289,7 +3390,7 @@ class MainWindow(QMainWindow):
         current_tab_name = self.data_tabs.tabText(current_index)
 
         # GO Term Comparison 탭이면 GO/KEGG Dot Plot으로 안내
-        if current_tab_name.startswith("Comparison: GO Terms"):
+        if current_tab_name.startswith(("Comparison: GO Terms", "Meta-analysis: GO Terms")):
             QMessageBox.information(
                 self,
                 "Use GO/KEGG Dot Plot",
@@ -3298,8 +3399,8 @@ class MainWindow(QMainWindow):
             )
             return
         
-        if not (current_tab_name.startswith("Comparison: Statistics") or 
-                current_tab_name.startswith("Comparison: Gene List")):
+        if not current_tab_name.startswith(("Comparison: Statistics", "Comparison: Gene List",
+                                            "Meta-analysis: Genes")):
             QMessageBox.warning(self, "Invalid Tab", 
                               "Please open a Comparison sheet (Statistics or Gene List) to create a Dot Plot.")
             return
@@ -3329,7 +3430,7 @@ class MainWindow(QMainWindow):
         current_tab_name = self.data_tabs.tabText(self.data_tabs.currentIndex())
         
         # Comparison sheet인 경우
-        if current_tab_name.startswith("Comparison: Statistics"):
+        if current_tab_name.startswith(("Comparison: Statistics", "Meta-analysis: Genes")):
             self._create_venn_from_comparison_sheet()
             return
         
@@ -3577,15 +3678,15 @@ class MainWindow(QMainWindow):
                                 f"Failed to open the analysis dialog:\n{str(e)}")
 
     def _on_meta_volcano_requested(self):
-        """현재 Comparison: Statistics 시트의 메타 통계로 Meta Volcano 생성."""
+        """현재 Meta-analysis 시트의 메타 통계로 Meta Volcano 생성."""
         current = self.data_tabs.currentWidget()
         model = current.model() if isinstance(current, QTableView) else None
         df = model.dataframe() if isinstance(model, DataFrameTableModel) else None
         if df is None or 'meta_pvalue_fisher' not in df.columns:
             QMessageBox.warning(
                 self, "No Meta-Analysis Data",
-                "Meta Volcano는 메타 통계 컬럼이 있는 'Comparison: Statistics' 시트에서 실행합니다.\n"
-                "먼저 Compare → Statistics Filtering으로 2개 이상 데이터셋을 비교하세요."
+                "Meta Volcano runs on a 'Meta-analysis' sheet (meta statistics columns).\n"
+                "Run Analysis → Meta-analysis (across experiments) on 2 or more datasets first."
             )
             return
         try:
@@ -4331,7 +4432,7 @@ class MainWindow(QMainWindow):
                     f"Comparison '{label}' skipped — source datasets not loaded: {missing}")
                 continue
             try:
-                self._replay_comparison(names, ctype)
+                self._replay_comparison(names, ctype, recipe)
             except Exception as e:
                 self.logger.warning(f"Failed to replay comparison '{label}': {e}")
 

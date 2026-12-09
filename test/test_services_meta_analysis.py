@@ -23,7 +23,7 @@ def svc():
 def test_gene_meta_matches_golden_union(svc):
     ds = de_datasets()
     r = svc.gene_meta([ds["DE_A"], ds["DE_B"], ds["DE_C"]])
-    assert r.title == "Comparison: Statistics (3 datasets)" and r.kind == "gene"
+    assert r.title == "Meta-analysis: Genes (3 datasets)" and r.kind == "gene"
     assert r.notices == []
     check_golden("stats_union_ABC", r.table)
 

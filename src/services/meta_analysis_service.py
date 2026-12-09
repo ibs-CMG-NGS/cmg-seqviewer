@@ -182,12 +182,20 @@ class MetaAnalysisService:
 
     def gene_meta(self, datasets: Sequence[Dataset], *, log2fc_min: float = 1.0,
                   adj_pvalue_max: float = 0.05, common_only: bool = False,
-                  include_unique: bool = True, cross_species: bool = False) -> MetaResult:
-        """Statistics-filtering comparison with gene-level meta statistics."""
+                  include_unique: bool = True, cross_species: bool = False,
+                  meta_stats: bool = True) -> MetaResult:
+        """Gene-level table across datasets.
+
+        ``meta_stats=True`` (meta-analysis, across experiments) adds the combined
+        meta columns. ``False`` (Compare → Statistics) gives the plain merged
+        table: per-dataset log2FC/padj, Status, Found_in. The caller chooses;
+        nothing here switches it from a guess.
+        """
         self.logger.info(f"Statistics comparison: log2FC >= {log2fc_min}, padj <= {adj_pvalue_max}")
         datasets = list(datasets)
         notices: List[Notice] = []
-        shared = shared_control_notice(datasets)
+        meta_stats = bool(meta_stats)
+        shared = shared_control_notice(datasets) if meta_stats else None
         if shared:
             notices.append(shared)
         if cross_species:
@@ -306,6 +314,9 @@ class MetaAnalysisService:
                     row[f"{dataset_name}_log2FC"] = None
                     row[f"{dataset_name}_padj"] = None
 
+            if not meta_stats:
+                result_rows.append(row)
+                continue
             m_pvals, m_lfcs, m_ses = [], [], []
             for ds in datasets:
                 stats = full_lookup.get(ds.name, {})
@@ -360,16 +371,18 @@ class MetaAnalysisService:
 
         return MetaResult(
             table=result_df,
-            title=f"Comparison: Statistics ({len(datasets)} datasets)",
+            title=(f"Meta-analysis: Genes ({len(datasets)} datasets)" if meta_stats
+                   else f"Comparison: Statistics ({len(datasets)} datasets)"),
             kind="gene",
             dataset_names=[ds.name for ds in datasets],
             notices=notices,
             summary={"total_genes": len(all_genes), "common_genes": len(common_genes),
                      "unique_per_dataset": unique_counts,
-                     "datasets_with_hits": list(dataset_dfs)},
+                     "datasets_with_hits": list(dataset_dfs),
+                     "meta_stats": meta_stats},
             recipe={"kind": "gene", "log2fc_min": log2fc_min, "adj_pvalue_max": adj_pvalue_max,
                     "common_only": common_only, "include_unique": include_unique,
-                    "cross_species": cross_species},
+                    "cross_species": cross_species, "meta_stats": meta_stats},
         )
 
     # --------------------------------------------------------------- term level
@@ -389,8 +402,12 @@ class MetaAnalysisService:
         return result
 
     def term_meta(self, datasets: Sequence[Dataset],
-                  term_ids: Optional[Sequence[str]]) -> MetaResult:
-        """GO/KEGG term comparison (union) with term-level meta statistics."""
+                  term_ids: Optional[Sequence[str]],
+                  meta_stats: bool = True) -> MetaResult:
+        """GO/KEGG term table across datasets (union).
+
+        ``meta_stats`` works as in :meth:`gene_meta`.
+        """
         datasets = list(datasets)
         non_go = [d.name for d in datasets if d.dataset_type != DatasetType.GO_ANALYSIS]
         if non_go:
@@ -408,7 +425,8 @@ class MetaAnalysisService:
                 level="information")
 
         notices: List[Notice] = []
-        shared = shared_control_notice(datasets)
+        meta_stats = bool(meta_stats)
+        shared = shared_control_notice(datasets) if meta_stats else None
         if shared:
             notices.append(shared)
 
@@ -479,14 +497,14 @@ class MetaAnalysisService:
                     row[f"{safe}_fe"] = fe_v
                     row[f"{safe}_fdr"] = first[fdr_col] if fdr_col in df.columns else None
                     row[f"{safe}_gene_count"] = first[gc_col] if gc_col in df.columns else None
-                    if pval_col in df.columns:
+                    if meta_stats and pval_col in df.columns:
                         p_v = pd.to_numeric(first[pval_col], errors="coerce")
                         fe_num = pd.to_numeric(fe_v, errors="coerce")
                         eff = (float(np.log2(fe_num))
                                if (np.isfinite(fe_num) and fe_num > 0) else np.nan)
                         m_pvals.append(p_v)
                         m_effects.append(eff)
-            meta_res = combine_pvalues(m_pvals, m_effects)
+            meta_res = combine_pvalues(m_pvals, m_effects) if meta_stats else None
             if meta_res:
                 row["meta_pvalue_fisher"] = meta_res["meta_pvalue_fisher"]
                 row["meta_pvalue_stouffer"] = meta_res["meta_pvalue_stouffer"]
@@ -511,13 +529,15 @@ class MetaAnalysisService:
         self.logger.info(f"GO term comparison: {len(result_df)} terms across {len(datasets)} datasets")
         return MetaResult(
             table=result_df,
-            title=f"Comparison: GO Terms ({len(datasets)} datasets)",
+            title=(f"Meta-analysis: GO Terms ({len(datasets)} datasets)" if meta_stats
+                   else f"Comparison: GO Terms ({len(datasets)} datasets)"),
             kind="term",
             dataset_names=dataset_names,
             notices=notices,
             summary={"safe_names": safe_names, "n_terms": len(result_df),
-                     "n_requested": len(requested_ids)},
-            recipe={"kind": "term", "term_ids": list(requested_ids)},
+                     "n_requested": len(requested_ids),
+                     "meta_stats": meta_stats},
+            recipe={"kind": "term", "term_ids": list(requested_ids), "meta_stats": meta_stats},
         )
 
 
@@ -640,10 +660,17 @@ def result_payload(result: MetaResult, *, fdr_max: float = 0.05, top_n: int = 20
         "notices": [dataclasses.asdict(n) for n in result.notices],
         "shared_control_warning": any(n.title == SHARED_CONTROL_TITLE
                                       for n in result.notices),
-        "caveats": list(CAVEATS),
+        "meta_stats": bool(result.summary.get("meta_stats", True)),
     }
-    summary = {k: v for k, v in result.summary.items() if k != "safe_names"}
+    summary = {k: v for k, v in result.summary.items()
+               if k not in ("safe_names", "meta_stats")}
     payload["summary"] = summary
+    if not payload["meta_stats"]:
+        # Within-experiment comparison table: no combined statistics to count.
+        if include_table:
+            payload["table"] = json_records(df.head(max(0, int(table_limit))))
+        return payload
+    payload["caveats"] = list(CAVEATS)
 
     fdr = _num(df, "meta_fdr_fisher")
     sig = fdr <= fdr_max

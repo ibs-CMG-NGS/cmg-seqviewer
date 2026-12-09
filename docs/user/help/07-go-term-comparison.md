@@ -91,6 +91,10 @@ sizes are consistent across datasets and plots.
 
 ## 7.6 Tips
 
+- GO Term Comparison merges the tables only. For combined statistics per term
+ across **different experiments**, use **Analysis → Meta-analysis (across
+ experiments)** with *GO/KEGG terms* (Section 11.7).
+
 - Pre-filter each GO dataset by FDR before running a comparison — this reduces noise
  in the result table.
 - Enter only biologically relevant GO term IDs (e.g., terms from a published pathway
@@ -100,4 +104,4 @@ sizes are consistent across datasets and plots.
  highlights dataset-specific enrichment.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [6.2 Meta-signature enrichment](06-go-enrichment-analysis.md#62-meta-signature-enrichment-comparison-statistics)
+**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [6.2 Meta-signature enrichment](06-go-enrichment-analysis.md#62-meta-signature-enrichment-meta-analysis-genes)
