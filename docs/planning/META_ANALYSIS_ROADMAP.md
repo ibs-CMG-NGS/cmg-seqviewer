@@ -66,6 +66,14 @@
    조직·시점·대조군으로 데이터셋을 고르거나 묶을 수 없고, 어떤 데이터셋들이 같은 실험인지
    자동으로 알 수 없다.
 4. **유전자 중심 조회가 없다.** 한 유전자를 DB 전체에서 보려면 데이터셋을 하나씩 열어야 한다.
+5. **분석 결과끼리 이어지지 않는다.** (코드 확인, 2026-12-09)
+   - meta 결과는 비교 탭으로만 남는다. 데이터셋으로 등록되지 않아 DB에 저장하거나 다시 비교
+     대상으로 고를 수 없다(Meta Volcano, enrichment, 내보내기, 프로젝트 저장은 됨).
+   - `multi_group`(time-series / module) 결과는 enrichment 입력이 될 수 없다(DE만 허용, 붙여넣기로만
+     우회). `cluster_id`는 heatmap에서 수동 지정해야 하고, module 목록·module별 유전자 집합·module별
+     enrichment가 없다.
+   - "meta에서 일관되게 down이면서 module 3에 속하거나 time-series에서 유의한 유전자" 같은 질문은
+     내보내기 → 붙여넣기 없이는 답할 수 없다.
 
 ### 데이터 여건 (좋은 점)
 
@@ -114,9 +122,10 @@ heatmap과 padj 필터로만 볼 수 있고 meta에는 쓰이지 않는다.
 | P2 | CLI / MCP에 meta 분석 열기 | P1 | M |
 | P3 | 메타데이터 스키마(`experiment_id` 중심) + 입력 검증 + 보강 도구 | P0 | M |
 | P4 | 통계 정합성 강화 (실험 단위 결합, 방향성, GO 선택 편향) | P1, P3 | L |
-| P5 | 유전자 중심 조회 (Gene atlas, time-series/module 소속 포함) | P1, P2, P3 | M |
-| P6 | Pathway 수준 meta (실험 × pathway 일관성) | P4 | M |
-| P7 | 메타데이터 기반 실험 그룹 비교 | P3, P4 | M |
+| P5 | 결과 연결 (meta 결과 · time-series · module을 한 layer에서) | P2, P3 | M |
+| P6 | 유전자 중심 조회 (Gene atlas, time-series/module 소속 포함) | P3, P5 | M |
+| P7 | Pathway 수준 meta (실험 × pathway 일관성) | P4 | M |
+| P8 | 메타데이터 기반 실험 그룹 비교 | P3, P4 | M |
 
 P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 GUI와 같은 숫자를 내므로
 새 위험이 없고, agent에서 실제로 써 보면서 P4의 우선순위를 정할 수 있다. 단 P2의 tool
@@ -281,7 +290,39 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   연구자가 검토한다. 같은 실험의 비교들을 독립으로 결합했을 때와 유의 유전자 수를 비교해 기록한다.
 - 기존 컬럼은 값이 바뀌지 않는다(P0 golden). 기본값 변경은 릴리스 노트와 F1 도움말 11장에 적는다.
 
-## P5. 유전자 중심 조회 (Gene atlas)
+## P5. 결과 연결
+
+**목표.** 실험 안 분석(time-series / module)과 실험 간 분석(meta)의 결과를 seqviewer 안에서
+같은 유전자 축으로 이어, 조회·교집합·enrichment·시각화를 한 번에 할 수 있게 한다.
+
+**작업**
+1. **meta 결과를 데이터셋으로.** `MetaResult.to_dataset()`을 GUI·CLI·MCP에서 실제 데이터셋으로
+   등록한다(새 유형 `meta_result` 또는 메타데이터 표시). DB에 저장할 때 recipe(파라미터, 사용한 실험과
+   대표 비교, 버전)를 함께 저장해 다시 계산할 수 있게 한다. 비교 패널·필터·Venn/UpSet에서 고를 수 있다.
+2. **module 단위 기능.** `multi_group` 데이터셋에서 module(`cluster_id`/`module`) 컬럼을 자동 인식한다.
+   - module 목록(크기, 대표 패턴), module별 유전자 집합을 만든다.
+   - module별 enrichment를 지원한다(기존 엔진, 배경 = 그 데이터셋의 전체 유전자).
+   - time-series 결과는 padj 필터를 통과한 유전자 집합을 enrichment 입력으로 쓸 수 있다.
+3. **결과 연결 표(linked layer).** `LinkService.link(gene_universe, layers)`가 유전자 × layer 표를 만든다.
+   - 열: meta(방향, 효과크기, FDR, k), 실험별 time-series padj, 실험별 module 소속, 필요하면 DE log2FC.
+   - 유전자 ID는 symbol 기준으로 맞추고, 종이 다르면 ortholog로 맞춘다(P1 로직 재사용).
+   - 조건식 필터를 둔다(예: `meta.direction == down AND meta.fdr < 0.05 AND moduleA == "3"`).
+   - 결과 집합은 enrichment, heatmap, 내보내기로 바로 이어진다.
+4. **노출.** GUI는 Compare 메뉴의 "Link results" 창, CLI는 `meta link`, MCP는 `link_results`
+   tool(+ `result_handle`)로 연다. F1 도움말에 "실험 안 결과와 실험 간 결과를 함께 보기" 절을 추가한다.
+
+**검증**
+- **값 일치:** 연결 표의 값이 각 결과(meta 탭, `multi_group` 데이터셋)를 직접 열어 찾은 값과 같다.
+  임의 유전자 50개로 확인한다.
+- **교집합 정답:** 합성 데이터(meta up 유전자 집합, module A 집합, time-series 유의 집합을 미리 정함)에서
+  조건식 필터 결과가 정답 집합과 정확히 같다.
+- **ortholog:** mouse module + human 포함 meta에서 연결이 ortholog 표와 일치하고, 매핑 안 된 유전자 수를 보고한다.
+- **재현:** DB에 저장한 meta 결과를 recipe로 다시 계산하면 저장된 표와 같다.
+- **module enrichment:** 합성 module에 심은 GO term이 그 module에서만 상위로 나온다. 실데이터 module 1개는
+  연구자가 검토한다.
+- **세 경로 동일성:** GUI·CLI·MCP가 같은 연결 표를 낸다. 정책 테스트(`schema_only`면 개수만)도 통과한다.
+
+## P6. 유전자 중심 조회 (Gene atlas)
 
 **목표.** "Gene X는 우리 DB 전체에서 어떻게 움직이나"에 한 번에 답한다.
 
@@ -291,6 +332,7 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   종이 다르면 ortholog로 맞춘다. 결과는 `experiment_id`로 묶인다.
 - 같은 실험의 time-series / module(`multi_group`) 결과에서 그 유전자의 소속(유의 여부, padj,
   `cluster_id`/module)을 함께 보인다. "실험 안에서 어떻게 움직이나"는 이 값이 답한다.
+  값은 P5 결과 연결 표에서 가져온다(유전자 하나 기준으로 본 연결 표).
 - 시각화: forest plot(실험별로 묶은 비교별 log2FC ± 95% CI + 실험 단위 RE pooled), 여러 유전자는
   비교 × 유전자 heatmap(실험 경계 표시).
 - GUI: 유전자 검색 → Gene atlas 창. MCP: `gene_atlas` tool(`allow_database` 필요). CLI: `meta gene-atlas`.
@@ -305,7 +347,7 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - E2E: agent에게 "Trp53과 Cdkn1a가 우리 데이터에서 어떻게 움직이는지 보여줘"를 요청해 forest plot
   미리보기를 보고 설명하는지 확인.
 
-## P6. Pathway 수준 meta
+## P7. Pathway 수준 meta
 
 **목표.** "여러 조건에서 일관되게 움직이는 pathway"를 찾고 한눈에 본다.
 
@@ -326,7 +368,7 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 잘린 GO 목록이 섞였을 때 경고와 제외가 작동한다.
 - 축약 후에도 대표 term이 원래 상위 term의 유전자 대부분(≥ 80%)을 덮는다.
 
-## P7. 메타데이터 기반 그룹 비교
+## P8. 메타데이터 기반 그룹 비교
 
 **목표.** "mouse vs human", "모델 A vs 모델 B", "조직별"처럼 **실험 그룹** 간 비교.
 같은 실험 안의 조건 비교(예: 같은 Control의 Acute vs Chronic, 6h vs 24h)는 대상이 아니다.
