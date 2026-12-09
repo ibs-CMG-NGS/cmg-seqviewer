@@ -1,6 +1,8 @@
 # Cross-Dataset Meta-Analysis Roadmap
 
 - **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`). 다음: P2.
+  2026-12-09 개정: meta의 분석 단위를 **실험**으로 정함(§2.5). 실험 안의 비교는 파이프라인의
+  time-series / module 분석이 담당하고, meta는 실험 사이를 결합한다.
 - **기준 버전**: v1.5.4
 - **선행 문서**: [Meta-analysis M1–M5 (archive)](archive/META_ANALYSIS_PLAN.md) ·
   [MCP / AI Agent integration](MCP_AGENT_INTEGRATION_PLAN.md)
@@ -14,7 +16,7 @@
 데이터셋을 같은 형식으로 보관하고, 그 위에서 여러 데이터셋에 걸친 질문에 답하는 것**이다.
 
 - "이 유전자는 우리가 가진 모든 실험에서 어떻게 움직이나?"
-- "급성/만성 모델에서 공통으로 움직이는 유전자와 pathway는?"
+- "서로 다른 실험(모델·코호트·조직)에서 공통으로 움직이는 유전자와 pathway는?"
 - "mouse 결과가 human 데이터에서도 재현되나?"
 
 앞으로의 투자는 이 질문들에 집중한다. GUI의 기존 단일 데이터셋 기능은 유지하되 새로
@@ -43,9 +45,11 @@
    - **방향을 무시하는 Fisher가 기본 FDR이다.** `meta_fdr_fisher`는 A에서 up, B에서 down인
      유전자도 유의하게 만든다. 방향은 `meta_direction` 라벨로만 구분된다.
    - **데이터셋이 서로 독립이라고 가정한다.** P0 감사 결과 DE 데이터셋 13개 **전부**가 같은
-     Control 라벨을 공유하는 후보 그룹 3개에 속한다(실제 같은 표본인지는 확인 필요). DB의 DE 데이터셋 대부분은 같은 프로젝트에서
-     같은 Control 그룹을 공유한다(예: `6H/1D/3D vs CONTROL`). 이러면 Fisher/Stouffer p가
-     지나치게 작아진다.
+     Control 라벨을 공유하는 그룹 3개에 속하고, 사용자가 실제로 같은 Control 표본을 쓴다고
+     확인했다(예: mouse Chronic 24h/48h와 Acute D1/D3가 한 Control 사용; 개별 Control을 가진
+     비교는 없음). 같은 실험의 비교를 독립으로 결합하면 Control의 우연한 변동이 "여러 데이터셋의
+     일관된 신호"처럼 보여 Fisher/Stouffer p가 지나치게 작아진다. 현재 도구는 이를 구분하지 않는다
+     (§2.5에서 분석 단위로 해결).
    - **GO term 결합에 선택 편향이 있다.** DB의 GO 데이터셋 일부는 유의한 term만 저장되어
      있다(예: `3H vs CONTROL GO+KEGG` 38행, 최대 p 0.008). 나머지는 전체 term(~10k–34k행,
      최대 p 1.0)이다. 저장 안 된 term을 "검정 안 됨"으로 빼면 유의한 결과만 결합된다.
@@ -57,9 +61,10 @@
    | experiment_condition | 44 / 59 |
    | tags | 44 / 59 |
    | tissue, timepoint, project_name | 0 / 59 |
-   | 공유 Control 정보 | 필드 없음 |
+   | 실험 소속(어떤 비교들이 표본을 공유하는지) | 필드 없음 |
 
-   조직·시점·대조군으로 데이터셋을 고르거나 묶을 수 없고, 공유 Control을 자동으로 알 수 없다.
+   조직·시점·대조군으로 데이터셋을 고르거나 묶을 수 없고, 어떤 데이터셋들이 같은 실험인지
+   자동으로 알 수 없다.
 4. **유전자 중심 조회가 없다.** 한 유전자를 DB 전체에서 보려면 데이터셋을 하나씩 열어야 한다.
 
 ### 데이터 여건 (좋은 점)
@@ -67,13 +72,35 @@
 DE 데이터셋 13개(mouse 9, human 4) **모두** `pvalue`, `lfcse`, `log2fc`, `adj_pvalue`,
 `symbol`, `gene_id`, `stat`를 갖고 있다. 효과크기 기반 meta(random-effects)를 전면에 둘 수 있다.
 
+단, 실험 단위로 세면 이 13개는 **독립 실험 3개**다. 현재 DB에서 실험 간 meta의 k는 최대 3이다.
+DB에는 `multi_group` 데이터셋 4개도 있다. 파이프라인의 `time_series`(maSigPro)와
+`coexpression_module` 결과가 이 유형으로 들어온다(`DATASET_TYPE_ALIASES`). 지금은 Multi-group
+heatmap과 padj 필터로만 볼 수 있고 meta에는 쓰이지 않는다.
+
+## 2.5 분석 단위: 실험 (2026-12-09 결정)
+
+**실험**은 표본을 공유하는 비교들의 묶음이다. 같은 Control을 쓰는 24h/48h/D1/D3 비교는 실험 하나다.
+
+| 질문 | 담당 | 이유 |
+|---|---|---|
+| 한 실험 안: "시간·조건에 따라 변하는 유전자는?" | **분석 파이프라인**의 time-series / coexpression module 분석. seqviewer는 결과를 보관·표시·연결 | 하나의 모델이 표본 구조를 반영하므로 p를 그대로 믿을 수 있다 |
+| 실험 사이: "다른 실험·종에서도 같은 방향인가?" | **seqviewer meta** | 실험끼리는 표본이 독립이라 결합 통계의 가정이 맞다 |
+
+- 내부 데이터는 파이프라인이 가능한 경우 time-series·module 분석을 **기본으로** 만든다. 따라서
+  같은 실험 안의 비교들을 meta로 결합할 일은 사실상 없다. seqviewer는 이를 지원 대상으로 삼지 않는다.
+- 사용자가 같은 실험의 비교를 함께 고르면 결합 p를 내지 않는다(또는 무효로 표시한다).
+  방향 일치 개수 같은 서술 지표만 보이고, 해당 실험의 time-series / module 결과로 안내한다.
+- 실험 간 meta에서 한 실험은 **한 번만** 기여한다(P4 참조). 그래서 공유 표본 수에 기반한 상관
+  보정은 필요 없고, 그룹별 표본 수도 요구하지 않는다.
+
 ## 3. 원칙
 
 - **서비스 계층 하나.** meta 로직은 Qt 없는 `src/services/`에 두고 GUI, CLI, MCP가 같이 쓴다.
   세 경로의 결과가 숫자까지 같아야 한다.
 - **기존 결과를 조용히 바꾸지 않는다.** 기존 컬럼의 정의는 유지하고, 통계 개선은 새 컬럼과
   새 기본값으로 낸다. 기본값을 바꿀 때는 릴리스 노트에 명시한다.
-- **불확실성을 숨기지 않는다.** 데이터셋 수 k, 이질성 I², 공유 Control 여부, 잘린 GO 목록
+- **meta의 단위는 실험이다.** 같은 실험의 비교는 독립 증거로 세지 않는다(§2.5).
+- **불확실성을 숨기지 않는다.** 실험 수 k, 이질성 I², 같은 실험 비교 포함 여부, 잘린 GO 목록
   여부를 결과와 함께 낸다.
 - **MCP 정책을 우회하지 않는다.** 새 tool은 기존 data_policy 등급을 따르고 결과는
   `result_handle`로 이어진다.
@@ -85,15 +112,16 @@ DE 데이터셋 13개(mouse 9, human 4) **모두** `pvalue`, `lfcse`, `log2fc`, 
 | P0 | 기준선 고정 + 메타데이터 감사 | — | S |
 | P1 | meta 로직을 `MetaAnalysisService`로 추출 (GUI 동작 동일) | P0 | M |
 | P2 | CLI / MCP에 meta 분석 열기 | P1 | M |
-| P3 | 메타데이터 스키마 + 입력 검증 + 보강 도구 | P0 | M |
-| P4 | 통계 정합성 강화 (방향성, 공유 Control, GO 선택 편향) | P1, P3 | L |
-| P5 | 유전자 중심 조회 (Gene atlas) | P1, P2 | M |
-| P6 | Pathway 수준 meta (데이터셋 × pathway 일관성) | P4 | M |
-| P7 | 메타데이터 기반 그룹 비교 | P3, P4 | M |
+| P3 | 메타데이터 스키마(`experiment_id` 중심) + 입력 검증 + 보강 도구 | P0 | M |
+| P4 | 통계 정합성 강화 (실험 단위 결합, 방향성, GO 선택 편향) | P1, P3 | L |
+| P5 | 유전자 중심 조회 (Gene atlas, time-series/module 소속 포함) | P1, P2, P3 | M |
+| P6 | Pathway 수준 meta (실험 × pathway 일관성) | P4 | M |
+| P7 | 메타데이터 기반 실험 그룹 비교 | P3, P4 | M |
 
 P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 GUI와 같은 숫자를 내므로
 새 위험이 없고, agent에서 실제로 써 보면서 P4의 우선순위를 정할 수 있다. 단 P2의 tool
-설명과 결과에는 P4 전까지 "독립 가정, Fisher는 방향 무시" 경고를 넣는다.
+설명과 결과에는 P4 전까지 "독립 가정, Fisher는 방향 무시" 경고를 넣고, 같은 실험으로 보이는
+데이터셋이 섞이면 이를 구체적으로 경고한다(아래 P2).
 
 ---
 
@@ -113,11 +141,12 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - `test/test_meta_baseline.py`: 현재 GUI 메서드를 가짜 `self`로 그대로 실행해 4개 시나리오(합집합, 공통만,
   cross-species, GO term)를 `test/fixtures/meta_golden/*.csv`에 고정(rtol 1e-12). 입력은
   `test/meta_fixtures.py`가 고정 seed + 번들 ortholog 표로 생성. "방향 반대 유전자도 Fisher meta FDR로
-  유의" 현상을 테스트로 기록(P4에서 바꿀 동작).
+  유의" 현상을 테스트로 기록(P4에서 바꿀 동작). 이 합성 fixture는 데이터셋을 독립으로 생성하므로
+  P4 이후에는 "서로 다른 실험 3개"로 취급한다.
 - `src/utils/meta_audit.py` + `scripts/audit_metadata.py`: 집계 리포트
   [`generated/meta_audit_2026-12-09.md`](generated/meta_audit_2026-12-09.md) (개수만; `--details`는
   데이터셋 이름 포함이라 커밋하지 않음). §2 실측과 일치, 추가 발견: DE 13개 전부가 공유 Control 후보
-  그룹(3개)에 속함, GO 31개 중 3개가 유의 term만 저장.
+  그룹(3개)에 속함 → 사용자 확인 결과 실제 공유 Control, 즉 독립 실험 3개. GO 31개 중 3개가 유의 term만 저장.
 
 **검증**
 - golden 테스트가 현재 코드에서 통과한다(기준선 자체 확인).
@@ -146,7 +175,7 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 검증: golden이 GUI 경로·서비스 양쪽에서 통과, PyQt6 import 차단 상태에서 서비스 실행,
   실제 DB(mouse DE 4개 합집합/공통, human 2 + mouse 2 cross-species, GO 3개 × 200 term)에서
   리팩터링 전 코드와 결과가 `check_exact=True`로 동일. 전체 506 passed.
-- 남은 확인: 실제 GUI에서 Statistics Filtering / GO Term Comparison 수동 실행(사용자).
+- 수동 확인 완료: 실제 GUI에서 Statistics Filtering / GO Term Comparison(사용자, 2026-12-09).
 
 **검증**
 - P0 golden 테스트가 **서비스 출력**과 **GUI 경로 출력** 모두에서 그대로 통과한다(값·컬럼 순서 동일).
@@ -168,35 +197,47 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   개수·분포 요약만 낸다(기존 `compare_datasets`와 같은 등급표).
 - CLI: `cmg-seqviewer-cli meta genes|terms <files…|--db-ids …>` (`--json`, `--out`).
 - `plot`에 `meta_volcano` 타입 추가(GUI 다이얼로그의 렌더 함수를 headless로 공유).
-- F1 도움말 19 / 19a 장과 "What you can ask" 표에 예시 추가.
+- **같은 실험 경고(임시).** `experiment_id`(P3)가 생기기 전까지는 P0 감사의 `parse_contrast`로
+  organism + Control 라벨이 같은 데이터셋을 "같은 실험일 수 있음"으로 묶어 결과의 `notices`에 낸다.
+  경고 문구: "이 데이터셋들은 같은 Control을 공유하는 것으로 보입니다. 결합 p는 과소평가됩니다.
+  실험 안의 비교는 time-series / module 결과를 쓰세요." GUI에도 같은 notice가 뜬다.
+- F1 도움말 11 / 19 / 19a 장과 "What you can ask" 표에 예시 추가. 11장에 §2.5의 실험 단위 원칙을 적는다.
 
 **검증**
 - CLI, MCP, GUI 세 경로가 같은 입력에 대해 같은 테이블을 낸다(동일성 테스트).
 - 정책 테스트: `schema_only`에서 유전자 이름이 응답에 나오지 않는다(응답 문자열 전수 검사).
 - stdio MCP 테스트에서 tool 수와 `result_handle` → `plot(meta_volcano)` → `export_table` 흐름.
-- 실제 클라이언트 E2E(OpenCode): "DB의 Chronic 데이터셋들에서 일관되게 down인 유전자를
+- 같은 실험 경고: 실제 DB에서 mouse Chronic 24h + 48h를 함께 넣으면 경고가 나오고, mouse 1개 +
+  human 1개를 넣으면 나오지 않는다.
+- 실제 클라이언트 E2E(OpenCode): "mouse 실험과 human 실험에서 공통으로 down인 유전자를
   찾아 meta volcano를 그리고 xlsx로 저장"을 요청해 tool 호출 순서와 결과 수치가 GUI와 같은지 확인.
 
 ## P3. 메타데이터 스키마 + 입력 검증 + 보강 도구
 
-**목표.** 데이터셋을 조건으로 고르고, 공유 Control을 자동으로 알 수 있는 메타데이터를 갖춘다.
+**목표.** 데이터셋을 조건으로 고르고, 어떤 데이터셋들이 **같은 실험**인지 알 수 있는 메타데이터를 갖춘다.
 
 **작업**
-- 스키마 확장(모두 선택 필드, 기존 DB와 호환):
+- 핵심 필드 `experiment_id`: 표본을 공유하는 비교들(같은 Control의 DE들, 그 실험의
+  time-series / module 결과, 그 DE에서 나온 GO 결과)이 같은 값을 갖는다.
+- 그 밖의 스키마 확장(모두 선택 필드, 기존 DB와 호환):
   `organism`, `tissue`, `cell_type`, `timepoint`, `treatment`, `model`,
-  `contrast` (`case` / `control` 라벨), `control_group_id`, `project_id`, `batch`.
-- 가져오기 시 검증: organism 누락, contrast 미기재, 같은 프로젝트 내 Control 라벨 중복을 경고한다.
+  `contrast` (`case` / `control` 라벨), `project_id`, `batch`.
+- 가져오기 시 검증: organism 누락, contrast 미기재, `experiment_id` 미기재를 경고한다.
   기존 데이터는 막지 않는다.
+- `experiment_id` 자동 제안: 같은 organism + 같은 Control 라벨 + 같은 프로젝트/가져오기 묶음이면
+  같은 실험으로 제안한다(P0 감사의 3개 그룹이 그대로 3개 실험으로 제안되어야 한다).
 - 보강 도구: 파일명·`experiment_condition`·tags에서 후보 값을 추출해 제안하고, 사용자가
   확인 후 저장한다(GUI 일괄 편집 + `cmg-seqviewer-cli datasets annotate`).
   예: `6H_vs_CONTROL` → timepoint=6h, contrast case=6H / control=CONTROL.
-- 파이프라인 측 요구사항을 `RNA_PIPELINE_SEQVIEWER_PACKAGING.md`에 추가한다(manifest에서 바로 채우기).
+- 파이프라인 측 요구사항을 `RNA_PIPELINE_SEQVIEWER_PACKAGING.md`에 추가한다: manifest가
+  `experiment_id`를 채우고, 같은 실험의 DE·GO·time-series·module 결과에 같은 값을 쓴다.
 
 **검증**
 - 스키마 마이그레이션 테스트: 기존 DB 파일을 열어 손실 없이 읽고, 새 필드는 빈 값이다.
 - 보강 제안기 정확도: 현재 DB 59개에 대해 제안 결과를 수작업 정답표와 비교해 contrast/timepoint
   제안 정확도 ≥ 90%. 틀린 제안은 사용자가 확인하는 단계에서 걸러지는지 확인.
-- P0 감사 스크립트를 다시 돌려 핵심 필드(organism, contrast, control_group_id) 채움률이 DE
+- `experiment_id` 제안: 현재 DB의 DE 13개가 사용자 확인과 같은 3개 실험으로 묶인다.
+- P0 감사 스크립트를 다시 돌려 핵심 필드(organism, contrast, experiment_id) 채움률이 DE
   데이터셋 기준 100%가 된다.
 
 ## P4. 통계 정합성 강화
@@ -208,11 +249,14 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
    이미 13/13 DE에 SE 있음)와 방향성 Stouffer로 바꾼다. Fisher는 "어느 방향이든 어딘가에서
    변함"을 묻는 보조 지표로 남기고 이름과 도움말에 그렇게 표시한다. Stouffer FDR(`meta_fdr_stouffer`)과
    RE FDR(`meta_fdr_re`)을 추가한다.
-2. **공유 Control 보정.** P3의 `control_group_id`로 데이터셋 간 의존을 알아낸다.
-   - 기본: 같은 Control을 공유하는 비교끼리는 상관을 반영한 Stouffer(공분산 보정, 상관은 공유 표본
-     비율로 근사 `ρ ≈ n_ctrl / sqrt((n_ctrl+n_a)(n_ctrl+n_b))`).
-   - 대안: 공유 그룹당 하나로 합친 뒤 결합(보수적).
-   - 표본 수를 모르면 보정 불가를 경고로 내고, 결과에 `meta_dependence` 컬럼으로 표시한다.
+2. **실험 단위 결합.** P3의 `experiment_id`로 입력을 실험별로 묶고, 한 실험은 한 번만 기여한다.
+   - 실험마다 대표 비교 하나를 쓴다. 사용자가 고르고, 고르지 않으면 결과에 어느 비교를 썼는지
+     표시한다(효과크기·SE가 필요한 RE는 항상 대표 비교 하나만 쓴다).
+   - p 기반 결합에서 한 실험의 여러 비교를 쓰고 싶으면 실험 안에서 먼저 Simes로 합친다. Simes는
+     양의 상관(공유 Control이 만드는 구조)에서 유효하므로 표본 수 없이 쓸 수 있다.
+   - 입력이 모두 같은 실험이면 결합 p를 내지 않고, 방향 일치 개수만 낸 뒤 그 실험의 time-series /
+     module 결과로 안내한다(§2.5).
+   - 결과에 `meta_n_experiments`(k)와 실험별 사용 비교를 표시한다.
 3. **GO 선택 편향 처리.** GO 데이터셋을 "전체 목록 / 유의 term만"으로 판별(P0 로직)한다.
    잘린 목록은 term meta에서 기본 제외하고 경고한다. 포함 옵션을 켜면 결과에 표시한다.
    가능한 경우 원본 DE에서 enrichment를 다시 돌려 전체 목록을 만드는 경로를 안내한다(v1.5.4 엔진).
@@ -222,16 +266,19 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 **검증**
 - **기준 구현 대조**: RE 결과를 `statsmodels.stats.meta_analysis.combine_effects(method_re="dl")`와,
   Fisher/Stouffer를 `scipy.stats.combine_pvalues`와 대조(상대오차 < 1e-8).
-- **보정 정확성(시뮬레이션)**: 공유 Control 구조를 가진 귀무가설 DE 데이터를 시뮬레이션(유전자
-  10,000개 × 반복 200회)해 보정 전후 meta p의 1종 오류를 측정한다. 기준: α=0.05에서 보정 후
-  0.04–0.06, 보정 전에는 이 범위를 벗어나는 것을 함께 기록한다(보정이 실제로 필요함을 증명).
-- **검정력 확인**: 같은 시뮬레이션에 일관 신호 유전자 200개를 넣어 보정 후에도 대부분(≥ 80%)
+- **실험 단위의 정확성(시뮬레이션)**: 실험 3개 × 실험당 Control 공유 비교 2–4개의 귀무가설 DE를
+  시뮬레이션(유전자 10,000개 × 반복 200회)한다. α=0.05에서 1종 오류를 측정한다.
+  - 기준: 실험 단위 결합(대표 비교, 실험 내 Simes) 모두 0.04–0.06이다.
+  - 같은 시뮬레이션에서 모든 비교를 독립으로 결합한 방식(현재 방식)이 이 범위를 벗어남을 함께
+    기록한다. 실험 단위가 필요하다는 근거다.
+- **검정력 확인**: 같은 시뮬레이션에 실험 간 일관 신호 유전자 200개를 넣어 대부분(≥ 80%)이
   회수되는지 확인한다.
+- **같은 실험만 입력**: 결합 p 컬럼이 나오지 않고 안내 notice가 나온다.
 - **방향성**: A up / B down 유전자가 기본 지표에서 유의하지 않고, Fisher 보조 지표에서만
   유의함을 단위 테스트로 고정한다.
 - **GO 편향**: 실제 DB의 `3H vs CONTROL`(잘린 목록)을 포함/제외했을 때 결과 차이와 경고를 확인한다.
-- **실데이터 sanity**: mouse Chronic 시계열 DE로 돌려 알려진 일관 신호(이전 M5 검증의 세포주기
-  유전자 일관 down)가 보정 후에도 상위에 남는지 확인한다.
+- **실데이터 sanity**: 현재 DB의 실험 3개(mouse 2, human 1)로 실험 간 meta를 돌려 결과를
+  연구자가 검토한다. 같은 실험의 비교들을 독립으로 결합했을 때와 유의 유전자 수를 비교해 기록한다.
 - 기존 컬럼은 값이 바뀌지 않는다(P0 golden). 기본값 변경은 릴리스 노트와 F1 도움말 11장에 적는다.
 
 ## P5. 유전자 중심 조회 (Gene atlas)
@@ -241,14 +288,18 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 **작업**
 - `MetaAnalysisService.gene_atlas(genes, *, dataset_filter=…)`: DB의 DE(그리고 선택적으로 ATAC,
   Expression Summary) 데이터셋에서 유전자별 log2FC, SE, padj, 메타데이터를 long 표로 모은다.
-  종이 다르면 ortholog로 맞춘다.
-- 시각화: forest plot(데이터셋별 log2FC ± 95% CI + RE pooled), 여러 유전자는 데이터셋 × 유전자 heatmap.
+  종이 다르면 ortholog로 맞춘다. 결과는 `experiment_id`로 묶인다.
+- 같은 실험의 time-series / module(`multi_group`) 결과에서 그 유전자의 소속(유의 여부, padj,
+  `cluster_id`/module)을 함께 보인다. "실험 안에서 어떻게 움직이나"는 이 값이 답한다.
+- 시각화: forest plot(실험별로 묶은 비교별 log2FC ± 95% CI + 실험 단위 RE pooled), 여러 유전자는
+  비교 × 유전자 heatmap(실험 경계 표시).
 - GUI: 유전자 검색 → Gene atlas 창. MCP: `gene_atlas` tool(`allow_database` 필요). CLI: `meta gene-atlas`.
 - DB 전체를 매번 로드하지 않도록 유전자 → 데이터셋 인덱스를 캐시한다(DB 변경 시 갱신).
 
 **검증**
 - 정확성: 임의 유전자 20개에 대해 atlas 값이 각 데이터셋을 직접 열어 찾은 값과 일치한다.
-- forest plot의 pooled 값이 P4 RE 결과와 같다.
+- forest plot의 pooled 값이 P4 실험 단위 RE 결과와 같다.
+- time-series / module 소속이 해당 `multi_group` 데이터셋을 직접 열어 찾은 값과 일치한다.
 - 성능: 현재 DB(DE 13개, 총 ~40만 행)에서 인덱스 생성 후 유전자 10개 조회 < 1초, 첫 인덱스 생성 시간 기록.
 - 정책: `allow_database=false`면 거부, `schema_only`면 데이터셋 수·유의 횟수 요약만.
 - E2E: agent에게 "Trp53과 Cdkn1a가 우리 데이터에서 어떻게 움직이는지 보여줘"를 요청해 forest plot
@@ -263,13 +314,13 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   - **Late aggregation**: 데이터셋별 GO/KEGG 결과의 term p 결합(P4 규칙 적용: 잘린 목록 제외,
     방향은 up/down 분리 결과 또는 NES 부호).
   - **Early aggregation**: 유전자 meta-signature → 한 번의 enrichment(`run_enrichment_meta`, 이미 있음).
-- 데이터셋 × pathway 일관성 행렬: 각 칸은 방향 있는 점수(예: sign × −log10 FDR), 행 요약은
-  일관성 점수(유의 데이터셋 비율, 방향 일치 비율). 정렬·클러스터 heatmap.
+- 실험 × pathway 일관성 행렬: 각 칸은 방향 있는 점수(예: sign × −log10 FDR), 행 요약은
+  일관성 점수(유의 실험 비율, 방향 일치 비율). 정렬·클러스터 heatmap. 결합은 P4 실험 단위 규칙을 따른다.
 - 중복 term 축약(GO 상하위·유전자 겹침이 큰 term 묶기, Jaccard 기준)으로 상위 목록을 읽기 쉽게 한다.
 - MCP `meta_pathways` tool + `result_handle`, `plot`에 `pathway_consistency_heatmap`.
 
 **검증**
-- 합성 데이터: 3개 데이터셋 중 2개에만 심은 pathway 신호가 일관성 행렬과 late/early 두 경로에서
+- 합성 데이터: 3개 실험 중 2개에만 심은 pathway 신호가 일관성 행렬과 late/early 두 경로에서
   모두 상위로 나오고, 신호 없는 pathway는 상위 5%에 들지 않는다.
 - late와 early 결과의 상위 term 순위 상관을 실데이터에서 보고한다(정답 기준이 아니라 일관성 확인용).
 - 잘린 GO 목록이 섞였을 때 경고와 제외가 작동한다.
@@ -277,10 +328,12 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 
 ## P7. 메타데이터 기반 그룹 비교
 
-**목표.** "급성 vs 만성", "mouse vs human", "6h vs 24h처럼 시점별" 같은 데이터셋 그룹 간 비교.
+**목표.** "mouse vs human", "모델 A vs 모델 B", "조직별"처럼 **실험 그룹** 간 비교.
+같은 실험 안의 조건 비교(예: 같은 Control의 Acute vs Chronic, 6h vs 24h)는 대상이 아니다.
+이는 파이프라인의 time-series / module 분석이 담당한다(§2.5).
 
 **작업**
-- 데이터셋 선택을 메타데이터 조건으로: `organism=mouse AND treatment=Chronic` 같은 필터를 GUI,
+- 실험 선택을 메타데이터 조건으로: `organism=mouse AND tissue=hypothalamus` 같은 필터를 GUI,
   CLI, MCP가 공유한다.
 - 그룹별 meta → 그룹 간 비교: 공통(양쪽 유의·같은 방향), 그룹 특이, 방향 반대 유전자/pathway.
   그룹 간 차이는 meta-regression(그룹을 공변량으로 둔 RE)으로 검정한다.
@@ -290,7 +343,8 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 메타데이터 필터 결과가 수작업 선택과 같다(대표 조건 10개).
 - meta-regression 결과를 `statsmodels` WLS 기반 기준 구현과 대조한다.
 - 합성 데이터: 그룹 A에만 심은 신호가 "A 특이"로, 양쪽 반대 방향 신호가 "반대"로 분류된다.
-- 실데이터: Acute vs Chronic mouse 데이터셋으로 실행해 결과를 연구자가 검토한다(사용자 검증 항목).
+- 각 그룹에 실험이 2개 이상일 때만 meta-regression을 실행하고, 아니면 서술 비교만 내는지 확인한다.
+- 실데이터: mouse 실험들 vs human 실험으로 실행해 결과를 연구자가 검토한다(사용자 검증 항목).
 
 ---
 
@@ -308,13 +362,16 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 | 위험 | 대응 |
 |---|---|
 | 메타데이터 보강이 사용자 수작업에 막힘 | P3 보강 제안기로 확인만 하면 되게 함; 파이프라인 manifest에서 자동 채움 요청 |
-| 공유 Control 보정에 필요한 표본 수가 없음 | `sample_count` 0/59 현실 — 파이프라인에 요청, 없으면 보수적 "그룹당 하나" 방식 + 경고 |
+| 실험 소속(`experiment_id`)이 없는 기존·외부 데이터 | P3 자동 제안(같은 organism + Control 라벨) + 사용자 확인; 모르면 "같은 실험일 수 있음" 경고 |
+| 독립 실험 수가 적음(현재 DB k=3) | 결과에 k를 항상 표시; 실험이 늘어날수록 가치가 커지는 기능임을 도움말에 적음 |
 | 기본 지표 변경으로 기존 결과와 달라짐 | 기존 컬럼 유지, 새 컬럼 추가, 릴리스 노트에 비교 예시 |
-| 데이터셋 수가 적어(k=2–3) RE 추정이 불안정 | k 표시, k<3 경고, τ² 추정 실패 시 fixed-effect로 표시 |
-| agent가 meta 결과를 과대 해석 | tool 응답에 k, I², 의존 경고를 항상 포함; 도움말에 해석 가이드 |
+| 실험 수가 적어(k=2–3) RE 추정이 불안정 | k 표시, k<3 경고, τ² 추정 실패 시 fixed-effect로 표시 |
+| agent가 meta 결과를 과대 해석 | tool 응답에 실험 수 k, I², 같은 실험 경고를 항상 포함; 도움말에 해석 가이드 |
 
 ## 7. 비목표
 
 - 원시 count 재분석(ComBat-seq 등 batch 보정 후 재-DE) — 이 프로그램은 결과(DE 통계)만 다룬다.
+- 같은 실험 안의 비교 결합(시점·조건 간) — 파이프라인의 time-series / module 분석이 담당한다(§2.5).
+  seqviewer는 그 결과를 보관·표시하고 gene atlas에서 연결한다.
 - 외부 공개 데이터(GEO 등) 자동 수집 — 사용자가 가져온 데이터만 대상.
 - 단일 데이터셋 시각화·필터 기능의 새 확장.
