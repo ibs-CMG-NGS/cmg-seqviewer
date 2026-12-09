@@ -30,9 +30,18 @@ def render_meta_volcano(ax, df, params):
         'meta_log2fe_mean': 'Mean log2 fold enrichment',
     }
 
+    df_cols = set(df.columns) if df is not None else set()
+    p_defaults = (('meta_pvalue_fisher', 'Fisher'), ('meta_fdr_fisher', 'Fisher FDR'),
+                  ('meta_pvalue_stouffer', 'Stouffer'), ('meta_pvalue_re', 'Random-effects'))
     p_col = params.get('p_col')
-    x_col = params.get('x_col')
-    p_src_name = params.get('p_source_name', 'Fisher')
+    p_src_name = params.get('p_source_name')
+    if not p_col:  # headless callers (CLI/MCP) may omit it: same order as the dialog
+        p_col, default_name = next(((c, n) for c, n in p_defaults if c in df_cols), ('', ''))
+        p_src_name = p_src_name or default_name
+    p_src_name = p_src_name or 'Fisher'
+    x_col = params.get('x_col') or next(
+        (c for c in ('meta_effect_log2fc', 'meta_log2fc_mean', 'meta_log2fe_mean')
+         if c in df_cols), '')
     p_thr = float(params.get('p_threshold', 0.05))
     lfc_thr = float(params.get('lfc_threshold', 1.0))
     min_k = int(params.get('min_k', 2))

@@ -124,10 +124,44 @@ Visualizes the meta-analysis columns produced by a
 
 6. Genes with a consistent direction across datasets
  (**concordant**) are colored up (red) / down (blue); genes where
- datasets disagree on direction (**discordant**) are shown in gray —
- this highlights which hits are reproducible versus dataset-specific
+ datasets disagree on direction (**discordant**) are shown in orange, and
+ non-significant genes in gray — this highlights which hits are reproducible
+ versus dataset-specific
 
 7. Hover a point for its gene name and underlying statistics
+
+## 11.7 What to Combine: Experiments, Not Comparisons
+
+Meta-analysis assumes each dataset is independent evidence. Comparisons that
+share control samples — for example *24h vs Control*, *48h vs Control* and
+*D3 vs Control* from one study — are **one experiment**, not three. Combining
+them makes the meta p-values too small, because any chance variation in the
+shared control looks like a signal repeated across datasets.
+
+- **Within one experiment** (time course, several treatments against one
+  control): use that experiment's **time-series** or **co-expression module**
+  result (a Multi-Group dataset, see Section 15). It models all samples
+  together, so its p-values can be trusted.
+- **Across experiments** (different studies, models, cohorts or species): use
+  **Statistics Filtering** / **GO Term Comparison** meta-analysis.
+
+When the selected datasets look like comparisons against the same control —
+same organism and same control label in the name or condition, e.g.
+`Chronic_24h vs Control` and `Chronic_48h vs Control` — a
+**Possible Shared Control** warning is shown before the result. The result is
+still produced; read its meta p-values as optimistic.
+
+Two more cautions when reading meta columns:
+
+- `meta_pvalue_fisher` / `meta_fdr_fisher` ignore direction: a gene up in one
+  dataset and down in another can be significant. Check `meta_direction`
+  (concordant/discordant), or use `meta_pvalue_re` (random-effects, signed).
+- `meta_found_in` shows in how many datasets the gene had statistics; a hit
+  found in 2 of 5 datasets is weaker evidence than one found in 5 of 5.
+
+The same analysis is available from the command line (`meta genes` /
+`meta terms`, Section 19) and to AI agents (`meta_genes` / `meta_terms`,
+Section 19a).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)

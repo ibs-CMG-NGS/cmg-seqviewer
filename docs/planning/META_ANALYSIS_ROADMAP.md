@@ -1,6 +1,6 @@
 # Cross-Dataset Meta-Analysis Roadmap
 
-- **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`). 다음: P2.
+- **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`) · P2 ✅ (2026-12-09, `feat/meta-analysis-p2`). 다음: P3.
   2026-12-09 개정: meta의 분석 단위를 **실험**으로 정함(§2.5). 실험 안의 비교는 파이프라인의
   time-series / module 분석이 담당하고, meta는 실험 사이를 결합한다.
 - **기준 버전**: v1.5.4
@@ -37,7 +37,7 @@
 
 ### 빈틈
 
-1. **meta 통계가 GUI 안에 묶여 있다.** *(P1에서 `MetaAnalysisService`로 분리 완료; CLI/MCP 노출은 P2)* 유전자 수준 결합(`_compare_statistics`)과 GO term
+1. **meta 통계가 GUI 안에 묶여 있다.** *(P1에서 `MetaAnalysisService`로 분리, P2에서 CLI `meta` / MCP `meta_genes`·`meta_terms`로 노출 — 해결)* 유전자 수준 결합(`_compare_statistics`)과 GO term
    결합(`_compare_go_terms`)이 `main_window.py`에 Qt 코드(QMessageBox, filter_panel)와 섞여
    있다. CLI와 MCP의 `compare_datasets`는 겹치는 유전자를 찾는 수준이고 meta 통계를 계산하지
    않는다. 즉 **이 프로그램의 핵심 기능이 AI agent에게 막혀 있다.**
@@ -220,6 +220,26 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   human 1개를 넣으면 나오지 않는다.
 - 실제 클라이언트 E2E(OpenCode): "mouse 실험과 human 실험에서 공통으로 down인 유전자를
   찾아 meta volcano를 그리고 xlsx로 저장"을 요청해 tool 호출 순서와 결과 수치가 GUI와 같은지 확인.
+
+**결과 (✅ 2026-12-09)**
+- MCP `meta_genes`, `meta_terms` (tool 19 → 21개), workflow `meta-analysis`, prompt `meta-analysis`.
+  응답은 항상 `n_datasets`, `meta_counts`(Fisher 유의 / concordant up·down / discordant / RE 유의),
+  `caveats`(Fisher 방향 무시, 독립 가정), `notices`를 담는다. 이름은 `aggregate`, 행은 `preview`.
+  `meta_terms`는 term ID가 없으면 어느 데이터셋에서든 FDR ≤ 0.05인 term을 쓴다(`select_term_ids`).
+- CLI `meta genes|terms` (파일 + `--db-id`), 요약·JSON 출력은 MCP와 같은 `result_payload`를 쓴다.
+- 같은 실험 경고: `shared_control_groups`(organism + Control 라벨, `parse_contrast` 재사용)가 GUI·CLI·MCP
+  모두에 "Possible Shared Control" notice를 낸다.
+- `meta_volcano`: 파라미터 없이 호출하면 GUI 다이얼로그와 같은 기본 컬럼을 고른다.
+- 기존 버그 수정: 저장한 meta 결과 표(CSV/Parquet/XLSX)를 다시 불러오면 DE로 오인되어 meta 컬럼이
+  표준화되고 행이 비었다(`plot meta_volcano`, `enrichment --mode meta`가 빈 결과). 이제 meta 표를
+  먼저 감지해 원본 그대로 연다(`dataset_detection.is_meta_table`).
+- 검증: MCP 결과가 P0 GUI golden과 일치(합집합, cross-species, GO term), 같은 CSV에서 CLI와 MCP 표가
+  일치, `schema_only` 응답에 유전자 이름 없음, 정책 거부 코드, stdio tool 수 21. 실제 DB: mouse Chronic
+  24h + 48h → 경고, mouse Chronic 24h + mouse 3H vs Ctrl / human 비교 → 경고 없음. 전체 526 passed,
+  `mkdocs build --strict` 통과.
+- 실데이터 관찰(P4 근거): mouse Chronic 24h + human Acute 1D(cross-species)에서 Fisher FDR ≤ 0.05
+  1,037개 중 512개가 discordant, random-effects 유의는 113개.
+- 남은 확인: 실제 MCP 클라이언트(OpenCode) E2E는 사용자 환경에서 수행.
 
 ## P3. 메타데이터 스키마 + 입력 검증 + 보강 도구
 

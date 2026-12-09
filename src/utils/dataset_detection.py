@@ -76,6 +76,42 @@ def _load_with_type_hint(file_path: Path, final_name: str, dataset_type: Dataset
         column_mapper_callback=column_mapper_callback)
 
 
+META_TABLE_MARKERS = ("meta_found_in",)
+META_TABLE_PVALUES = ("meta_pvalue_fisher", "meta_fdr_fisher")
+
+
+def is_meta_table(columns) -> bool:
+    """A meta-analysis result table (gene or term level)?"""
+    cols = {str(c) for c in columns}
+    return (all(m in cols for m in META_TABLE_MARKERS)
+            and any(p in cols for p in META_TABLE_PVALUES))
+
+
+def _read_any(file_path: Path, suffix: str, header_only: bool) -> Optional[pd.DataFrame]:
+    nrows = 0 if header_only else None
+    if suffix == '.csv':
+        return pd.read_csv(file_path, nrows=nrows)
+    if suffix in ('.tsv', '.txt'):
+        return pd.read_csv(file_path, sep='\t', nrows=nrows)
+    if suffix == '.parquet':
+        return pd.read_parquet(file_path)
+    if suffix in ('.xlsx', '.xls', '.xlsm'):
+        return pd.read_excel(file_path, sheet_name=0, nrows=nrows)
+    return None
+
+
+def _load_meta_table(file_path: Path, final_name: str, suffix: str) -> Optional[Dataset]:
+    try:
+        head = _read_any(file_path, suffix, header_only=True)
+    except Exception:
+        return None
+    if head is None or not is_meta_table(head.columns):
+        return None
+    df = _read_any(file_path, suffix, header_only=False)
+    return Dataset(name=final_name, dataset_type=DatasetType.UNKNOWN, file_path=file_path,
+                   dataframe=df, metadata={"meta_table": True})
+
+
 def load_any_dataset(
     file_path: Path,
     data_loader,
@@ -118,6 +154,13 @@ def load_any_dataset(
         return _load_with_type_hint(
             file_path, final_name, dataset_type_hint, data_loader,
             column_mapper_callback, logger)
+
+    # ── Meta-analysis 결과 표 (Compare → Statistics / CLI·MCP meta) ──────
+    # DE 패턴(pvalue/log2fc 비슷한 이름)에 걸려 컬럼이 표준화되면 meta 컬럼이
+    # 사라지므로, 다른 감지보다 먼저 원본 그대로 UNKNOWN 으로 연다.
+    meta = _load_meta_table(file_path, final_name, suffix)
+    if meta is not None:
+        return meta
 
     # ── CSV / Parquet: chromVAR diff TF 감지 ─────────────────────────
     if suffix in ('.csv', '.parquet'):

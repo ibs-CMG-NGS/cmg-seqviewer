@@ -62,6 +62,7 @@ PYTHONPATH=src python -m cli --help
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
 | `datasets` | List, describe, or load datasets from the pre-loaded database |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
+| `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG) |
 | `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, or meta-signature source (+GSEA prerank) |
 | `expression` | Expression Summary gene search and gene x cell-type lookup |
 | `schema` | List plot types and help sections |
@@ -414,6 +415,38 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 default 50); `--out` writes the full table and adds its path to JSON as
 `artifact`.
 
+### `meta`
+
+Cross-dataset meta-analysis — the same computation as the GUI's
+**Compare → Statistics Filtering** (`meta genes`) and **GO Term Comparison**
+(`meta terms`); see Section 11.7 for what to combine. Inputs are files,
+database entries (`--db-id`, repeatable), or both — at least two in total.
+
+```bash
+# genes: Fisher / Stouffer / random-effects across DE datasets
+cmg-seqviewer-cli meta genes a_DE.csv b_DE.csv c_DE.csv --out meta.csv
+cmg-seqviewer-cli meta genes --db-id <id1> --db-id <id2> --cross-species --json
+
+# terms: GO/KEGG result tables; without --term-ids, every term with
+# FDR <= --term-fdr-max in at least one table is used (up to --max-terms)
+cmg-seqviewer-cli meta terms go_a.csv go_b.csv --out meta_terms.csv
+cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
+```
+
+`meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes enter the
+table), `--common-only`, `--no-unique`, and `--cross-species` (mouse/rat/
+macaque/marmoset → human orthologs). Both commands print counts — genes or
+terms with meta statistics, how many pass Fisher FDR ≤ `--fdr-max` split into
+concordant up / concordant down / discordant, and the random-effects count —
+plus the top `--top-n` names per group. `--json` prints the same as a JSON
+object; `--include-table` adds the first `--table-limit` rows; `--out` writes
+the full table, which can go straight into `plot --plot-type meta_volcano` or
+`enrichment --mode meta`.
+
+Warnings go to stderr. **Possible Shared Control** means the inputs look like
+comparisons against one control group (one experiment); their combined p-values
+are underestimated (Section 11.7).
+
 ### `enrichment`
 
 GO/KEGG enrichment from three sources, mirroring the MCP
@@ -558,6 +591,17 @@ cmg-seqviewer-cli batch recipe.yaml --inputs "data/*.xlsx" \
 ```bash
 cmg-seqviewer-cli compare results/A_DE.csv results/B_DE.csv \
   --json --include-table --out results/comparison.csv
+```
+
+### Meta-analysis → volcano → enrichment
+
+```bash
+cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
+  --out results/meta.csv
+cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
+  --out results/meta_volcano.png
+cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
+  --out results/meta_go.csv
 ```
 
 ## 19.8 Troubleshooting
