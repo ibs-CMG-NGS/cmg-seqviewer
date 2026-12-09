@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.5.3-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.5.4-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -32,7 +32,15 @@
 
 ---
 
-## Latest Update: v1.5.3 (Dec 2026)
+## Latest Update: v1.5.4 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.5.4.md)
+- [FIX] **Local/offline GO enrichment no longer reports FDR = 1.0 for every term** when a pasted gene list or meta-signature is analyzed without a background file. The default background is now all GO-annotated genes of the organism (like clusterProfiler), and `bg_ratio` shows the counts actually tested. Re-run affected v1.5.3-and-earlier results.
+- [NEW] **MCP `plot` returns a PNG preview to the AI** (with `allow_images`), so the agent can check what it drew; `return_image: false` opts out
+- [NEW] **MCP enrichment/comparison results become dataset handles** (`result_handle`) that can be plotted, queried, and exported in the same conversation
+- [DOC] F1 AI Agent help: "What you can ask" request → tool → policy tables
+
+### Previous: v1.5.3 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.5.3.md)
 - [NEW] **MCP: paste/meta-signature GO/KEGG enrichment** (`run_enrichment_paste`, `run_enrichment_meta` with GSEA prerank) — previously dataset-source ORA only
@@ -760,7 +768,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.5.3}
+  version = {1.5.4}
 }
 ```
 
