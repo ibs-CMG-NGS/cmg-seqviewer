@@ -7,6 +7,8 @@ besides the golden outputs.
 """
 from __future__ import annotations
 
+import io
+import os
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +18,8 @@ from models.data_models import Dataset, DatasetType
 
 ROOT = Path(__file__).resolve().parents[1]
 ORTHOLOG_MAP = ROOT / "data" / "orthologs" / "ortholog_map.csv.gz"
+GOLDEN_DIR = Path(__file__).parent / "fixtures" / "meta_golden"
+REGEN = os.environ.get("CMG_REGEN_META_GOLDEN") == "1"
 
 
 def gene_pool(n: int = 150) -> pd.DataFrame:
@@ -123,3 +127,23 @@ def go_datasets() -> dict:
         out[name] = Dataset(name=name, dataset_type=DatasetType.GO_ANALYSIS, dataframe=df,
                             metadata={"organism": "human"})
     return out
+
+
+def check_golden(name: str, df: pd.DataFrame):
+    path = GOLDEN_DIR / f"{name}.csv"
+    if REGEN:
+        GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
+        df.to_csv(path, index=False, float_format="%.17g")
+        return
+    assert path.exists(), f"golden missing: {path} (run with CMG_REGEN_META_GOLDEN=1)"
+    expected = pd.read_csv(path, keep_default_na=True)
+    actual = pd.read_csv(io.StringIO(df.to_csv(index=False, float_format="%.17g")))
+    assert list(actual.columns) == list(expected.columns)
+    assert len(actual) == len(expected)
+    for col in expected.columns:
+        a, e = actual[col], expected[col]
+        if pd.api.types.is_numeric_dtype(e) and pd.api.types.is_numeric_dtype(a):
+            np.testing.assert_allclose(a.to_numpy(float), e.to_numpy(float),
+                                       rtol=1e-12, atol=0, equal_nan=True, err_msg=col)
+        else:
+            assert a.fillna("").astype(str).tolist() == e.fillna("").astype(str).tolist(), col

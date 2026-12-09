@@ -11,22 +11,16 @@ Regenerate (only when an output change is intended and reviewed):
 from __future__ import annotations
 
 import logging
-import os
-from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
-import pandas as pd
 import pytest
 
 from models.data_models import FilterCriteria
-from meta_fixtures import GO_TERMS, de_datasets, go_datasets
+from meta_fixtures import GO_TERMS, check_golden as _check_golden, de_datasets, go_datasets
 
 pytest.importorskip("PyQt6")
 import gui.main_window as mw  # noqa: E402
 
-GOLDEN_DIR = Path(__file__).parent / "fixtures" / "meta_golden"
-REGEN = os.environ.get("CMG_REGEN_META_GOLDEN") == "1"
 
 
 class _Check:
@@ -40,8 +34,7 @@ class _Check:
 class _FakeWindow:
     """Minimal stand-in for MainWindow: the attributes the compare methods touch."""
 
-    _full_gene_stats = mw.MainWindow._full_gene_stats
-    _harmonize_cross_species = mw.MainWindow._harmonize_cross_species
+    _show_meta_notice = mw.MainWindow._show_meta_notice
     _compare_statistics = mw.MainWindow._compare_statistics
     _compare_go_terms = mw.MainWindow._compare_go_terms
 
@@ -84,26 +77,6 @@ def messages(monkeypatch):
 
     monkeypatch.setattr(mw, "QMessageBox", _Box)
     return seen
-
-
-def _check_golden(name: str, df: pd.DataFrame):
-    path = GOLDEN_DIR / f"{name}.csv"
-    if REGEN:
-        GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
-        df.to_csv(path, index=False, float_format="%.17g")
-        return
-    assert path.exists(), f"golden missing: {path} (run with CMG_REGEN_META_GOLDEN=1)"
-    expected = pd.read_csv(path, keep_default_na=True)
-    actual = pd.read_csv(pd.io.common.StringIO(df.to_csv(index=False, float_format="%.17g")))
-    assert list(actual.columns) == list(expected.columns)
-    assert len(actual) == len(expected)
-    for col in expected.columns:
-        a, e = actual[col], expected[col]
-        if pd.api.types.is_numeric_dtype(e) and pd.api.types.is_numeric_dtype(a):
-            np.testing.assert_allclose(a.to_numpy(float), e.to_numpy(float),
-                                       rtol=1e-12, atol=0, equal_nan=True, err_msg=col)
-        else:
-            assert a.fillna("").astype(str).tolist() == e.fillna("").astype(str).tolist(), col
 
 
 def _run_stats(names, criteria, **opts):

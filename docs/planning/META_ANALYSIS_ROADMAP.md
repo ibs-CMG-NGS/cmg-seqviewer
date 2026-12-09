@@ -1,6 +1,6 @@
 # Cross-Dataset Meta-Analysis Roadmap
 
-- **상태**: 계획 (2026-12-09). 아직 착수 전.
+- **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`). 다음: P2.
 - **기준 버전**: v1.5.4
 - **선행 문서**: [Meta-analysis M1–M5 (archive)](archive/META_ANALYSIS_PLAN.md) ·
   [MCP / AI Agent integration](MCP_AGENT_INTEGRATION_PLAN.md)
@@ -35,14 +35,15 @@
 
 ### 빈틈
 
-1. **meta 통계가 GUI 안에 묶여 있다.** 유전자 수준 결합(`_compare_statistics`)과 GO term
+1. **meta 통계가 GUI 안에 묶여 있다.** *(P1에서 `MetaAnalysisService`로 분리 완료; CLI/MCP 노출은 P2)* 유전자 수준 결합(`_compare_statistics`)과 GO term
    결합(`_compare_go_terms`)이 `main_window.py`에 Qt 코드(QMessageBox, filter_panel)와 섞여
    있다. CLI와 MCP의 `compare_datasets`는 겹치는 유전자를 찾는 수준이고 meta 통계를 계산하지
    않는다. 즉 **이 프로그램의 핵심 기능이 AI agent에게 막혀 있다.**
 2. **통계적 가정이 검증되지 않았다.**
    - **방향을 무시하는 Fisher가 기본 FDR이다.** `meta_fdr_fisher`는 A에서 up, B에서 down인
      유전자도 유의하게 만든다. 방향은 `meta_direction` 라벨로만 구분된다.
-   - **데이터셋이 서로 독립이라고 가정한다.** DB의 DE 데이터셋 대부분은 같은 프로젝트에서
+   - **데이터셋이 서로 독립이라고 가정한다.** P0 감사 결과 DE 데이터셋 13개 **전부**가 같은
+     Control 라벨을 공유하는 후보 그룹 3개에 속한다(실제 같은 표본인지는 확인 필요). DB의 DE 데이터셋 대부분은 같은 프로젝트에서
      같은 Control 그룹을 공유한다(예: `6H/1D/3D vs CONTROL`). 이러면 Fisher/Stouffer p가
      지나치게 작아진다.
    - **GO term 결합에 선택 편향이 있다.** DB의 GO 데이터셋 일부는 유의한 term만 저장되어
@@ -108,6 +109,16 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 
 **산출물.** golden fixture, 감사 리포트(`docs/planning/generated/meta_audit_YYYY-MM-DD.md`).
 
+**결과 (✅ 2026-12-09)**
+- `test/test_meta_baseline.py`: 현재 GUI 메서드를 가짜 `self`로 그대로 실행해 4개 시나리오(합집합, 공통만,
+  cross-species, GO term)를 `test/fixtures/meta_golden/*.csv`에 고정(rtol 1e-12). 입력은
+  `test/meta_fixtures.py`가 고정 seed + 번들 ortholog 표로 생성. "방향 반대 유전자도 Fisher meta FDR로
+  유의" 현상을 테스트로 기록(P4에서 바꿀 동작).
+- `src/utils/meta_audit.py` + `scripts/audit_metadata.py`: 집계 리포트
+  [`generated/meta_audit_2026-12-09.md`](generated/meta_audit_2026-12-09.md) (개수만; `--details`는
+  데이터셋 이름 포함이라 커밋하지 않음). §2 실측과 일치, 추가 발견: DE 13개 전부가 공유 Control 후보
+  그룹(3개)에 속함, GO 31개 중 3개가 유의 term만 저장.
+
 **검증**
 - golden 테스트가 현재 코드에서 통과한다(기준선 자체 확인).
 - 감사 리포트 수치가 이 문서 §2의 실측(59개, organism 46/59, GO 잘린 목록 존재)과 일치한다.
@@ -125,6 +136,17 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 컬럼 이름 탐색(`log2FC/log2fc/log2FoldChange…`), `_full_gene_stats`, ortholog 통일을
   서비스로 이동한다. 사용자 알림(QMessageBox)은 서비스의 경고 목록을 GUI가 표시하는 방식으로 바꾼다.
 - `MainWindow._compare_statistics` / `_compare_go_terms`는 서비스 호출 + 탭 표시만 남긴다.
+
+**결과 (✅ 2026-12-09)**
+- `src/services/meta_analysis_service.py`: `gene_meta`, `term_meta`, `resolve_term_ids`,
+  `harmonize_cross_species`, `full_gene_stats`. 중단 사유는 `MetaAnalysisError`, 안내는 `MetaResult.notices`.
+- `MainWindow._compare_statistics` / `_compare_go_terms`는 서비스 호출 + 탭 표시만 남음(`main_window.py` 약 510줄 감소).
+- 동작 변화 1건(버그 수정): 필터를 통과한 데이터셋이 하나뿐이면 기존 코드가 표를 띄운 뒤
+  `set.union()` TypeError로 오류 창을 띄웠음 → 서비스는 정상 처리.
+- 검증: golden이 GUI 경로·서비스 양쪽에서 통과, PyQt6 import 차단 상태에서 서비스 실행,
+  실제 DB(mouse DE 4개 합집합/공통, human 2 + mouse 2 cross-species, GO 3개 × 200 term)에서
+  리팩터링 전 코드와 결과가 `check_exact=True`로 동일. 전체 506 passed.
+- 남은 확인: 실제 GUI에서 Statistics Filtering / GO Term Comparison 수동 실행(사용자).
 
 **검증**
 - P0 golden 테스트가 **서비스 출력**과 **GUI 경로 출력** 모두에서 그대로 통과한다(값·컬럼 순서 동일).
