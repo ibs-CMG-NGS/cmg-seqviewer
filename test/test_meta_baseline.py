@@ -152,7 +152,7 @@ def test_meta_cross_species(messages):
 
 def test_meta_go_terms_three(messages):
     win = _run_meta(["GO_1", "GO_2", "GO_3"], level="terms",
-                    term_ids=GO_TERMS[:30] + ["GO:9999999"])
+                    term_ids=GO_TERMS[:30] + ["GO:9999999"], include_truncated=True)
     df, dataset = win.tables[0]
     assert win.tabs == ["Meta-analysis: GO Terms (3 datasets)"]
     assert dataset.metadata["is_go_comparison"] is True

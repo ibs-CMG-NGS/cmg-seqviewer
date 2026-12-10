@@ -71,12 +71,13 @@ published dot plot.
 1. Run *Analysis → Meta-analysis (across experiments)* with 2+ DE datasets;
  open the **Meta-analysis: Genes** tab (Section 11.7).
 2. Open the enrichment dialog and switch to the **Meta-analysis: Genes** tab.
-3. Set the meta FDR cutoff (default 0.05); optionally require `meta_direction`
- concordant rows.
+3. Set the meta FDR cutoff (default 0.05) — applied to `meta_fdr_stouffer`
+ (direction-aware; sheets saved before it existed use `meta_fdr_fisher`);
+ optionally require `meta_direction` concordant rows.
 4. Choose the analysis method:
  - **ORA (over-representation)** — meta-DEG → Enrichr/GOATOOLS ORA.
  - **GSEA prerank (gseapy, international gene sets)** — meta ranking
- (`meta_z` or `−log10(p) × sign(effect)`) → `gseapy.prerank` against cached
+ (`meta_z` or `−log10(Stouffer p) × sign(effect)`) → `gseapy.prerank` against cached
  GMT snapshots (works offline). Results preserve **NES / FWER** columns.
 5. The result registers as usual; metadata records `meta_combined_datasets` and
  `gsea_method`.

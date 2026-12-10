@@ -75,11 +75,12 @@ def test_compare_mode_has_no_meta_columns_or_warning():
 def test_meta_warns_only_when_datasets_share_a_control():
     svc = MetaAnalysisService()
     r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")])
-    assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
+    assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE, "Few Experiments"]
     assert "A vs CONTROL, B vs CONTROL" in r.notices[0].text
     assert META_COLS <= set(r.table.columns)
     r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL", organism="human")])
-    assert r.notices == [] and META_COLS <= set(r.table.columns)
+    assert [n.title for n in r.notices] == ["Few Experiments"]
+    assert META_COLS <= set(r.table.columns)
     r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL"), _de("C vs CTRL")])
     assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
 
@@ -91,7 +92,7 @@ def test_term_meta_warns_on_shared_control():
     b = Dataset(name="1D vs CONTROL GO", dataset_type=DatasetType.GO_ANALYSIS,
                 dataframe=go["GO_2"].dataframe, metadata={"organism": "mouse"})
     r = MetaAnalysisService().term_meta([a, b], GO_TERMS)
-    assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
+    assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE, "Few Experiments"]
     assert "meta_fdr_fisher" in r.table.columns and r.title.startswith("Meta-analysis: GO Terms")
     r = MetaAnalysisService().term_meta([a, b], GO_TERMS, meta_stats=False)
     assert r.notices == [] and "meta_fdr_fisher" not in r.table.columns
@@ -106,10 +107,13 @@ def test_result_payload_counts_match_table():
     r = MetaAnalysisService().gene_meta([ds["DE_A"], ds["DE_B"], ds["DE_C"]])
     p = result_payload(r, include_names=True, top_n=100)
     t = r.table
-    sig = t["meta_fdr_fisher"] <= 0.05
+    sig = t["meta_fdr_stouffer"] <= 0.05          # P4: directional default
     conc = t["meta_direction"] == "concordant"
     assert p["rows"] == len(t)
-    assert p["meta_counts"]["significant_fisher"] == int(sig.sum())
+    assert p["meta_counts"]["fdr_column"] == "meta_fdr_stouffer"
+    assert p["meta_counts"]["significant"] == int(sig.sum())
+    assert p["meta_counts"]["significant_fisher"] == int((t["meta_fdr_fisher"] <= 0.05).sum())
+    assert p["meta_counts"]["significant_fisher"] > p["meta_counts"]["significant"]
     assert p["meta_counts"]["concordant_up"] == int((sig & conc & (t["meta_log2fc_mean"] > 0)).sum())
     assert p["meta_counts"]["discordant"] == int((sig & ~conc).sum())
     assert len(p["top"]["discordant"]) == p["meta_counts"]["discordant"] > 0
@@ -146,7 +150,8 @@ def test_mcp_meta_terms_matches_gui_golden_and_auto_selects(tmp_path):
     svc = _mcp(tmp_path)
     go = go_datasets()
     handles = _register(svc, [go["GO_1"], go["GO_2"], go["GO_3"]])
-    out = svc.meta_terms(handles, term_ids=GO_TERMS[:30] + ["GO:9999999"])
+    out = svc.meta_terms(handles, term_ids=GO_TERMS[:30] + ["GO:9999999"],
+                         include_truncated=True)
     check_golden("go_terms_123", svc.registry.get(out["result_handle"]).dataframe)
 
     auto = svc.meta_terms(handles)

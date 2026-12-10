@@ -470,6 +470,11 @@ class MCPToolService:
             )
         return [self.registry.get(handle) for handle in handles]
 
+    def _handle_names(self, handles: Optional[list[str]]) -> Optional[list[str]]:
+        if not handles:
+            return None
+        return [self.registry.get(h).name for h in handles]
+
     def _meta_response(self, tool: str, handles: list[str], result, fdr_max: float,
                        top_n: int, include_names: bool, include_table: bool,
                        table_limit: int) -> dict:
@@ -503,11 +508,14 @@ class MCPToolService:
         include_genes: bool = False,
         include_table: bool = False,
         table_limit: int = 50,
+        representatives: Optional[list[str]] = None,
     ) -> dict:
         """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
         Meta-analysis, Genes). Genes passing |log2FC| >= log2fc_min and
         padj <= adj_pvalue_max in any dataset are combined with Fisher, Stouffer
-        and random-effects over each dataset's full table.
+        and random-effects over each dataset's full table. Handles sharing a
+        recorded experiment_id count as one experiment: the one listed in
+        representatives (handles) is used, else the first.
         """
         datasets = self._meta_inputs(handles, include_genes, include_table)
         try:
@@ -518,6 +526,7 @@ class MCPToolService:
                 common_only=common_only,
                 include_unique=include_unique,
                 cross_species=cross_species,
+                representatives=self._handle_names(representatives),
             )
         except MetaAnalysisError as exc:
             raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
@@ -538,17 +547,23 @@ class MCPToolService:
         include_terms: bool = False,
         include_table: bool = False,
         table_limit: int = 50,
+        representatives: Optional[list[str]] = None,
+        include_truncated: bool = False,
     ) -> dict:
         """Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI
         Analysis > Meta-analysis, GO/KEGG terms). Without term_ids, uses every term with
-        FDR <= term_fdr_max in at least one dataset (up to max_terms).
+        FDR <= term_fdr_max in at least one dataset (up to max_terms). GO lists
+        holding only significant terms are left out of the combination unless
+        include_truncated; representatives works as in meta_genes.
         """
         datasets = self._meta_inputs(handles, include_terms, include_table)
         ids = list(term_ids or []) or select_term_ids(
             datasets, fdr_max=term_fdr_max, max_terms=max(1, int(max_terms))
         )
         try:
-            result = self.meta.term_meta(datasets, ids)
+            result = self.meta.term_meta(
+                datasets, ids, representatives=self._handle_names(representatives),
+                include_truncated=include_truncated)
         except MetaAnalysisError as exc:
             raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
         if not term_ids:
@@ -720,7 +735,8 @@ class MCPToolService:
         """GO/KEGG ORA (or GSEA prerank) on a loaded meta-signature handle.
 
         The handle must point to a dataset with meta-analysis columns
-        (meta_fdr_fisher/meta_pvalue_fisher, meta_log2fc_mean, symbol), e.g.
+        (meta_fdr_stouffer, or meta_fdr_fisher for older tables; meta_log2fc_mean,
+        symbol), e.g.
         the result_handle of meta_genes or a GUI Meta-analysis: Genes sheet export.
         """
         from models.enrichment_models import EnrichmentRequest
@@ -999,9 +1015,10 @@ _WORKFLOWS = {
         "1. `load_dataset` / `load_from_database` for each DE (or GO/KEGG) result\n"
         "2. Genes: `meta_genes(handles=[...], cross_species=true if species differ)`; "
         "terms: `meta_terms(handles=[...])` (term_ids optional)\n"
-        "3. Report `n_datasets`, `meta_counts` (concordant up/down vs discordant, "
-        "random-effects count), and every item in `caveats` and `notices` "
-        "(especially Possible Shared Control)\n"
+        "3. Report `n_experiments`, `meta_counts` (`significant` = directional Stouffer "
+        "FDR; concordant up/down vs discordant; random-effects count; "
+        "`significant_fisher` = any direction), and every item in `caveats` and "
+        "`notices` (especially Possible Shared Control, One Comparison per Experiment)\n"
         "4. Names need `include_genes`/`include_terms` + aggregate policy; rows need "
         "`include_table` + preview\n"
         "5. `plot(result_handle, plot_type=\"meta_volcano\")`, "
@@ -1017,7 +1034,7 @@ TOOL_DESCRIPTIONS = {
     "summarize_dataset": "Return a JSON-safe summary for a handle.",
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
-    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Warns when datasets look like comparisons against one shared control (one experiment): combined p is then underestimated. Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Handles sharing a recorded experiment_id count as one experiment (representatives picks which); a name-based guess of a shared control only warns. Significance = Stouffer FDR (directional). Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
     "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
     "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
@@ -1202,11 +1219,11 @@ def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str 
     def meta_analysis_prompt() -> str:
         return (
             "Load each result, call meta_genes (DE) or meta_terms (GO/KEGG) with the "
-            "handles, and report n_datasets, meta_counts, caveats and notices. If "
-            "shared_control_warning is true, say the datasets look like one "
-            "experiment, that combined p-values are underestimated, and suggest the "
-            "experiment's time-series or module result instead. Prefer concordant "
-            "genes and random-effects counts over raw Fisher significance. Ask before "
+            "handles, and report n_experiments, meta_counts (significant = directional "
+            "Stouffer FDR), caveats and notices. If shared_control_warning is true, say "
+            "the datasets look like one experiment, that combined p-values are "
+            "underestimated, and suggest the experiment's time-series or module result "
+            "instead. Treat significant_fisher as any-direction change only. Ask before "
             "enabling include_genes/include_terms or include_table."
         )
 

@@ -133,10 +133,13 @@ describe the plot or adjust it ("the labels overlap, show only the top 10
 terms"). Enrichment, comparison and meta-analysis results come back as a new
 dataset (`result_handle`), so you can keep working on them: plot, filter, or export.
 
-Meta-analysis responses always carry the number of datasets, the counts behind
-the result, and two caveats the AI should repeat to you: Fisher p ignores
-direction, and the datasets are treated as independent. If the inputs look
-like comparisons against one shared control (one experiment), the response
+Meta-analysis responses always carry the number of datasets and experiments,
+the counts behind the result (significance = direction-aware Stouffer FDR;
+`significant_fisher` counts any-direction change), and caveats the AI should
+repeat to you. Handles sharing a recorded Experiment ID count as one experiment
+(`representatives` picks which handle represents it); `meta_terms` leaves
+significant-only GO lists out unless `include_truncated=true`. If inputs
+without an Experiment ID look like comparisons against one shared control, the response
 also carries a **Possible Shared Control** warning — see Section 11.7 for why
 that matters and what to use instead.
 
@@ -332,7 +335,7 @@ handle hashes, policy, and response sizes — not row values or absolute paths.
 - No GUI bridge or live GUI control.
 - No in-app chat; use your own MCP client.
 - The meta-signature enrichment path expects a dataset with meta-analysis
-  columns (`meta_fdr_fisher`/`meta_pvalue_fisher`, `meta_log2fc_mean`,
+  columns (`meta_fdr_stouffer`, or `meta_fdr_fisher` in older tables; `meta_log2fc_mean`,
   `symbol`) — the `result_handle` of `meta_genes`, or a table exported from
   a GUI *Meta-analysis: Genes* sheet or the CLI's `meta genes`.
 - `expression_lookup` only sees `pct_expressing`/`n_cells` if the handle came

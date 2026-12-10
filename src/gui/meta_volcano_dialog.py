@@ -21,9 +21,13 @@ from PyQt6.QtWidgets import (
 from gui.base_plot_dialog import BasePlotDialog
 from utils.export_paths import remembered_save_path
 
+# First available entry is the default: P4 judges significance by the directional
+# Stouffer FDR; Fisher ignores direction and is kept as a secondary view.
 _P_SOURCES = {
-    "Fisher": "meta_pvalue_fisher",
-    "Fisher FDR": "meta_fdr_fisher",
+    "Stouffer FDR": "meta_fdr_stouffer",
+    "Random-effects FDR": "meta_fdr_re",
+    "Fisher (any direction)": "meta_pvalue_fisher",
+    "Fisher FDR (any direction)": "meta_fdr_fisher",
     "Stouffer": "meta_pvalue_stouffer",
     "Random-effects": "meta_pvalue_re",
 }
