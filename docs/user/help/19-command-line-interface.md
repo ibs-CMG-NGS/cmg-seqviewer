@@ -438,7 +438,7 @@ Cross-dataset meta-analysis — the same computation as the GUI's
 database entries (`--db-id`, repeatable), or both — at least two in total.
 
 ```bash
-# genes: Fisher / Stouffer / random-effects across DE datasets
+# genes: Stouffer / Fisher / random-effects across DE datasets
 cmg-seqviewer-cli meta genes a_DE.csv b_DE.csv c_DE.csv --out meta.csv
 cmg-seqviewer-cli meta genes --db-id <id1> --db-id <id2> --cross-species --json
 
@@ -450,17 +450,25 @@ cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
 
 `meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes enter the
 table), `--common-only`, `--no-unique`, and `--cross-species` (mouse/rat/
-macaque/marmoset → human orthologs). Both commands print counts — genes or
-terms with meta statistics, how many pass Fisher FDR ≤ `--fdr-max` split into
-concordant up / concordant down / discordant, and the random-effects count —
-plus the top `--top-n` names per group. `--json` prints the same as a JSON
+macaque/marmoset → human orthologs). Inputs that share a recorded Experiment ID
+count as one experiment; `--representative` (a dataset name, input file or
+`--db-id`, repeatable) picks which comparison represents it, default the first.
+`meta terms` leaves GO lists that keep only significant terms out of the
+combination unless `--include-truncated`.
+
+Both commands print counts — the number of experiments, genes or terms with
+meta statistics, how many pass **Stouffer FDR** ≤ `--fdr-max` (direction-aware)
+split into concordant up / concordant down / discordant, the any-direction
+Fisher count, and the random-effects count — plus the top `--top-n` names per
+group. `--json` prints the same as a JSON
 object; `--include-table` adds the first `--table-limit` rows; `--out` writes
 the full table, which can go straight into `plot --plot-type meta_volcano` or
 `enrichment --mode meta`.
 
-Warnings go to stderr. **Possible Shared Control** means the inputs look like
-comparisons against one control group (one experiment); their combined p-values
-are underestimated (Section 11.7).
+Notices go to stderr. **Possible Shared Control** means inputs without an
+Experiment ID look like comparisons against one control group; their combined
+p-values are underestimated. **One Comparison per Experiment** lists which
+comparison represented each shared experiment (Section 11.7).
 
 ### `enrichment`
 
@@ -477,7 +485,8 @@ cmg-seqviewer-cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 \
 cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
   --libraries BP --json --include-table
 
-# meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
+# meta-signature source (needs meta_fdr_stouffer — or meta_fdr_fisher in older
+# tables — plus meta_log2fc_mean/symbol columns,
 # e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv

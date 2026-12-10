@@ -145,6 +145,12 @@ def check_golden(name: str, df: pd.DataFrame, drop_meta: bool = False):
     if drop_meta:
         expected = expected[[c for c in expected.columns if not str(c).startswith("meta_")]]
     actual = pd.read_csv(io.StringIO(df.to_csv(index=False, float_format="%.17g")))
+    if not drop_meta:
+        # P4 added columns; every pre-P4 column must keep its position order and values
+        from services.meta_analysis_service import P4_META_COLUMNS
+        extra = [c for c in actual.columns if c not in expected.columns]
+        assert set(extra) <= P4_META_COLUMNS, extra
+        actual = actual[[c for c in actual.columns if c in expected.columns]]
     assert list(actual.columns) == list(expected.columns)
     assert len(actual) == len(expected)
     for col in expected.columns:

@@ -22,7 +22,8 @@ import pandas as pd
 
 from models.data_models import Dataset, DatasetType
 from models.standard_columns import StandardColumns
-from utils.meta_stats import benjamini_hochberg, combine_pvalues, random_effects
+from utils.meta_stats import (benjamini_hochberg, combine_pvalues_matrix,
+                              leave_one_out_matrix, random_effects_matrix)
 
 _LFC_COLS = ("log2FC", "log2fc", "log2FoldChange", "Log2FoldChange")
 _RAW_P_FIRST = ("pvalue", "p_value", "pval", "PValue", "P.Value", "padj", "adj_pvalue", "Padj")
@@ -183,21 +184,28 @@ class MetaAnalysisService:
     def gene_meta(self, datasets: Sequence[Dataset], *, log2fc_min: float = 1.0,
                   adj_pvalue_max: float = 0.05, common_only: bool = False,
                   include_unique: bool = True, cross_species: bool = False,
-                  meta_stats: bool = True) -> MetaResult:
+                  meta_stats: bool = True,
+                  representatives: Optional[Sequence[str]] = None) -> MetaResult:
         """Gene-level table across datasets.
 
         ``meta_stats=True`` (meta-analysis, across experiments) adds the combined
         meta columns. ``False`` (Compare → Statistics) gives the plain merged
         table: per-dataset log2FC/padj, Status, Found_in. The caller chooses;
         nothing here switches it from a guess.
+
+        Meta statistics combine **experiments** (P4): datasets sharing a recorded
+        ``experiment_id`` contribute one representative comparison — the first
+        of them listed in ``representatives``, else the first selected. The
+        other comparisons stay in the table but are not combined.
         """
         self.logger.info(f"Statistics comparison: log2FC >= {log2fc_min}, padj <= {adj_pvalue_max}")
         datasets = list(datasets)
         notices: List[Notice] = []
         meta_stats = bool(meta_stats)
-        shared = shared_control_notice(datasets) if meta_stats else None
+        shared = shared_control_notice(datasets, recorded=False) if meta_stats else None
         if shared:
             notices.append(shared)
+        units = experiment_units(datasets, representatives) if meta_stats else []
         if cross_species:
             datasets, harm_notices = self.harmonize_cross_species(datasets)
             notices.extend(harm_notices)
@@ -286,73 +294,66 @@ class MetaAnalysisService:
         gene_mapping = (combined.set_index("identifier")[["gene_id", "symbol"]]
                         .fillna("").to_dict("index"))
 
+        # first row per identifier of each dataset's filtered table
+        first_rows: Dict[str, Tuple[Dict[str, Any], Dict[str, Any]]] = {}
+        for dataset_name, df in dataset_dfs.items():
+            cols = [c for c in ("log2FC", "padj", "regulation") if c in df.columns]
+            by_symbol: Dict[Any, Dict[str, Any]] = {}
+            by_gid: Dict[Any, Dict[str, Any]] = {}
+            for rec in df[["gene_id", "symbol"] + cols].to_dict("records"):
+                by_symbol.setdefault(rec["symbol"], rec)
+                by_gid.setdefault(rec["gene_id"], rec)
+            first_rows[dataset_name] = (by_symbol, by_gid)
+
+        identifiers = [i for i in sorted(gene_mapping.keys(), key=str) if i in genes_to_show]
         result_rows = []
-        for identifier in sorted(gene_mapping.keys(), key=str):
-            if identifier not in genes_to_show:
-                continue
+        for identifier in identifiers:
             gm = gene_mapping[identifier]
             row = {"gene_id": gm["gene_id"], "symbol": gm["symbol"]}
             datasets_with_gene = [name for name, genes in dataset_genes.items() if identifier in genes]
             row["Status"] = ("Common" if identifier in common_genes
                              else f"Unique ({', '.join(datasets_with_gene)})")
             row["Found_in"] = f"{len(datasets_with_gene)}/{len(datasets)}"
-
             for dataset_name, df in dataset_dfs.items():
-                gene_data = pd.DataFrame()
+                by_symbol, by_gid = first_rows[dataset_name]
+                rec = None
                 if gm["symbol"]:
-                    gene_data = df[df["symbol"] == gm["symbol"]]
+                    rec = by_symbol.get(gm["symbol"])
                 elif gm["gene_id"]:
-                    gene_data = df[df["gene_id"] == gm["gene_id"]]
-                if not gene_data.empty:
-                    if "log2FC" in gene_data.columns:
-                        row[f"{dataset_name}_log2FC"] = gene_data["log2FC"].iloc[0]
-                    if "padj" in gene_data.columns:
-                        row[f"{dataset_name}_padj"] = gene_data["padj"].iloc[0]
-                    if "regulation" in gene_data.columns:
-                        row[f"{dataset_name}_regulation"] = gene_data["regulation"].iloc[0]
+                    rec = by_gid.get(gm["gene_id"])
+                if rec is not None:
+                    if "log2FC" in rec:
+                        row[f"{dataset_name}_log2FC"] = rec["log2FC"]
+                    if "padj" in rec:
+                        row[f"{dataset_name}_padj"] = rec["padj"]
+                    if "regulation" in rec:
+                        row[f"{dataset_name}_regulation"] = rec["regulation"]
                 else:
                     row[f"{dataset_name}_log2FC"] = None
                     row[f"{dataset_name}_padj"] = None
-
-            if not meta_stats:
-                result_rows.append(row)
-                continue
-            m_pvals, m_lfcs, m_ses = [], [], []
-            for ds in datasets:
-                stats = full_lookup.get(ds.name, {})
-                v = stats.get(gm["symbol"]) or stats.get(gm["gene_id"])
-                if v is not None:
-                    lfc_v, p_v, se_v = v
-                    m_pvals.append(p_v)
-                    m_lfcs.append(lfc_v)
-                    m_ses.append(se_v)
-            meta = combine_pvalues(m_pvals, m_lfcs)
-            if meta:
-                row["meta_pvalue_fisher"] = meta["meta_pvalue_fisher"]
-                row["meta_pvalue_stouffer"] = meta["meta_pvalue_stouffer"]
-                row["meta_log2fc_mean"] = meta["meta_log2fc_mean"]
-                row["meta_direction"] = meta["meta_direction"]
-                row["meta_found_in"] = f"{meta['meta_found_in']}/{len(datasets)}"
-            re_res = random_effects(m_lfcs, m_ses)
-            if re_res:
-                row["meta_effect_log2fc"] = re_res["meta_effect_log2fc"]
-                row["meta_effect_se"] = re_res["meta_effect_se"]
-                row["meta_ci_low"] = re_res["meta_ci_low"]
-                row["meta_ci_high"] = re_res["meta_ci_high"]
-                row["meta_pvalue_re"] = re_res["meta_pvalue_re"]
-                row["meta_i2"] = re_res["meta_i2"]
             result_rows.append(row)
 
         result_df = pd.DataFrame(result_rows)
-        if "meta_pvalue_fisher" in result_df.columns:
-            result_df["meta_fdr_fisher"] = benjamini_hochberg(
-                pd.to_numeric(result_df["meta_pvalue_fisher"], errors="coerce").to_numpy())
+        if meta_stats:
+            # matrices over the representative comparison of each experiment
+            used = [u.used for u in units]
+            n_genes = len(identifiers)
+            P = np.full((n_genes, len(used)), np.nan)
+            L = np.full_like(P, np.nan)
+            S = np.full_like(P, np.nan)
+            for j, name in enumerate(used):
+                stats = full_lookup.get(name, {})
+                for i, identifier in enumerate(identifiers):
+                    gm = gene_mapping[identifier]
+                    v = stats.get(gm["symbol"]) or stats.get(gm["gene_id"])
+                    if v is not None:
+                        L[i, j], P[i, j], S[i, j] = v
+            meta_cols = self._gene_meta_columns(P, L, S, used, len(units))
+            for col, values in meta_cols.items():
+                result_df[col] = values
+            notices.extend(experiment_notices(units, kind="gene"))
 
-        ordered = ["gene_id", "symbol", "Status", "Found_in",
-                   "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer",
-                   "meta_log2fc_mean", "meta_direction", "meta_found_in",
-                   "meta_effect_log2fc", "meta_effect_se", "meta_ci_low", "meta_ci_high",
-                   "meta_pvalue_re", "meta_i2"]
+        ordered = ["gene_id", "symbol", "Status", "Found_in"] + GENE_META_COLUMNS
         for dataset_name in dataset_dfs:
             ordered += [f"{dataset_name}_log2FC", f"{dataset_name}_padj"]
             if f"{dataset_name}_regulation" in result_df.columns:
@@ -371,19 +372,64 @@ class MetaAnalysisService:
 
         return MetaResult(
             table=result_df,
-            title=(f"Meta-analysis: Genes ({len(datasets)} datasets)" if meta_stats
-                   else f"Comparison: Statistics ({len(datasets)} datasets)"),
+            title=_result_title("Meta-analysis: Genes", "Comparison: Statistics",
+                                len(datasets), meta_stats, units),
             kind="gene",
             dataset_names=[ds.name for ds in datasets],
             notices=notices,
             summary={"total_genes": len(all_genes), "common_genes": len(common_genes),
                      "unique_per_dataset": unique_counts,
                      "datasets_with_hits": list(dataset_dfs),
-                     "meta_stats": meta_stats},
+                     "meta_stats": meta_stats,
+                     "experiments": [u.as_dict() for u in units],
+                     "n_experiments": len(units)},
             recipe={"kind": "gene", "log2fc_min": log2fc_min, "adj_pvalue_max": adj_pvalue_max,
                     "common_only": common_only, "include_unique": include_unique,
-                    "cross_species": cross_species, "meta_stats": meta_stats},
+                    "cross_species": cross_species, "meta_stats": meta_stats,
+                    "representatives": [u.used for u in units if len(u.members) > 1]},
         )
+
+    @staticmethod
+    def _gene_meta_columns(P: np.ndarray, L: np.ndarray, S: np.ndarray,
+                           used: Sequence[str], n_units: int) -> Dict[str, Any]:
+        """Meta columns for genes × representative comparisons.
+
+        One experiment only → no combined p (descriptive direction / found-in only).
+        Columns where no gene has a value are omitted (as before P4).
+        """
+        n = P.shape[0]
+        cols: Dict[str, Any] = {}
+        if n_units < 2:
+            return cols
+        comb = combine_pvalues_matrix(P, L)
+        ok = comb["ok"]
+        if ok.any():
+            cols["meta_pvalue_fisher"] = comb["fisher"]
+            cols["meta_fdr_fisher"] = benjamini_hochberg(comb["fisher"])
+            cols["meta_pvalue_stouffer"] = comb["stouffer"]
+            cols["meta_fdr_stouffer"] = benjamini_hochberg(comb["stouffer"])
+            cols["meta_log2fc_mean"] = comb["lfc_mean"]
+            cols["meta_direction"] = np.where(
+                ok, np.where(comb["concordant"], "concordant", "discordant"), None)
+            cols["meta_found_in"] = np.array(
+                [f"{k}/{n_units}" if o else None for k, o in zip(comb["k"], ok)], dtype=object)
+            cols["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)
+        re = random_effects_matrix(L, S)
+        if re["ok"].any():
+            cols["meta_effect_log2fc"] = re["effect"]
+            cols["meta_effect_se"] = re["se"]
+            cols["meta_ci_low"] = re["ci_low"]
+            cols["meta_ci_high"] = re["ci_high"]
+            cols["meta_pvalue_re"] = re["p"]
+            cols["meta_fdr_re"] = benjamini_hochberg(re["p"])
+            cols["meta_i2"] = re["i2"]
+            if n_units >= 3:
+                delta, best = leave_one_out_matrix(L, S)
+                if np.isfinite(delta).any():
+                    cols["meta_loo_max_delta"] = delta
+                    cols["meta_loo_dataset"] = np.array(
+                        [used[b] if b >= 0 else None for b in best], dtype=object)
+        return {k: (v if len(v) == n else v) for k, v in cols.items()}
 
     # --------------------------------------------------------------- term level
 
@@ -403,10 +449,16 @@ class MetaAnalysisService:
 
     def term_meta(self, datasets: Sequence[Dataset],
                   term_ids: Optional[Sequence[str]],
-                  meta_stats: bool = True) -> MetaResult:
+                  meta_stats: bool = True,
+                  representatives: Optional[Sequence[str]] = None,
+                  include_truncated: bool = False) -> MetaResult:
         """GO/KEGG term table across datasets (union).
 
-        ``meta_stats`` works as in :meth:`gene_meta`.
+        ``meta_stats`` / ``representatives`` work as in :meth:`gene_meta`.
+        GO lists that keep only significant terms (``go_list_completeness``) bias
+        a term meta-analysis (a missing term is "not significant", not "not
+        tested"), so they are left out of the combination unless
+        ``include_truncated``; their columns stay in the table.
         """
         datasets = list(datasets)
         non_go = [d.name for d in datasets if d.dataset_type != DatasetType.GO_ANALYSIS]
@@ -426,9 +478,19 @@ class MetaAnalysisService:
 
         notices: List[Notice] = []
         meta_stats = bool(meta_stats)
-        shared = shared_control_notice(datasets) if meta_stats else None
+        shared = shared_control_notice(datasets, recorded=False) if meta_stats else None
         if shared:
             notices.append(shared)
+        units: List[ExperimentUnit] = []
+        if meta_stats:
+            from utils.meta_audit import go_list_completeness
+            truncated = [d.name for d in datasets
+                         if go_list_completeness(d.dataframe) in ("significant_only", "partial")]
+            usable = datasets if include_truncated else [
+                d for d in datasets if d.name not in truncated]
+            units = experiment_units(usable, representatives)
+            if truncated:
+                notices.append(truncated_go_notice(truncated, include_truncated))
 
         tid_col = StandardColumns.TERM_ID
         desc_col = StandardColumns.DESCRIPTION
@@ -475,69 +537,88 @@ class MetaAnalysisService:
                     "Check that the term IDs match the format in your datasets.")
             raise MetaAnalysisError("No Terms", "No GO/KEGG terms found in selected datasets.")
 
+        # first row per term of each dataset
+        first: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        for ds in datasets:
+            df = ds.dataframe
+            lookup: Dict[str, Dict[str, Any]] = {}
+            if df is not None and tid_col in df.columns:
+                keys = df[tid_col].astype(str).str.strip()
+                for key, rec in zip(keys, df.to_dict("records")):
+                    lookup.setdefault(key, rec)
+            first[ds.name] = lookup
+
         rows = []
         for tid, meta in term_meta.items():
             row = {"term_id": tid, "description": meta["description"], "ontology": meta["ontology"]}
-            m_pvals, m_effects = [], []
             for ds, safe in zip(datasets, safe_names):
-                df = ds.dataframe
-                if df is None or tid_col not in df.columns:
-                    row[f"{safe}_fe"] = None
-                    row[f"{safe}_fdr"] = None
-                    row[f"{safe}_gene_count"] = None
-                    continue
-                match = df[df[tid_col].astype(str).str.strip() == tid]
-                if match.empty:
+                rec = first[ds.name].get(tid)
+                if rec is None:
                     row[f"{safe}_fe"] = None
                     row[f"{safe}_fdr"] = None
                     row[f"{safe}_gene_count"] = None
                 else:
-                    first = match.iloc[0]
-                    fe_v = first[fe_col] if fe_col in df.columns else None
-                    row[f"{safe}_fe"] = fe_v
-                    row[f"{safe}_fdr"] = first[fdr_col] if fdr_col in df.columns else None
-                    row[f"{safe}_gene_count"] = first[gc_col] if gc_col in df.columns else None
-                    if meta_stats and pval_col in df.columns:
-                        p_v = pd.to_numeric(first[pval_col], errors="coerce")
-                        fe_num = pd.to_numeric(fe_v, errors="coerce")
-                        eff = (float(np.log2(fe_num))
-                               if (np.isfinite(fe_num) and fe_num > 0) else np.nan)
-                        m_pvals.append(p_v)
-                        m_effects.append(eff)
-            meta_res = combine_pvalues(m_pvals, m_effects) if meta_stats else None
-            if meta_res:
-                row["meta_pvalue_fisher"] = meta_res["meta_pvalue_fisher"]
-                row["meta_pvalue_stouffer"] = meta_res["meta_pvalue_stouffer"]
-                row["meta_log2fe_mean"] = meta_res["meta_log2fc_mean"]
-                row["meta_direction"] = meta_res["meta_direction"]
-                row["meta_found_in"] = f"{meta_res['meta_found_in']}/{len(datasets)}"
+                    row[f"{safe}_fe"] = rec.get(fe_col)
+                    row[f"{safe}_fdr"] = rec.get(fdr_col)
+                    row[f"{safe}_gene_count"] = rec.get(gc_col)
             rows.append(row)
-
         result_df = pd.DataFrame(rows)
-        if "meta_pvalue_fisher" in result_df.columns:
-            result_df["meta_fdr_fisher"] = benjamini_hochberg(
-                pd.to_numeric(result_df["meta_pvalue_fisher"], errors="coerce").to_numpy())
+
+        if meta_stats and len(units) >= 2:
+            tids = list(term_meta)
+            P = np.full((len(tids), len(units)), np.nan)
+            L = np.full_like(P, np.nan)
+            for j, unit in enumerate(units):
+                lookup = first[unit.used]
+                for i, tid in enumerate(tids):
+                    rec = lookup.get(tid)
+                    if rec is None or pval_col not in rec:
+                        continue
+                    p_v = pd.to_numeric(rec.get(pval_col), errors="coerce")
+                    fe_num = pd.to_numeric(rec.get(fe_col), errors="coerce")
+                    P[i, j] = p_v
+                    L[i, j] = (float(np.log2(fe_num))
+                               if (fe_num is not None and np.isfinite(fe_num) and fe_num > 0)
+                               else np.nan)
+            comb = combine_pvalues_matrix(P, L)
+            ok = comb["ok"]
+            if ok.any():
+                result_df["meta_pvalue_fisher"] = comb["fisher"]
+                result_df["meta_fdr_fisher"] = benjamini_hochberg(comb["fisher"])
+                result_df["meta_pvalue_stouffer"] = comb["stouffer"]
+                result_df["meta_fdr_stouffer"] = benjamini_hochberg(comb["stouffer"])
+                result_df["meta_log2fe_mean"] = comb["lfc_mean"]
+                result_df["meta_direction"] = np.where(
+                    ok, np.where(comb["concordant"], "concordant", "discordant"), None)
+                result_df["meta_found_in"] = [f"{k}/{len(units)}" if o else None
+                                              for k, o in zip(comb["k"], ok)]
+                result_df["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)
+        if meta_stats:
+            notices.extend(experiment_notices(units, kind="term"))
 
         base_cols = ["term_id", "description", "ontology"]
-        meta_cols = ["meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer",
-                     "meta_log2fe_mean", "meta_direction", "meta_found_in"]
         ds_cols = []
         for safe in safe_names:
             ds_cols += [f"{safe}_fe", f"{safe}_fdr", f"{safe}_gene_count"]
-        result_df = result_df[[c for c in base_cols + meta_cols + ds_cols if c in result_df.columns]]
+        result_df = result_df[[c for c in base_cols + TERM_META_COLUMNS + ds_cols
+                               if c in result_df.columns]]
 
         self.logger.info(f"GO term comparison: {len(result_df)} terms across {len(datasets)} datasets")
         return MetaResult(
             table=result_df,
-            title=(f"Meta-analysis: GO Terms ({len(datasets)} datasets)" if meta_stats
-                   else f"Comparison: GO Terms ({len(datasets)} datasets)"),
+            title=_result_title("Meta-analysis: GO Terms", "Comparison: GO Terms",
+                                len(datasets), meta_stats, units),
             kind="term",
             dataset_names=dataset_names,
             notices=notices,
             summary={"safe_names": safe_names, "n_terms": len(result_df),
                      "n_requested": len(requested_ids),
-                     "meta_stats": meta_stats},
-            recipe={"kind": "term", "term_ids": list(requested_ids), "meta_stats": meta_stats},
+                     "meta_stats": meta_stats,
+                     "experiments": [u.as_dict() for u in units],
+                     "n_experiments": len(units)},
+            recipe={"kind": "term", "term_ids": list(requested_ids), "meta_stats": meta_stats,
+                    "representatives": [u.used for u in units if len(u.members) > 1],
+                    "include_truncated": bool(include_truncated)},
         )
 
 
@@ -548,6 +629,127 @@ class MetaAnalysisService:
 # contrast label: same organism + same control label = possibly one experiment.
 
 SHARED_CONTROL_TITLE = "Possible Shared Control"
+ONE_PER_EXPERIMENT_TITLE = "One Comparison per Experiment"
+SINGLE_EXPERIMENT_TITLE = "Only One Experiment"
+FEW_EXPERIMENTS_TITLE = "Few Experiments"
+TRUNCATED_GO_TITLE = "Significant-only GO Lists"
+
+GENE_META_COLUMNS = [
+    "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer", "meta_fdr_stouffer",
+    "meta_log2fc_mean", "meta_direction", "meta_found_in", "meta_n_experiments",
+    "meta_effect_log2fc", "meta_effect_se", "meta_ci_low", "meta_ci_high",
+    "meta_pvalue_re", "meta_fdr_re", "meta_i2", "meta_loo_max_delta", "meta_loo_dataset",
+]
+TERM_META_COLUMNS = [
+    "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer", "meta_fdr_stouffer",
+    "meta_log2fe_mean", "meta_direction", "meta_found_in", "meta_n_experiments",
+]
+# P4 additions (pre-P4 columns keep their values; see test/meta_fixtures.check_golden)
+P4_META_COLUMNS = {"meta_fdr_stouffer", "meta_n_experiments", "meta_fdr_re",
+                   "meta_loo_max_delta", "meta_loo_dataset"}
+
+# Default significance column (P4: directional Stouffer instead of Fisher).
+PRIMARY_FDR_COLUMNS = ("meta_fdr_stouffer", "meta_fdr_fisher")
+
+
+def primary_fdr_column(columns) -> Optional[str]:
+    """``meta_fdr_stouffer``, or ``meta_fdr_fisher`` for tables saved before P4."""
+    cols = set(columns)
+    return next((c for c in PRIMARY_FDR_COLUMNS if c in cols), None)
+
+
+@dataclass
+class ExperimentUnit:
+    """One experiment in a meta-analysis: its selected comparisons and the one used."""
+    members: List[str]
+    used: str
+    recorded: bool          # grouped by a recorded experiment_id
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {"datasets": list(self.members), "used": self.used}
+
+
+def experiment_units(datasets: Sequence[Dataset],
+                     representatives: Optional[Sequence[str]] = None) -> List[ExperimentUnit]:
+    """Group datasets by recorded ``experiment_id`` (a dataset without one is its
+    own experiment). The representative is the first member named in
+    ``representatives``, else the first selected. Name guesses never group here:
+    they only warn (``shared_control_notice``)."""
+    reps = list(representatives or [])
+    order: List[str] = []
+    groups: Dict[str, List[str]] = {}
+    for ds in datasets:
+        exp = str((ds.metadata or {}).get("experiment_id") or "").strip().lower()
+        key = f"exp:{exp}" if exp else f"ds:{ds.name}"
+        if key not in groups:
+            order.append(key)
+            groups[key] = []
+        groups[key].append(ds.name)
+    units = []
+    for key in order:
+        members = groups[key]
+        used = next((r for r in reps if r in members), members[0])
+        units.append(ExperimentUnit(members, used, key.startswith("exp:")))
+    return units
+
+
+def _result_title(meta_label: str, compare_label: str, n: int, meta_stats: bool,
+                  units: Sequence[ExperimentUnit]) -> str:
+    """Sheet title. A meta-analysis that could not combine anything (one experiment,
+    or < 2 usable GO lists) produced a Compare-style merged table and is named like
+    one, so tools that need meta columns (Meta Volcano) are not offered on it."""
+    if not meta_stats:
+        return f"{compare_label} ({n} datasets)"
+    if len(units) >= 2:
+        return f"{meta_label} ({n} datasets)"
+    why = ("one experiment" if len(units) == 1 and len(units[0].members) > 1
+           else "no combined statistics")
+    return f"{compare_label} ({n} datasets, {why})"
+
+
+def experiment_notices(units: Sequence[ExperimentUnit], kind: str = "gene") -> List[Notice]:
+    """Notices about how experiments were counted (IDs are never echoed)."""
+    notices: List[Notice] = []
+    multi = [u for u in units if len(u.members) > 1]
+    if len(units) == 1 and multi:
+        notices.append(Notice(
+            "warning", SINGLE_EXPERIMENT_TITLE,
+            "All selected datasets belong to one experiment (same experiment_id):\n  "
+            + ", ".join(units[0].members) + "\n\n"
+            "Meta-analysis combines different experiments, so no combined p-values were "
+            "computed: the result is the merged table that Compare gives, opened as a "
+            "'Comparison' sheet. Within one experiment, use its time-series or "
+            "co-expression module result for statistics."))
+        return notices
+    if multi:
+        lines = [f"  • used {u.used}; not combined: "
+                 + ", ".join(m for m in u.members if m != u.used) for u in multi]
+        notices.append(Notice(
+            "information", ONE_PER_EXPERIMENT_TITLE,
+            "Some selected comparisons share an experiment (same experiment_id). Each "
+            "experiment contributes one comparison to the combined statistics:\n"
+            + "\n".join(lines) + "\n\nThe other comparisons stay in the table "
+            "for reference. Choose the representative in the Meta-analysis dialog."))
+    if len(units) == 2:
+        extra = (" Heterogeneity (I², random-effects τ²) cannot be estimated reliably "
+                 "from 2 experiments." if kind == "gene" else "")
+        notices.append(Notice(
+            "information", FEW_EXPERIMENTS_TITLE,
+            "Only 2 experiments are combined. Treat the result as preliminary; 3 or more "
+            "experiments are recommended." + extra))
+    return notices
+
+
+def truncated_go_notice(names: Sequence[str], included: bool) -> Notice:
+    what = ("were INCLUDED as you chose; their missing terms count as not tested, "
+            "which favours terms that happen to be significant" if included else
+            "were left out of the combined statistics (their columns stay in the table)")
+    return Notice(
+        "warning", TRUNCATED_GO_TITLE,
+        "These GO/KEGG results keep only significant terms:\n  " + ", ".join(names) +
+        f"\n\nThey {what}. A term missing from such a list may still have been "
+        "tested. For a full list, re-run the enrichment on the source DE dataset "
+        "(Analysis → GO/KEGG Enrichment).")
 
 
 def _contrast_of(dataset: Dataset) -> Optional[Tuple[str, str]]:
@@ -595,8 +797,12 @@ def shared_control_groups(datasets: Sequence[Dataset]) -> List[Dict[str, Any]]:
     return [dict(info[k], datasets=names) for k, names in groups.items() if len(names) > 1]
 
 
-def shared_control_notice(datasets: Sequence[Dataset]) -> Optional[Notice]:
+def shared_control_notice(datasets: Sequence[Dataset], recorded: bool = True) -> Optional[Notice]:
+    """``recorded=False``: only name-guessed groups (recorded experiments are handled
+    by :func:`experiment_units` and reported by :func:`experiment_notices`)."""
     groups = shared_control_groups(datasets)
+    if not recorded:
+        groups = [g for g in groups if g["basis"] != "experiment_id"]
     if not groups:
         return None
     # experiment IDs are often project names: not echoed here (this text also
@@ -643,11 +849,13 @@ def select_term_ids(datasets: Sequence[Dataset], fdr_max: float = 0.05,
 # ---------------------------------------------------------------- JSON payload
 
 CAVEATS = [
-    "meta_pvalue_fisher / meta_fdr_fisher ignore direction: a gene up in one dataset "
-    "and down in another can be significant. Check meta_direction (concordant/"
-    "discordant) or use meta_pvalue_re (random-effects, signed effect).",
-    "Datasets are treated as independent. Comparisons that share a control group "
-    "(one experiment) make combined p-values too small; combine different experiments.",
+    "Significance (meta_counts.significant) uses meta_fdr_stouffer: directional, so a "
+    "gene up in one experiment and down in another is not significant. "
+    "meta_fdr_fisher ignores direction (significant_fisher counts any-direction change).",
+    "Experiments are counted from recorded experiment_id: comparisons sharing one count "
+    "once (the representative). Datasets without an ID are treated as independent; if "
+    "they share a control group, combined p-values are too small.",
+    "With fewer than 3 experiments, heterogeneity (meta_i2, random-effects) is unreliable.",
 ]
 
 
@@ -689,7 +897,8 @@ def result_payload(result: MetaResult, *, fdr_max: float = 0.05, top_n: int = 20
         return payload
     payload["caveats"] = list(CAVEATS)
 
-    fdr = _num(df, "meta_fdr_fisher")
+    fdr_col = primary_fdr_column(df.columns) or "meta_fdr_stouffer"
+    fdr = _num(df, fdr_col)
     sig = fdr <= fdr_max
     direction = (df["meta_direction"].astype(str) if "meta_direction" in df.columns
                  else pd.Series("", index=df.index))
@@ -703,14 +912,18 @@ def result_payload(result: MetaResult, *, fdr_max: float = 0.05, top_n: int = 20
     }
     meta_counts: Dict[str, Any] = {
         "fdr_max": fdr_max,
+        "fdr_column": fdr_col,
         "with_meta_stats": int(fdr.notna().sum()),
-        "significant_fisher": int(sig.sum()),
+        "significant": int(sig.sum()),
+        "significant_fisher": int((_num(df, "meta_fdr_fisher") <= fdr_max).sum()),
     }
     meta_counts.update({k: int(v.sum()) for k, v in cats.items()})
     if "meta_pvalue_re" in df.columns:
-        re_fdr = pd.Series(benjamini_hochberg(_num(df, "meta_pvalue_re").to_numpy()),
-                           index=df.index)
+        re_fdr = (_num(df, "meta_fdr_re") if "meta_fdr_re" in df.columns else
+                  pd.Series(benjamini_hochberg(_num(df, "meta_pvalue_re").to_numpy()),
+                            index=df.index))
         meta_counts["significant_re"] = int((re_fdr <= fdr_max).sum())
+    payload["n_experiments"] = int(result.summary.get("n_experiments") or len(result.dataset_names))
     payload["meta_counts"] = meta_counts
 
     if include_names:

@@ -1878,7 +1878,8 @@ class MainWindow(QMainWindow):
         from services.meta_analysis_service import MetaAnalysisService
         criteria = self.filter_panel.get_filter_criteria()
         if comparison_type == 'go_term':
-            return {'level': 'terms',
+            # pre-P4 sheets combined every GO list; keep that so content does not change
+            return {'level': 'terms', 'include_truncated': True,
                     'term_ids': MetaAnalysisService.resolve_term_ids(
                         criteria.term_id_list, criteria.gene_list)}
         cross = getattr(self.comparison_panel, 'cross_species_check', None)
@@ -1903,10 +1904,11 @@ class MainWindow(QMainWindow):
         """MetaAnalysisService 로 meta 분석을 돌려 'Meta-analysis: …' 시트를 만든다.
 
         params: MetaAnalysisDialog.params() — level 'genes' | 'terms' + 옵션.
-        공유 Control 경고는 대화상자에서 이미 보여 주므로 여기서는 다시 띄우지 않는다.
+        공유 Control·실험 수·잘린 GO 목록 안내는 대화상자에서 이미 보여 주므로 다시 띄우지 않는다.
         """
         from services.meta_analysis_service import (
-            SHARED_CONTROL_TITLE, MetaAnalysisError, MetaAnalysisService, select_term_ids)
+            FEW_EXPERIMENTS_TITLE, ONE_PER_EXPERIMENT_TITLE, SHARED_CONTROL_TITLE,
+            TRUNCATED_GO_TITLE, MetaAnalysisError, MetaAnalysisService, select_term_ids)
         datasets = [self.presenter.datasets[n] for n in dataset_names
                     if n in self.presenter.datasets]
         if len(datasets) < 2:
@@ -1919,7 +1921,10 @@ class MainWindow(QMainWindow):
             if level == 'terms':
                 ids = params.get('term_ids') or select_term_ids(
                     datasets, fdr_max=float(params.get('term_fdr_max', 0.05)))
-                result = service.term_meta(datasets, ids)
+                result = service.term_meta(
+                    datasets, ids,
+                    representatives=params.get('representatives') or None,
+                    include_truncated=bool(params.get('include_truncated', False)))
             else:
                 result = service.gene_meta(
                     datasets,
@@ -1928,12 +1933,16 @@ class MainWindow(QMainWindow):
                     common_only=bool(params.get('common_only', False)),
                     include_unique=bool(params.get('include_unique', True)),
                     cross_species=bool(params.get('cross_species', False)),
+                    representatives=params.get('representatives') or None,
                 )
         except MetaAnalysisError as e:
             self._show_meta_notice(e.level, e.title, e.text)
             return
+        # the dialog already showed these before the run
+        shown_in_dialog = {SHARED_CONTROL_TITLE, ONE_PER_EXPERIMENT_TITLE,
+                           FEW_EXPERIMENTS_TITLE, TRUNCATED_GO_TITLE}
         for n in result.notices:
-            if n.title != SHARED_CONTROL_TITLE:
+            if n.title not in shown_in_dialog:
                 self._show_meta_notice(n.level, n.title, n.text)
 
         self._pending_sheet_recipe = {

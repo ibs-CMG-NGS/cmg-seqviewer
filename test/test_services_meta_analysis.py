@@ -40,14 +40,14 @@ def test_gene_meta_matches_golden_cross_species(svc):
     ds = de_datasets()
     r = svc.gene_meta([ds["DE_A"], ds["DE_M"]], cross_species=True)
     check_golden("stats_cross_species_AM", r.table)
-    assert [n.level for n in r.notices] == ["information"]
+    assert [n.title for n in r.notices] == ["Cross-species Harmonization", "Few Experiments"]
     assert "DE_M: mouse → human" in r.notices[0].text
 
 
 def test_term_meta_matches_golden(svc):
     ds = go_datasets()
     ids = svc.resolve_term_ids(GO_TERMS[:30] + ["GO:9999999"])
-    r = svc.term_meta([ds["GO_1"], ds["GO_2"], ds["GO_3"]], ids)
+    r = svc.term_meta([ds["GO_1"], ds["GO_2"], ds["GO_3"]], ids, include_truncated=True)
     check_golden("go_terms_123", r.table)
     d = r.to_dataset()
     assert d.dataset_type == DatasetType.GO_ANALYSIS

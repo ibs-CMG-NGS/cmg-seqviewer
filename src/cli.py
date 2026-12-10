@@ -373,12 +373,21 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
 
 def _meta_datasets(args: argparse.Namespace, logger: logging.Logger) -> list:
-    datasets = [_load(Path(p), args.type, logger) for p in args.files]
+    datasets, aliases = [], {}
+    for p in args.files:
+        ds = _load(Path(p), args.type, logger)
+        datasets.append(ds)
+        aliases[str(p)] = ds.name
     if args.db_id:
         db = _database_service(args)
-        datasets += [db.load(dataset_id) for dataset_id in args.db_id]
+        for dataset_id in args.db_id:
+            ds = db.load(dataset_id)
+            datasets.append(ds)
+            aliases[dataset_id] = ds.name
     if len(datasets) < 2:
         raise ValueError("meta needs at least 2 datasets (files and/or --db-id)")
+    # --representative accepts a dataset name, an input file path or a --db-id
+    args.representatives = [aliases.get(r, r) for r in (args.representative or [])]
     return datasets
 
 
@@ -398,10 +407,12 @@ def _meta_report(args: argparse.Namespace, result, logger: logging.Logger) -> in
         print(f"[{notice.level}] {notice.title}: {notice.text}", file=sys.stderr)
     counts = payload["meta_counts"]
     print(f"datasets: {payload['n_datasets']}  rows: {payload['rows']}")
-    print(f"with meta stats: {counts['with_meta_stats']}  "
-          f"Fisher FDR <= {counts['fdr_max']}: {counts['significant_fisher']} "
+    print(f"experiments: {payload.get('n_experiments')}  "
+          f"with meta stats: {counts['with_meta_stats']}")
+    print(f"Stouffer FDR <= {counts['fdr_max']}: {counts['significant']} "
           f"(concordant up {counts['concordant_up']}, down {counts['concordant_down']}, "
           f"discordant {counts['discordant']})")
+    print(f"Fisher FDR <= {counts['fdr_max']} (any direction): {counts['significant_fisher']}")
     if "significant_re" in counts:
         print(f"random-effects FDR <= {counts['fdr_max']}: {counts['significant_re']}")
     for key, names in payload.get("top", {}).items():
@@ -418,7 +429,8 @@ def cmd_meta_genes(args: argparse.Namespace) -> int:
     result = MetaAnalysisService(logger).gene_meta(
         _meta_datasets(args, logger), log2fc_min=args.log2fc_min,
         adj_pvalue_max=args.adj_pvalue_max, common_only=args.common_only,
-        include_unique=not args.no_unique, cross_species=args.cross_species)
+        include_unique=not args.no_unique, cross_species=args.cross_species,
+        representatives=args.representatives)
     return _meta_report(args, result, logger)
 
 
@@ -430,7 +442,9 @@ def cmd_meta_terms(args: argparse.Namespace) -> int:
     if not ids:
         ids = select_term_ids(datasets, fdr_max=args.term_fdr_max,
                               max_terms=args.max_terms)
-    result = MetaAnalysisService(logger).term_meta(datasets, ids)
+    result = MetaAnalysisService(logger).term_meta(
+        datasets, ids, representatives=args.representatives,
+        include_truncated=args.include_truncated)
     return _meta_report(args, result, logger)
 
 
@@ -963,6 +977,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--table-limit", type=int, default=50,
                        help="JSON 테이블 최대 행 (default: 50)")
         p.add_argument("--json", action="store_true", help="JSON으로 출력")
+        p.add_argument("--representative", action="append", default=None,
+                       help="같은 experiment_id 데이터셋 중 결합에 쓸 비교 (이름/파일/--db-id, "
+                            "반복 가능; 기본: 처음 입력한 것)")
 
     p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
     _meta_common(p_mg)
@@ -986,6 +1003,8 @@ def build_parser() -> argparse.ArgumentParser:
                       help="term ID 텍스트 파일 (한 줄에 하나)")
     p_mt.add_argument("--term-fdr-max", type=float, default=0.05,
                       help="term ID 미지정 시: 어느 데이터셋에서든 FDR <= 값인 term 사용")
+    p_mt.add_argument("--include-truncated", action="store_true",
+                      help="유의 term만 남긴 GO 목록도 결합에 포함 (편향; 기본은 제외)")
     p_mt.add_argument("--max-terms", type=int, default=500,
                       help="자동 선택 term 최대 수 (default: 500)")
     p_mt.set_defaults(func=cmd_meta_terms)

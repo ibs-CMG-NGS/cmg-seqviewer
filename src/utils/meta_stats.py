@@ -138,3 +138,105 @@ def combine_pvalues(pvals: Sequence[float],
         'meta_direction': 'concordant' if concordant else 'discordant',
         'meta_found_in': k,
     }
+
+
+# ───────────────────────────────────────────── vectorized (genes × studies)
+# Same formulas as combine_pvalues() / random_effects() above, applied to whole
+# matrices at once (rows = genes/terms, columns = studies, NaN = not tested).
+# The scalar versions stay as the readable reference; tests pin both to equal.
+
+def combine_pvalues_matrix(P: np.ndarray, L: np.ndarray) -> Dict[str, np.ndarray]:
+    """Row-wise Fisher / directional Stouffer. Rows with < 2 usable studies → NaN.
+
+    Returns arrays: fisher, stouffer, z, lfc_mean, concordant (bool), k (int).
+    """
+    P = np.asarray(P, dtype=float)
+    L = np.asarray(L, dtype=float)
+    mask = np.isfinite(P) & np.isfinite(L)
+    k = mask.sum(axis=1)
+    ok = k >= 2
+    p = np.where(mask, np.clip(np.where(mask, P, 1.0), 1e-300, 1.0), 1.0)
+    l = np.where(mask, L, 0.0)
+    kk = np.where(ok, k, 2)
+
+    chi2 = -2.0 * np.sum(np.where(mask, np.log(p), 0.0), axis=1)
+    fisher = st.chi2.sf(chi2, df=2 * kk)
+    z_i = np.where(mask, st.norm.isf(p / 2.0) * np.sign(l), 0.0)
+    z = np.sum(z_i, axis=1) / np.sqrt(kk)
+    stouffer = 2.0 * st.norm.sf(np.abs(z))
+    lfc_mean = np.sum(l, axis=1) / np.where(k > 0, k, 1)
+
+    signs = np.where(mask, np.sign(l), np.nan)
+    pos = np.sum(signs > 0, axis=1)
+    neg = np.sum(signs < 0, axis=1)
+    concordant = ((pos == k) | (neg == k)) & (k > 0)
+
+    nan = np.full(P.shape[0], np.nan)
+    return {
+        "fisher": np.where(ok, fisher, nan),
+        "stouffer": np.where(ok, stouffer, nan),
+        "z": np.where(ok, z, nan),
+        "lfc_mean": np.where(ok, lfc_mean, nan),
+        "concordant": concordant & ok,
+        "k": k,
+        "ok": ok,
+    }
+
+
+def random_effects_matrix(Y: np.ndarray, S: np.ndarray) -> Dict[str, np.ndarray]:
+    """Row-wise DerSimonian-Laird. Rows with < 2 usable studies → NaN.
+
+    Returns arrays: effect, se, ci_low, ci_high, p, i2, tau2, k.
+    """
+    Y = np.asarray(Y, dtype=float)
+    S = np.asarray(S, dtype=float)
+    mask = np.isfinite(Y) & np.isfinite(S) & (S > 0)
+    k = mask.sum(axis=1)
+    ok = k >= 2
+    with np.errstate(divide="ignore", invalid="ignore"):
+        v = np.where(mask, S ** 2, np.inf)
+        w = np.where(mask, 1.0 / v, 0.0)
+        y = np.where(mask, Y, 0.0)
+        sw = w.sum(axis=1)
+        y_fixed = (w * y).sum(axis=1) / sw
+        Q = (w * (y - y_fixed[:, None]) ** 2 * mask).sum(axis=1)
+        c = sw - (w ** 2).sum(axis=1) / sw
+        tau2 = np.where(c > 0, np.maximum(0.0, (Q - (k - 1)) / c), 0.0)
+        i2 = np.where(Q > 0, np.maximum(0.0, (Q - (k - 1)) / Q) * 100.0, 0.0)
+        w_re = np.where(mask, 1.0 / (v + tau2[:, None]), 0.0)
+        sw_re = w_re.sum(axis=1)
+        effect = (w_re * y).sum(axis=1) / sw_re
+        se = np.sqrt(1.0 / sw_re)
+        z = np.where(se > 0, effect / se, 0.0)
+    p = 2.0 * st.norm.sf(np.abs(z))
+    nan = np.full(Y.shape[0], np.nan)
+    pick = lambda a: np.where(ok, a, nan)   # noqa: E731
+    return {
+        "effect": pick(effect), "se": pick(se),
+        "ci_low": pick(effect - 1.96 * se), "ci_high": pick(effect + 1.96 * se),
+        "p": pick(p), "i2": pick(i2), "tau2": pick(tau2), "k": k, "ok": ok,
+    }
+
+
+def leave_one_out_matrix(Y: np.ndarray, S: np.ndarray):
+    """Largest change of the random-effects estimate when one study is dropped.
+
+    Returns ``(max_abs_delta, column_index)`` per row; NaN / -1 where fewer than
+    3 usable studies (dropping one would leave < 2).
+    """
+    Y = np.asarray(Y, dtype=float)
+    S = np.asarray(S, dtype=float)
+    full = random_effects_matrix(Y, S)["effect"]
+    n_rows, n_cols = Y.shape
+    deltas = np.full((n_rows, n_cols), np.nan)
+    mask = np.isfinite(Y) & np.isfinite(S) & (S > 0)
+    k = mask.sum(axis=1)
+    for j in range(n_cols):
+        Yj = Y.copy()
+        Yj[:, j] = np.nan
+        eff = random_effects_matrix(Yj, S)["effect"]
+        deltas[:, j] = np.where(mask[:, j] & (k >= 3), np.abs(eff - full), np.nan)
+    has = np.isfinite(deltas).any(axis=1)
+    best = np.where(has, np.nanargmax(np.where(np.isfinite(deltas), deltas, -np.inf), axis=1), -1)
+    max_delta = np.where(has, np.nanmax(np.where(np.isfinite(deltas), deltas, -np.inf), axis=1), np.nan)
+    return max_delta, best

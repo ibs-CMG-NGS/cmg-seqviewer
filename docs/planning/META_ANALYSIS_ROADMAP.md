@@ -350,6 +350,42 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   연구자가 검토한다. 같은 실험의 비교들을 독립으로 결합했을 때와 유의 유전자 수를 비교해 기록한다.
 - 기존 컬럼은 값이 바뀌지 않는다(P0 golden). 기본값 변경은 릴리스 노트와 F1 도움말 11장에 적는다.
 
+**결과 (구현 2026-12-11)**
+- 사용자 결정: 유의 판정 기본값 = **방향성 Stouffer FDR**(`meta_fdr_stouffer`), 같은 실험의 여러 비교 =
+  **대표 비교 1개**(대화상자에서 실험별로 선택, 기본은 처음 고른 것). 실험 내 Simes 결합은 구현하지 않음
+  (대표 비교만으로 실험 단위 유효성이 확보되고 해석이 단순; 필요해지면 추가).
+- 실험 단위 결합: 기록된 `experiment_id`로만 묶는다(`experiment_units`). 이름 추정은 경고만 하고 숫자를
+  바꾸지 않는다. 모두 한 실험이면 결합 p 없이 안내(`Only One Experiment`). 대표가 아닌 비교는 표에 남는다.
+- 새 컬럼: `meta_fdr_stouffer`, `meta_n_experiments`, `meta_fdr_re`, `meta_loo_max_delta`,
+  `meta_loo_dataset`(실험 3개 이상). 기존 컬럼은 값이 그대로다(P0 golden 통과; golden 비교는 P4 컬럼 추가만 허용).
+- 최소 k: 결과를 자르지 않고, 실험 2개면 "preliminary, 3개 이상 권장" 안내(대화상자 + notice).
+- GO 선택 편향: `go_list_completeness`가 significant_only/partial인 목록은 term meta 결합에서 기본 제외하고
+  경고(원본 DE로 enrichment 재실행 안내), `include_truncated`로 포함. Compare(병합)에는 적용하지 않음.
+  분리 이전 프로젝트의 GO Term 시트는 내용이 바뀌지 않도록 포함 설정으로 복원.
+- 기본값 전환: Meta Volcano, meta-signature enrichment(`deg_input`), CLI/MCP `meta_counts.significant`, figure
+  bundle이 `meta_fdr_stouffer`를 우선 쓰고, 그 컬럼이 없는 예전 표는 Fisher로 폴백.
+- 성능: 유전자 × 실험 행렬로 벡터화(`combine_pvalues_matrix`, `random_effects_matrix`,
+  `leave_one_out_matrix`)하고 표 조립을 dict 조회로 바꿈. 실제 DB DE 13개: 약 25초 → 0.4초.
+- 검증:
+  - 기준 구현 대조: Fisher/Stouffer = `scipy.stats.combine_pvalues`(상대오차 < 1e-8), RE =
+    `statsmodels combine_effects(method_re="dl")`. 단 statsmodels는 음수 τ²를 0으로 자르지 않으므로 그 경우는
+    fixed-effect 추정치와 대조(DerSimonian-Laird 표준 정의).
+  - 시뮬레이션(실험 3개 × 비교 2/3/4개, 공유 Control 상관 0.5, 유전자 10,000 × 200회): α=0.05 1종 오류
+    — 실험 단위 Stouffer 0.0500, Fisher 0.0499; 모든 비교를 독립으로 결합하면 Stouffer 0.177, Fisher 0.085.
+    일관 신호 200개(비교당 z +3) 회수율 97.1%(최소 92.5%), Stouffer FDR ≤ 0.05.
+  - 방향성(A up / B down → Stouffer 비유의, Fisher만 유의), 단일 실험(결합 p 없음), 대표 변경 시 결과 변화,
+    잘린 GO 제외/포함, MCP·CLI 파라미터, 대화상자. 전체 테스트 통과, `mkdocs build --strict` 통과.
+- 실데이터(읽기 전용, cross-species): 실험별 1개씩 3개(mouse Ctrl 프로젝트 / human / mouse Control)
+  → 유전자 1,779개 중 Stouffer FDR 977, Fisher 1,268, RE 120. Stouffer 유의 중 601개는 실험 간 부호가
+  하나라도 다름(두 실험이 강하게 같은 방향이면 유의) — 표의 `meta_direction`과 실험별 컬럼으로 확인 필요.
+  RE 유의가 크게 적은 것은 종 간 이질성(I²) 때문. 13개 전체를 넣으면 기록된 실험(5개 비교)은 1개로
+  계산되고, ID가 없는 human·mouse Control 묶음에는 Possible Shared Control 경고가 뜬다.
+- GUI 확인(사용자): 대표 비교 선택이 결과에 반영됨, 같은 실험만 고르면 결합 p 컬럼 없음, Meta Volcano 기본값
+  Stouffer FDR. 같은 실험만 고른 결과는 Compare 표와 내용이 같으므로(실제 DB로 확인) 시트 이름도
+  `Comparison: Statistics (…, one experiment)`로 연다 — `Meta-analysis:` 이름이면 meta 컬럼이 필요한 도구
+  (Meta Volcano)가 빈 결과를 낸다. GO에서 쓸 수 있는 목록이 2개 미만으로 남을 때도 같다.
+- 남은 일: 연구자 결과 검토, 다음 릴리스 노트에 기본값 변경 명시.
+
 ## P5. 결과 연결
 
 **목표.** 실험 안 분석(time-series / module)과 실험 간 분석(meta)의 결과를 seqviewer 안에서
@@ -449,6 +485,22 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 실데이터: mouse 실험들 vs human 실험으로 실행해 결과를 연구자가 검토한다(사용자 검증 항목).
 
 ---
+
+## 보류: 단일세포 DE의 meta 분석 (2026-12-11, 사용자 결정으로 보류)
+
+현재 앱의 단일세포 데이터(Expression Summary / Distribution, Composition)는 참조용 요약이라 meta 대상이
+아니다. 단일세포 **DE**를 DE 데이터셋으로 넣으면, pseudobulk DE(샘플 단위 DESeq2/edgeR, 예: muscat)는 bulk와
+똑같이 맞다. 그 밖에는 다음 빈틈이 있다(재개 시 출발점).
+
+1. **형식 인식**: Seurat `FindMarkers` 출력(`avg_log2FC`, `p_val`, `p_val_adj`, `pct.1`, `pct.2`)이 DE로 인식되지
+   않고 Multi-Group으로 판정되며 gene_id가 행 번호로 채워진다(시험 파일로 확인). scanpy
+   `rank_genes_groups` 출력도 확인 필요.
+2. **세포 단위 검정**: 세포를 반복으로 취급한 p(0 또는 1e-300 수준)는 pseudoreplication이라 결합에 쓰면 안
+   된다. SE가 없어 RE도 불가. 판별(`pct.1`/`pct.2`, SE 없음, p=0) 후 meta에서 기본 제외 + 경고.
+3. **세포 타입 단위**: 한 연구의 세포 타입별 DE는 같은 개체를 공유하므로 Experiment ID가 같다. 지금의
+   "실험당 대표 1개"는 세포 타입 하나를 고르게 되어 의미가 틀어진다. 실험 단위를 "실험 × 세포 타입"으로
+   세고, 선택한 데이터셋의 `cell_type`이 섞이면 경고(또는 세포 타입별로 따로 meta).
+4. (선택) 표본 수 가중 Stouffer — 단일세포 연구 간 표본 수 차이가 크다(bulk에도 해당).
 
 ## 5. 공통 검증 규칙 (모든 Phase)
 

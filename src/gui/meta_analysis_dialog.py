@@ -3,9 +3,11 @@
 Meta-analysis is kept apart from Compare on purpose (roadmap §2.5): Compare
 merges any selected datasets into one table (per-dataset log2FC/padj or
 FE/FDR, Status, Found_in) and never computes combined statistics; this dialog
-combines evidence across *experiments*. The shared-control guess
-(``shared_control_groups``: experiment_id, else a name guess) only informs the user here — it never changes what
-is computed.
+combines evidence across *experiments*.
+
+Experiments are counted from recorded ``experiment_id`` (P3): comparisons of one
+experiment contribute one representative, chosen here (P4). Datasets without an
+ID count as separate experiments; the name-based shared-control guess only warns.
 """
 from __future__ import annotations
 
@@ -13,23 +15,25 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
     QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
     QRadioButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from models.data_models import Dataset, DatasetType
-from services.meta_analysis_service import shared_control_groups
+from services.meta_analysis_service import experiment_units, shared_control_groups
+from utils.meta_audit import go_list_completeness
 
 GENES, TERMS = "genes", "terms"
 _LEVEL_TYPES = {GENES: DatasetType.DIFFERENTIAL_EXPRESSION, TERMS: DatasetType.GO_ANALYSIS}
 
 _INTRO = (
     "Combines evidence for each gene or GO/KEGG term across <b>different experiments</b> "
-    "(studies, models, cohorts, species): Fisher, Stouffer and random-effects.<br>"
-    "Comparisons that share one control group are <b>one experiment</b>: combining them "
-    "understates p. To put those side by side, use <b>Compare</b> (merged table); for "
-    "statistics within one experiment, use its time-series or co-expression module result."
+    "(studies, models, cohorts, species). Significance is judged by the directional "
+    "Stouffer FDR; random-effects gives the pooled effect and heterogeneity.<br>"
+    "Comparisons that share one control group are <b>one experiment</b> and count once. "
+    "To put those side by side, use <b>Compare</b> (merged table); for statistics within "
+    "one experiment, use its time-series or co-expression module result."
 )
 
 
@@ -72,6 +76,11 @@ class MetaAnalysisDialog(QDialog):
         self.experiment_label.setWordWrap(True)
         self.experiment_label.setTextFormat(Qt.TextFormat.RichText)
         dv.addWidget(self.experiment_label)
+        self.rep_box = QGroupBox("Representative comparison per experiment")
+        self.rep_form = QFormLayout(self.rep_box)
+        self.rep_box.setVisible(False)
+        dv.addWidget(self.rep_box)
+        self._rep_combos: Dict[str, QComboBox] = {}
         root.addWidget(ds_box)
 
         self.options = QStackedWidget()
@@ -128,6 +137,13 @@ class MetaAnalysisDialog(QDialog):
         self.term_fdr_spin.setSingleStep(0.01)
         self.term_fdr_spin.setValue(0.05)
         form.addRow("If empty: terms with FDR ≤", self.term_fdr_spin)
+        self.include_truncated_check = QCheckBox(
+            "Include GO lists that keep only significant terms (biased)")
+        self.include_truncated_check.setToolTip(
+            "A term missing from a significant-only list may still have been tested, so "
+            "such lists favour terms that happen to be significant. Left out by default.")
+        self.include_truncated_check.toggled.connect(self._update_state)
+        form.addRow(self.include_truncated_check)
         return box
 
     # ── behaviour ────────────────────────────────────────────────────────
@@ -164,38 +180,93 @@ class MetaAnalysisDialog(QDialog):
     def experiment_groups(self) -> List[dict]:
         return shared_control_groups([self._datasets[n] for n in self.selected_names()])
 
-    @staticmethod
-    def _group_label(group: dict) -> str:
-        if group["basis"] == "experiment_id":
-            return f"experiment <b>{group['experiment_id']}</b>"
-        return f"{group['organism']} / {group['control']} <i>(guessed from names)</i>"
+    def truncated_names(self) -> List[str]:
+        """Selected GO results that keep only significant terms."""
+        if self.level() != TERMS:
+            return []
+        return [n for n in self.selected_names()
+                if go_list_completeness(self._datasets[n].dataframe)
+                in ("significant_only", "partial")]
+
+    def _units(self):
+        names = self.selected_names()
+        if self.level() == TERMS and not self.include_truncated_check.isChecked():
+            skip = set(self.truncated_names())
+            names = [n for n in names if n not in skip]
+        return experiment_units([self._datasets[n] for n in names], self.representatives())
+
+    def representatives(self) -> List[str]:
+        return [c.currentText() for c in self._rep_combos.values()]
+
+    def _rebuild_rep_combos(self, units) -> None:
+        keep = {key: c.currentText() for key, c in self._rep_combos.items()}
+        while self.rep_form.rowCount():
+            self.rep_form.removeRow(0)
+        self._rep_combos = {}
+        for unit in units:
+            if len(unit.members) < 2:
+                continue
+            key = "|".join(unit.members)
+            combo = QComboBox()
+            combo.addItems(unit.members)
+            if keep.get(key) in unit.members:
+                combo.setCurrentText(keep[key])
+            self._rep_combos[key] = combo
+            self.rep_form.addRow(f"{len(unit.members)} comparisons, one experiment:", combo)
+        self.rep_box.setVisible(bool(self._rep_combos))
 
     def _update_state(self) -> None:
         names = self.selected_names()
-        groups = self.experiment_groups()
+        units = self._units() if len(names) >= 2 else []
+        self._rebuild_rep_combos(units)
+        guessed = [g for g in self.experiment_groups() if g["basis"] == "name"]
+        parts: List[str] = []
         if self.dataset_list.count() == 0:
             kind = "DE" if self.level() == GENES else "GO/KEGG"
-            text = f"<i>No {kind} datasets are loaded.</i>"
+            parts.append(f"<i>No {kind} datasets are loaded.</i>")
         elif len(names) < 2:
-            text = "<i>Select 2 or more datasets from different experiments.</i>"
-        elif groups:
-            rows = "".join(
-                f"<li>{self._group_label(g)}: {', '.join(g['datasets'])}</li>" for g in groups)
-            confirmed = all(g["basis"] == "experiment_id" for g in groups)
-            head = ("⚠ Same experiment." if confirmed else "⚠ Possible shared control.")
-            text = (f"<span style='color:#b35900'><b>{head}</b> These datasets share control "
-                    f"samples:</span><ul>{rows}</ul>Their combined p-values will be "
-                    "underestimated. Keep one per experiment, or use Compare for a merged "
-                    "table.")
+            parts.append("<i>Select 2 or more datasets from different experiments.</i>")
         else:
-            selected = [self._datasets[n] for n in names]
-            known = sum(1 for d in selected if (d.metadata or {}).get("experiment_id"))
-            how = ("from their experiment IDs" if known == len(selected) else
-                   "guessed from organism and control label" if known == 0 else
-                   "from experiment IDs where set, otherwise guessed from names")
-            text = ("<span style='color:#2e7d32'>✓ The selected datasets come from different "
-                    f"experiments ({how}).</span>")
-        self.experiment_label.setText(text)
+            truncated = self.truncated_names()
+            if truncated:
+                verb = ("are included (biased)" if self.include_truncated_check.isChecked()
+                        else "are left out of the combined statistics")
+                parts.append("<span style='color:#b35900'><b>⚠ Significant-only GO lists</b> "
+                             f"{verb}: {', '.join(truncated)}</span>")
+            multi = [u for u in units if len(u.members) > 1]
+            if len(units) == 1 and multi:
+                parts.append("<span style='color:#b35900'><b>⚠ Same experiment.</b> All "
+                             "selected datasets share one experiment ID, so no combined "
+                             "p-values will be computed. Use Compare for a merged table, or "
+                             "the experiment's time-series / module result.</span>")
+            elif len(units) < 2:
+                parts.append("<span style='color:#b35900'>Fewer than 2 usable datasets.</span>")
+            else:
+                if multi:
+                    parts.append("ℹ Some selected comparisons share an experiment ID; each "
+                                 "experiment contributes the comparison chosen below.")
+                if guessed:
+                    rows = "".join(
+                        f"<li>{g['organism']} / {g['control']}: {', '.join(g['datasets'])}</li>"
+                        for g in guessed)
+                    parts.append("<span style='color:#b35900'><b>⚠ Possible shared control</b> "
+                                 "<i>(guessed from names; no experiment ID recorded)</i>:</span>"
+                                 f"<ul>{rows}</ul>If these share control samples, their combined "
+                                 "p-values will be underestimated. Keep one per experiment, or "
+                                 "record experiment IDs in the Database Browser.")
+                else:
+                    selected = [self._datasets[n] for n in names]
+                    known = sum(1 for d in selected if (d.metadata or {}).get("experiment_id"))
+                    how = ("from their experiment IDs" if known == len(selected) else
+                           "guessed from organism and control label" if known == 0 else
+                           "from experiment IDs where set, otherwise guessed from names")
+                    parts.append(f"<span style='color:#2e7d32'>✓ {len(units)} experiments: the "
+                                 f"selected datasets come from different experiments ({how})."
+                                 "</span>")
+                if len(units) == 2:
+                    parts.append("<span style='color:#666'>Only 2 experiments — treat the result "
+                                 "as preliminary; 3 or more are recommended.</span>")
+        self.experiment_label.setText("<br>".join(parts))
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(len(names) >= 2)
 
     def term_ids(self) -> Optional[List[str]]:
@@ -210,6 +281,9 @@ class MetaAnalysisDialog(QDialog):
                     "log2fc_min": self.log2fc_spin.value(),
                     "adj_pvalue_max": self.padj_spin.value(),
                     "common_only": self.common_only_check.isChecked(),
-                    "cross_species": self.cross_species_check.isChecked()}
+                    "cross_species": self.cross_species_check.isChecked(),
+                    "representatives": self.representatives()}
         return {"level": TERMS, "term_ids": self.term_ids(),
-                "term_fdr_max": self.term_fdr_spin.value()}
+                "term_fdr_max": self.term_fdr_spin.value(),
+                "include_truncated": self.include_truncated_check.isChecked(),
+                "representatives": self.representatives()}

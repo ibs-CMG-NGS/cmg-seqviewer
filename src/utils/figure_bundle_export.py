@@ -350,7 +350,7 @@ def _fig_atlas_payload(context: Mapping[str, Any]):
             (c for c in ("meta_effect_log2fc", "meta_log2fc_mean", "meta_log2fe_mean")
              if c in df.columns), "meta_log2fc_mean")
         p_col = params.get("p_col") or next(
-            (c for c in ("meta_pvalue_fisher", "meta_fdr_fisher",
+            (c for c in ("meta_fdr_stouffer", "meta_pvalue_fisher", "meta_fdr_fisher",
                          "meta_pvalue_stouffer", "meta_pvalue_re")
              if c in df.columns), "meta_pvalue_fisher")
         out = _rename_cols(df, {x_col: "log2FC", p_col: "padj"})

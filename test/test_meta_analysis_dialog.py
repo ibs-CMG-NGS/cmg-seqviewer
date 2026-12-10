@@ -34,7 +34,8 @@ def test_run_needs_two_and_shared_control_is_flagged(qtbot):
     dlg.set_checked(["A vs CONTROL", "C vs Cont"])
     assert "come from different experiments" in dlg.experiment_label.text()
     assert dlg.params() == {"level": "genes", "log2fc_min": 0.5, "adj_pvalue_max": 0.1,
-                            "common_only": False, "cross_species": False}
+                            "common_only": False, "cross_species": False,
+                            "representatives": []}
 
 
 def test_term_params(qtbot):
@@ -43,4 +44,5 @@ def test_term_params(qtbot):
     dlg.terms_radio.setChecked(True)
     dlg.term_ids_edit.setPlainText("GO:0000001, GO:0000002\nhsa04110")
     assert dlg.params() == {"level": "terms", "term_ids": ["GO:0000001", "GO:0000002", "hsa04110"],
-                            "term_fdr_max": 0.05}
+                            "term_fdr_max": 0.05, "include_truncated": False,
+                            "representatives": []}

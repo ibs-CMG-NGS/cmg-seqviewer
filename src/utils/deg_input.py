@@ -30,6 +30,14 @@ logger = logging.getLogger(__name__)
 # meta 시트 (Comparison: Statistics) 컬럼
 _META_FDR = "meta_fdr_fisher"
 _META_PVALUE = "meta_pvalue_fisher"
+# P4: directional Stouffer is the default significance; Fisher columns remain the
+# fallback for meta tables saved before it existed.
+_META_FDR_PRIMARY = "meta_fdr_stouffer"
+_META_PVALUE_PRIMARY = "meta_pvalue_stouffer"
+
+
+def _meta_p(df: pd.DataFrame) -> str:
+    return _META_PVALUE_PRIMARY if _META_PVALUE_PRIMARY in df.columns else _META_PVALUE
 _META_EFFECT_MAIN = "meta_log2fc_mean"
 _META_EFFECT_VARIANT = "meta_log2fe_mean"
 _META_DIRECTION = "meta_direction"
@@ -165,14 +173,16 @@ def parse_gene_list(text: str, species: str = "human") -> Tuple[List[str], List[
 
 
 def _fdr_mask(df: pd.DataFrame, cutoff: float, fname: str) -> Tuple[np.ndarray, str, bool]:
-    """FDR 통과 마스크 — meta_fdr_fisher 직접 사용, 부재 시 meta_pvalue_fisher BH 폴백.
+    """FDR 통과 마스크 — meta_fdr_stouffer(P4 기본), 없으면 meta_fdr_fisher, 둘 다 없으면
+    meta_pvalue_fisher BH 폴백.
 
     Returns (mask, fdr_column_used, fallback_flag).
     multipletests는 NaN을 만나면 전체 결과를 NaN으로 오염시키므로 NaN을 사전 제거한다.
     """
-    if _META_FDR in df.columns:
-        mask = pd.to_numeric(df[_META_FDR], errors="coerce").to_numpy(dtype=float) <= cutoff
-        return mask, _META_FDR, False
+    for col in (_META_FDR_PRIMARY, _META_FDR):
+        if col in df.columns:
+            mask = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float) <= cutoff
+            return mask, col, False
     if _META_PVALUE not in df.columns:
         raise KeyError(
             f"{fname}: missing FDR column {_META_FDR!r} — cannot fall back, "
@@ -227,11 +237,12 @@ def extract_meta_signature(
 ) -> DegInput:
     """source ③ meta-signature (Comparison: Statistics) → DegInput (+ranked, G16).
 
-    - FDR: meta_fdr_fisher <= cutoff (부재 시 meta_pvalue_fisher에 BH 직접 적용).
+    - FDR: meta_fdr_stouffer <= cutoff (P4 기본; 구버전 표는 meta_fdr_fisher, 그것도 없으면
+      meta_pvalue_fisher에 BH 직접 적용).
     - 효과크기: meta_log2fc_mean 우선, 없으면 meta_log2fe_mean (변종 폴백).
     - 방향: 효과크기 부호 (UP>0 / DOWN<0). require_direction_concordant=True이고
       'meta_direction' 컬럼이 있으면 부호 불일치 행 제거 (대소문자 무관).
-    - ranked: 'meta_z' 있으면 z, 없으면 -log10(meta_pvalue_fisher) × sign(effect).
+    - ranked: 'meta_z' 있으면 z, 없으면 -log10(meta_pvalue_stouffer, 구버전은 fisher) × sign(effect).
     """
     if "symbol" not in dataframe.columns:
         raise KeyError("extract_meta_signature: missing required column 'symbol'")
@@ -276,10 +287,10 @@ def extract_meta_signature(
             for s, sc in zip(raw_symbols, z)
             if not np.isnan(sc)
         ]
-    elif _META_PVALUE in df.columns:
-        p = pd.to_numeric(df[_META_PVALUE], errors="coerce").to_numpy(dtype=float)[keep]
+    elif _meta_p(df) in df.columns:
+        p = pd.to_numeric(df[_meta_p(df)], errors="coerce").to_numpy(dtype=float)[keep]
         scores = _rank_score(p, eff_selected)
-        ranked_from = f"-log10({_META_PVALUE})*sign({effect_col})"
+        ranked_from = f"-log10({_meta_p(df)})*sign({effect_col})"
         ranked = [
             (normalize_case(str(s), species), float(sc))
             for s, sc in zip(raw_symbols, scores)
@@ -291,8 +302,8 @@ def extract_meta_signature(
         columns_used.append(_META_DIRECTION)
     if _META_Z in df.columns:
         columns_used.append(_META_Z)
-    if ranked_from is not None and _META_PVALUE in df.columns:
-        columns_used.append(_META_PVALUE)
+    if ranked_from is not None and _meta_p(df) in df.columns:
+        columns_used.append(_meta_p(df))
 
     meta: Dict[str, Any] = {
         "source": "meta",
@@ -336,14 +347,14 @@ def extract_ranked(dataframe: pd.DataFrame, cutoff: float) -> List[Tuple[str, fl
     keep = fdr_mask.copy()
     if _META_Z in df.columns:
         scores_full = pd.to_numeric(df[_META_Z], errors="coerce").to_numpy(dtype=float)
-    elif _META_PVALUE in df.columns:
+    elif _meta_p(df) in df.columns:
         effect, _ = _effect_array(df)
         keep &= ~np.isnan(effect)
-        p = pd.to_numeric(df[_META_PVALUE], errors="coerce").to_numpy(dtype=float)
+        p = pd.to_numeric(df[_meta_p(df)], errors="coerce").to_numpy(dtype=float)
         scores_full = _rank_score(p, effect)
     else:
         raise KeyError(
-            f"extract_ranked: cannot rank — neither {_META_Z!r} nor {_META_PVALUE!r} present"
+            f"extract_ranked: cannot rank — neither {_META_Z!r} nor {_meta_p(df)!r} present"
         )
     symbols = df["symbol"].to_numpy()[keep]
     scores = scores_full[keep]

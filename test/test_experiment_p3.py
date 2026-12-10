@@ -195,8 +195,10 @@ def test_experiment_id_decides_shared_experiment():
 def test_notice_does_not_echo_experiment_id():
     r = MetaAnalysisService().gene_meta([_with_exp(_de("A vs Ctrl"), "secret-proj"),
                                          _with_exp(_de("B vs Sham"), "secret-proj")])
-    notice = next(n for n in r.notices if n.title == SHARED_CONTROL_TITLE)
-    assert "secret-proj" not in notice.text and "same experiment_id" in notice.text
+    # P4: a recorded experiment is handled (no combined p), not merely warned about
+    assert [n.title for n in r.notices] == ["Only One Experiment"]
+    assert all("secret-proj" not in n.text for n in r.notices)
+    assert "meta_pvalue_fisher" not in r.table.columns
 
 
 # ── CLI ───────────────────────────────────────────────────────────────────────

@@ -31,8 +31,10 @@ def render_meta_volcano(ax, df, params):
     }
 
     df_cols = set(df.columns) if df is not None else set()
-    p_defaults = (('meta_pvalue_fisher', 'Fisher'), ('meta_fdr_fisher', 'Fisher FDR'),
-                  ('meta_pvalue_stouffer', 'Stouffer'), ('meta_pvalue_re', 'Random-effects'))
+    # P4: directional Stouffer FDR first; Fisher only for tables saved before P4
+    p_defaults = (('meta_fdr_stouffer', 'Stouffer FDR'), ('meta_pvalue_fisher', 'Fisher'),
+                  ('meta_fdr_fisher', 'Fisher FDR'), ('meta_pvalue_stouffer', 'Stouffer'),
+                  ('meta_pvalue_re', 'Random-effects'))
     p_col = params.get('p_col')
     p_src_name = params.get('p_source_name')
     if not p_col:  # headless callers (CLI/MCP) may omit it: same order as the dialog
@@ -52,7 +54,7 @@ def render_meta_volcano(ax, df, params):
     if not x_col or not p_col or x_col not in df.columns or p_col not in df.columns:
         ax.text(0.5, 0.5,
                 "No meta-analysis columns found.\n"
-                "Run Compare → Statistics Filtering on 2+ datasets first.",
+                "Run Analysis → Meta-analysis on 2+ experiments first.",
                 ha='center', va='center', transform=ax.transAxes, color='#888888')
         return pd.DataFrame(), None
 
