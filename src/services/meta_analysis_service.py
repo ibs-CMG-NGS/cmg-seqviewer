@@ -372,8 +372,8 @@ class MetaAnalysisService:
 
         return MetaResult(
             table=result_df,
-            title=(f"Meta-analysis: Genes ({len(datasets)} datasets)" if meta_stats
-                   else f"Comparison: Statistics ({len(datasets)} datasets)"),
+            title=_result_title("Meta-analysis: Genes", "Comparison: Statistics",
+                                len(datasets), meta_stats, units),
             kind="gene",
             dataset_names=[ds.name for ds in datasets],
             notices=notices,
@@ -606,8 +606,8 @@ class MetaAnalysisService:
         self.logger.info(f"GO term comparison: {len(result_df)} terms across {len(datasets)} datasets")
         return MetaResult(
             table=result_df,
-            title=(f"Meta-analysis: GO Terms ({len(datasets)} datasets)" if meta_stats
-                   else f"Comparison: GO Terms ({len(datasets)} datasets)"),
+            title=_result_title("Meta-analysis: GO Terms", "Comparison: GO Terms",
+                                len(datasets), meta_stats, units),
             kind="term",
             dataset_names=dataset_names,
             notices=notices,
@@ -693,6 +693,20 @@ def experiment_units(datasets: Sequence[Dataset],
     return units
 
 
+def _result_title(meta_label: str, compare_label: str, n: int, meta_stats: bool,
+                  units: Sequence[ExperimentUnit]) -> str:
+    """Sheet title. A meta-analysis that could not combine anything (one experiment,
+    or < 2 usable GO lists) produced a Compare-style merged table and is named like
+    one, so tools that need meta columns (Meta Volcano) are not offered on it."""
+    if not meta_stats:
+        return f"{compare_label} ({n} datasets)"
+    if len(units) >= 2:
+        return f"{meta_label} ({n} datasets)"
+    why = ("one experiment" if len(units) == 1 and len(units[0].members) > 1
+           else "no combined statistics")
+    return f"{compare_label} ({n} datasets, {why})"
+
+
 def experiment_notices(units: Sequence[ExperimentUnit], kind: str = "gene") -> List[Notice]:
     """Notices about how experiments were counted (IDs are never echoed)."""
     notices: List[Notice] = []
@@ -703,8 +717,9 @@ def experiment_notices(units: Sequence[ExperimentUnit], kind: str = "gene") -> L
             "All selected datasets belong to one experiment (same experiment_id):\n  "
             + ", ".join(units[0].members) + "\n\n"
             "Meta-analysis combines different experiments, so no combined p-values were "
-            "computed. Within one experiment, use its time-series or co-expression module "
-            "result; Compare gives a merged table of these comparisons."))
+            "computed: the result is the merged table that Compare gives, opened as a "
+            "'Comparison' sheet. Within one experiment, use its time-series or "
+            "co-expression module result for statistics."))
         return notices
     if multi:
         lines = [f"  • used {u.used}; not combined: "

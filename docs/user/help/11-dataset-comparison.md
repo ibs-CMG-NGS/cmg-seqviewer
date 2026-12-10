@@ -202,8 +202,10 @@ The dialog checks the ticked datasets as you select them:
 
 Recorded Experiment IDs decide what is combined; the name guess only warns and
 never changes the numbers. If every ticked dataset has the same Experiment ID,
-no combined p-values are computed (use Compare, or the experiment's time-series
-/ module result). With only 2 experiments the dialog notes that the result is
+no combined p-values are computed: the result is the same merged table Compare
+gives and opens as a *Comparison: Statistics (…, one experiment)* sheet (the
+same happens for GO terms when fewer than 2 usable lists remain). For
+statistics within one experiment, use its time-series / module result. With only 2 experiments the dialog notes that the result is
 preliminary — heterogeneity cannot be estimated reliably; 3 or more are
 recommended.
 

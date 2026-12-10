@@ -380,6 +380,10 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   하나라도 다름(두 실험이 강하게 같은 방향이면 유의) — 표의 `meta_direction`과 실험별 컬럼으로 확인 필요.
   RE 유의가 크게 적은 것은 종 간 이질성(I²) 때문. 13개 전체를 넣으면 기록된 실험(5개 비교)은 1개로
   계산되고, ID가 없는 human·mouse Control 묶음에는 Possible Shared Control 경고가 뜬다.
+- GUI 확인(사용자): 대표 비교 선택이 결과에 반영됨, 같은 실험만 고르면 결합 p 컬럼 없음, Meta Volcano 기본값
+  Stouffer FDR. 같은 실험만 고른 결과는 Compare 표와 내용이 같으므로(실제 DB로 확인) 시트 이름도
+  `Comparison: Statistics (…, one experiment)`로 연다 — `Meta-analysis:` 이름이면 meta 컬럼이 필요한 도구
+  (Meta Volcano)가 빈 결과를 낸다. GO에서 쓸 수 있는 목록이 2개 미만으로 남을 때도 같다.
 - 남은 일: 연구자 결과 검토, 다음 릴리스 노트에 기본값 변경 명시.
 
 ## P5. 결과 연결
@@ -481,6 +485,22 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 실데이터: mouse 실험들 vs human 실험으로 실행해 결과를 연구자가 검토한다(사용자 검증 항목).
 
 ---
+
+## 보류: 단일세포 DE의 meta 분석 (2026-12-11, 사용자 결정으로 보류)
+
+현재 앱의 단일세포 데이터(Expression Summary / Distribution, Composition)는 참조용 요약이라 meta 대상이
+아니다. 단일세포 **DE**를 DE 데이터셋으로 넣으면, pseudobulk DE(샘플 단위 DESeq2/edgeR, 예: muscat)는 bulk와
+똑같이 맞다. 그 밖에는 다음 빈틈이 있다(재개 시 출발점).
+
+1. **형식 인식**: Seurat `FindMarkers` 출력(`avg_log2FC`, `p_val`, `p_val_adj`, `pct.1`, `pct.2`)이 DE로 인식되지
+   않고 Multi-Group으로 판정되며 gene_id가 행 번호로 채워진다(시험 파일로 확인). scanpy
+   `rank_genes_groups` 출력도 확인 필요.
+2. **세포 단위 검정**: 세포를 반복으로 취급한 p(0 또는 1e-300 수준)는 pseudoreplication이라 결합에 쓰면 안
+   된다. SE가 없어 RE도 불가. 판별(`pct.1`/`pct.2`, SE 없음, p=0) 후 meta에서 기본 제외 + 경고.
+3. **세포 타입 단위**: 한 연구의 세포 타입별 DE는 같은 개체를 공유하므로 Experiment ID가 같다. 지금의
+   "실험당 대표 1개"는 세포 타입 하나를 고르게 되어 의미가 틀어진다. 실험 단위를 "실험 × 세포 타입"으로
+   세고, 선택한 데이터셋의 `cell_type`이 섞이면 경고(또는 세포 타입별로 따로 meta).
+4. (선택) 표본 수 가중 Stouffer — 단일세포 연구 간 표본 수 차이가 크다(bulk에도 해당).
 
 ## 5. 공통 검증 규칙 (모든 Phase)
 

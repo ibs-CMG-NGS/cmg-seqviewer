@@ -120,9 +120,14 @@ def test_shared_experiment_contributes_one_comparison():
 def test_one_experiment_gives_no_combined_p():
     a1 = _de("A 24h", [3.0, 1.0], [1e-9, 0.2], exp="e")
     a2 = _de("A 48h", [3.0, 1.0], [1e-9, 0.2], exp="e")
-    r = MetaAnalysisService().gene_meta([a1, a2], log2fc_min=0)
+    svc = MetaAnalysisService()
+    r = svc.gene_meta([a1, a2], log2fc_min=0)
     assert not any(c.startswith("meta_") for c in r.table.columns)
     assert [n.title for n in r.notices] == ["Only One Experiment"]
+    # same table as Compare, named like a Compare sheet (no Meta Volcano on it)
+    assert r.title == "Comparison: Statistics (2 datasets, one experiment)"
+    pd.testing.assert_frame_equal(r.table, svc.gene_meta([a1, a2], log2fc_min=0,
+                                                         meta_stats=False).table)
     assert result_payload(r)["meta_counts"]["significant"] == 0
 
 
@@ -200,6 +205,9 @@ def test_truncated_go_lists_are_left_out_by_default():
     assert "Significant-only GO Lists" in [n.title for n in r.notices]
     assert r.table["meta_found_in"].dropna().str.endswith("/2").all()
     assert "GO_3_fe" in r.table.columns                       # columns kept for reference
+    assert r.title == "Meta-analysis: GO Terms (3 datasets)"
+    only_one = svc.term_meta([go["GO_1"], go["GO_3"]], GO_TERMS)      # 1 usable list left
+    assert only_one.title == "Comparison: GO Terms (2 datasets, no combined statistics)"
     r_all = svc.term_meta(datasets, GO_TERMS, include_truncated=True)
     assert r_all.table["meta_found_in"].dropna().str.endswith("/3").any()
     assert r_all.recipe["include_truncated"] is True
