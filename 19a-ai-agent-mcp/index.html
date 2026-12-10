@@ -1258,6 +1258,16 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 <td><code>allow_network</code> + <code>aggregate</code></td>
 </tr>
 <tr>
+<td>"Which genes change in the same direction in the mouse study and the human study?"</td>
+<td><code>meta_genes</code> (add <code>cross_species=true</code> for mouse/rat → human)</td>
+<td>counts: default; gene names: <code>aggregate</code>; table: <code>preview</code></td>
+</tr>
+<tr>
+<td>"Which GO terms are consistently enriched across these three GO results?"</td>
+<td><code>meta_terms</code> (term IDs optional)</td>
+<td>counts: default; term names: <code>aggregate</code>; table: <code>preview</code></td>
+</tr>
+<tr>
 <td>"Run GSEA prerank on this meta-analysis result"</td>
 <td><code>run_enrichment_meta</code></td>
 <td><code>allow_network</code> + <code>aggregate</code></td>
@@ -1294,13 +1304,24 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 <td><code>compare_datasets</code> → <code>export_table</code> on its <code>result_handle</code></td>
 <td><code>allow_write</code></td>
 </tr>
+<tr>
+<td>"Meta-analyze these DE results, draw a meta volcano, and save the table as xlsx"</td>
+<td><code>meta_genes</code> → <code>plot</code> (<code>meta_volcano</code>) / <code>export_table</code> on its <code>result_handle</code></td>
+<td><code>allow_images</code> + <code>allow_write</code></td>
+</tr>
 </tbody>
 </table>
 <p>Plots are saved as files in your workspace folder, and the AI also gets a
 small PNG preview back so it can look at what it drew — you can ask it to
 describe the plot or adjust it ("the labels overlap, show only the top 10
-terms"). Enrichment and comparison results come back as a new dataset
-(<code>result_handle</code>), so you can keep working on them: plot, filter, or export.</p>
+terms"). Enrichment, comparison and meta-analysis results come back as a new
+dataset (<code>result_handle</code>), so you can keep working on them: plot, filter, or export.</p>
+<p>Meta-analysis responses always carry the number of datasets, the counts behind
+the result, and two caveats the AI should repeat to you: Fisher p ignores
+direction, and the datasets are treated as independent. If the inputs look
+like comparisons against one shared control (one experiment), the response
+also carries a <strong>Possible Shared Control</strong> warning — see Section 11.7 for why
+that matters and what to use instead.</p>
 <p><strong>To explore freely with your own data</strong>, open up the policy file in the
 project folder (<code>.cmg-mcp-policy.json</code>):</p>
 <pre><code class="language-json">{
@@ -1423,6 +1444,8 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
 <li>Filtering (statistical, gene list, keyword, column subset)</li>
 <li>Headless plot rendering and table export (opt-in)</li>
 <li>DE dataset comparison</li>
+<li>Cross-dataset meta-analysis: gene level (<code>meta_genes</code>) and GO/KEGG term
+  level (<code>meta_terms</code>), with the same numbers as the GUI's <strong>Analysis → Meta-analysis</strong></li>
 <li>GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)</li>
 <li>Gene search (always) and gene x cell-type expression values
@@ -1478,7 +1501,9 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
 and sends a PNG preview to your AI client. Plot artifacts also need <code>allow_write</code>;
 table exports need <code>allow_write</code> as well. Comparison gene lists and enrichment
 results are data values, so they require <code>data_policy=aggregate</code> or <code>preview</code>;
-a comparison/enrichment table requires <code>preview</code>. Enrichment also needs
+a comparison/enrichment table requires <code>preview</code>. Meta-analysis follows the
+same rule: counts at <code>schema_only</code>, gene/term names at <code>aggregate</code>, table rows
+at <code>preview</code>. Enrichment also needs
 <code>allow_network=true</code> because even local runs may need annotation caches.
 Local-database tools need the separate <code>allow_database</code> opt-in regardless of
 <code>data_policy</code> (it controls whether the catalog is visible at all, not how
@@ -1490,11 +1515,10 @@ handle hashes, policy, and response sizes — not row values or absolute paths.<
 <ul>
 <li>No GUI bridge or live GUI control.</li>
 <li>No in-app chat; use your own MCP client.</li>
-<li>The meta-signature enrichment path expects a dataset that already has
-  meta-analysis columns (<code>meta_fdr_fisher</code>/<code>meta_pvalue_fisher</code>,
-  <code>meta_log2fc_mean</code>, <code>symbol</code>), e.g. one exported from the GUI's
-  Compare &gt; Statistics Filtering. MCP does not compute the meta-analysis
-  combination itself.</li>
+<li>The meta-signature enrichment path expects a dataset with meta-analysis
+  columns (<code>meta_fdr_fisher</code>/<code>meta_pvalue_fisher</code>, <code>meta_log2fc_mean</code>,
+  <code>symbol</code>) — the <code>result_handle</code> of <code>meta_genes</code>, or a table exported from
+  a GUI <em>Meta-analysis: Genes</em> sheet or the CLI's <code>meta genes</code>.</li>
 <li><code>expression_lookup</code> only sees <code>pct_expressing</code>/<code>n_cells</code> if the handle came
   with companion data attached. Use <code>load_from_database</code> (needs
   <code>allow_database</code>) for full fidelity; a bare file loaded with <code>load_dataset</code>

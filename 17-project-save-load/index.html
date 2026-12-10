@@ -1084,7 +1084,11 @@
 </li>
 <li>
 <p><strong>Comparison sheets</strong> — the source dataset names and comparison type
- (gene-list / statistics / GO-term), replayed on restore</p>
+ (gene-list / statistics / GO-term), replayed on restore. <strong>Meta-analysis
+ sheets</strong> also store their dialog settings and are replayed with them.
+ Statistics / GO-term sheets saved by versions before the Compare /
+ Meta-analysis split contained meta columns; they are restored as
+ Meta-analysis sheets so their content does not change.</p>
 </li>
 <li>
 <p><strong>RNA–ATAC integration results</strong> — the integration recipe
@@ -1155,7 +1159,8 @@
  <strong>Analysis → Cluster GO Terms</strong></p>
 </li>
 <li>
-<p><strong>Cross-species harmonized</strong> and <strong>meta-analysis</strong> results</p>
+<p><strong>Cross-species harmonized</strong> Compare sheets (the cross-species option is
+ not stored for Compare; Meta-analysis sheets store it)</p>
 </li>
 </ol>
 <p>Other notes:</p>

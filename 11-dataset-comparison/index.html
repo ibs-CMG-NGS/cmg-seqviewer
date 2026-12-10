@@ -673,6 +673,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#117-meta-analysis-across-experiments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.7 Meta-analysis (Across Experiments)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11.7 Meta-analysis (Across Experiments)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-to-combine-experiments-not-comparisons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to combine: experiments, not comparisons
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1080,6 +1108,41 @@
 
 
 <h1 id="11-dataset-comparison">11. Dataset Comparison<a class="headerlink" href="#11-dataset-comparison" title="Permanent link">&para;</a></h1>
+<p>There are two different tools for looking across datasets:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Compare</strong> (Comparison Panel)</th>
+<th><strong>Meta-analysis</strong> (Analysis menu)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>Put any selected datasets side by side</td>
+<td>Combine evidence across <strong>different experiments</strong></td>
+</tr>
+<tr>
+<td>Result</td>
+<td>One merged table: each dataset's log2FC / padj (or FE / FDR), Status, Found_in</td>
+<td>The merged table <strong>plus</strong> combined statistics (<code>meta_*</code> columns)</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>Several comparisons from one study (24h, 48h, D3 vs Control)</td>
+<td>The same question asked in different studies, models or species</td>
+</tr>
+<tr>
+<td>Sheet name</td>
+<td><code>Comparison: …</code></td>
+<td><code>Meta-analysis: …</code></td>
+</tr>
+</tbody>
+</table>
+<p>Compare never computes combined p-values, so it is always safe to use. Use
+Meta-analysis only when the datasets come from different experiments
+(Section 11.7).</p>
 <h2 id="111-comparison-panel">11.1 Comparison Panel<a class="headerlink" href="#111-comparison-panel" title="Permanent link">&para;</a></h2>
 <p>Located in the left panel below the Filter Panel:</p>
 <ul>
@@ -1096,7 +1159,11 @@
 <p><strong>Gene List Filtering:</strong> Compare gene lists only</p>
 </li>
 <li>
-<p><strong>Statistics Filtering:</strong> Include log2FC and Padj values</p>
+<p><strong>Statistics Filtering:</strong> Merge each dataset's log2FC and padj into one
+ table (no combined statistics — see the table above)</p>
+</li>
+<li>
+<p><strong>GO Term Comparison:</strong> Merge GO/KEGG results by term (Section 7)</p>
 </li>
 <li>
 <p><strong>Options (mutually exclusive):</strong></p>
@@ -1218,19 +1285,18 @@
 </li>
 </ol>
 <h2 id="116-meta-volcano-plot">11.6 Meta Volcano Plot<a class="headerlink" href="#116-meta-volcano-plot" title="Permanent link">&para;</a></h2>
-<p>Visualizes the meta-analysis columns produced by a
- <strong>Statistics Filtering</strong> comparison (2+ datasets, Fisher/Stouffer combined
- p-values) as a volcano-style plot of overall reproducible signal.</p>
+<p>Visualizes the meta-analysis columns of a <strong>Meta-analysis: Genes</strong> sheet
+ (Section 11.7) as a volcano-style plot of overall reproducible signal.</p>
 <ol>
 <li>
-<p>Run <strong>Compare → Statistics Filtering</strong> across 2 or more datasets
- so the <em>"Comparison: Statistics"</em> sheet contains the meta
- columns (<code>meta_pvalue_fisher</code>, <code>meta_log2fc_mean</code>,
- <code>meta_direction</code>, <code>meta_found_in</code>, …)</p>
+<p>Run <strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong> on 2 or more
+ datasets so the <em>"Meta-analysis: Genes"</em> sheet contains the meta columns
+ (<code>meta_pvalue_fisher</code>, <code>meta_log2fc_mean</code>, <code>meta_direction</code>,
+ <code>meta_found_in</code>, …)</p>
 </li>
 <li>
 <p>With that sheet active, go to <strong>Visualization →
- 🧩 Cross-Dataset Comparison → 🌋 Meta Volcano Plot (Comparison sheet)</strong></p>
+ 🧩 Cross-Dataset Comparison → 🌋 Meta Volcano Plot (Meta-analysis sheet)</strong></p>
 </li>
 <li>
 <p><strong>X axis:</strong> choose the effect-size source — pooled log2FC
@@ -1248,13 +1314,65 @@
 <li>
 <p>Genes with a consistent direction across datasets
  (<strong>concordant</strong>) are colored up (red) / down (blue); genes where
- datasets disagree on direction (<strong>discordant</strong>) are shown in gray —
- this highlights which hits are reproducible versus dataset-specific</p>
+ datasets disagree on direction (<strong>discordant</strong>) are shown in orange, and
+ non-significant genes in gray — this highlights which hits are reproducible
+ versus dataset-specific</p>
 </li>
 <li>
 <p>Hover a point for its gene name and underlying statistics</p>
 </li>
 </ol>
+<h2 id="117-meta-analysis-across-experiments">11.7 Meta-analysis (Across Experiments)<a class="headerlink" href="#117-meta-analysis-across-experiments" title="Permanent link">&para;</a></h2>
+<p><strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong> combines, for each gene
+or GO/KEGG term, the evidence from several datasets into one result: Fisher and
+Stouffer combined p-values, and a random-effects pooled log2FC with its
+confidence interval and heterogeneity (I²).</p>
+<ol>
+<li>Choose the <strong>Level</strong>: <em>Genes</em> (lists the loaded DE datasets) or
+ <em>GO/KEGG terms</em> (lists the loaded GO/KEGG result datasets).</li>
+<li>Tick 2 or more datasets — <strong>one per experiment</strong>.</li>
+<li>Genes: set which genes enter the table (|log2FC| and padj in any dataset),
+ <em>intersection only</em>, and <em>cross-species harmonization</em> (mouse/rat/macaque/
+ marmoset → human orthologs). The meta statistics always use each dataset's
+ full table, not only the genes that passed.
+ Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
+ in at least one dataset.</li>
+<li>Click <strong>Run Meta-analysis</strong>. A <em>Meta-analysis: Genes</em> or <em>Meta-analysis: GO
+ Terms</em> sheet opens; Meta Volcano (11.6), Dot Plot, Venn, export and
+ meta-signature enrichment (Section 6.2) work on it.</li>
+</ol>
+<h3 id="what-to-combine-experiments-not-comparisons">What to combine: experiments, not comparisons<a class="headerlink" href="#what-to-combine-experiments-not-comparisons" title="Permanent link">&para;</a></h3>
+<p>Meta-analysis assumes each dataset is independent evidence. Comparisons that
+share control samples — for example <em>24h vs Control</em>, <em>48h vs Control</em> and
+<em>D3 vs Control</em> from one study — are <strong>one experiment</strong>, not three. Combining
+them makes the meta p-values too small, because any chance variation in the
+shared control looks like a signal repeated across datasets.</p>
+<ul>
+<li><strong>Within one experiment</strong> (time course, several treatments against one
+  control): put the comparisons side by side with <strong>Compare</strong> (11.1–11.3), and
+  use that experiment's <strong>time-series</strong> or <strong>co-expression module</strong> result
+  (a Multi-Group dataset, see Section 15) for statistics — it models all
+  samples together, so its p-values can be trusted.</li>
+<li><strong>Across experiments</strong> (different studies, models, cohorts or species): use
+  <strong>Meta-analysis</strong>.</li>
+</ul>
+<p>The dialog checks the ticked datasets as you select them. When some look like
+comparisons against the same control — same organism and same control label in
+the name or condition, e.g. <code>Chronic_24h vs Control</code> and
+<code>Chronic_48h vs Control</code> — it shows <strong>⚠ Possible shared control</strong> and lists
+them. This check only reads names, so it can miss or over-group datasets; it
+never changes what is computed. You decide which datasets to combine.</p>
+<p>Two more cautions when reading meta columns:</p>
+<ul>
+<li><code>meta_pvalue_fisher</code> / <code>meta_fdr_fisher</code> ignore direction: a gene up in one
+  dataset and down in another can be significant. Check <code>meta_direction</code>
+  (concordant/discordant), or use <code>meta_pvalue_re</code> (random-effects, signed).</li>
+<li><code>meta_found_in</code> shows in how many datasets the gene had statistics; a hit
+  found in 2 of 5 datasets is weaker evidence than one found in 5 of 5.</li>
+</ul>
+<p>The same analysis is available from the command line (<code>meta genes</code> /
+<code>meta terms</code>, Section 19) and to AI agents (<code>meta_genes</code> / <code>meta_terms</code>,
+Section 19a).</p>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 

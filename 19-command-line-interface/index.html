@@ -1035,6 +1035,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#meta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        meta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#enrichment" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1144,6 +1155,17 @@
     <span class="md-ellipsis">
       
         Compare two DE results
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#meta-analysis-volcano-enrichment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meta-analysis → volcano → enrichment
       
     </span>
   </a>
@@ -1440,6 +1462,10 @@ variants</strong> for the GUI/MCP/dev extras.</p>
 <tr>
 <td><code>compare</code></td>
 <td>Compare two or more DE datasets (common/unique genes)</td>
+</tr>
+<tr>
+<td><code>meta</code></td>
+<td>Cross-dataset meta-analysis: <code>meta genes</code> (DE) and <code>meta terms</code> (GO/KEGG)</td>
 </tr>
 <tr>
 <td><code>enrichment</code></td>
@@ -1754,6 +1780,32 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 <code>--include-table</code> includes the table in JSON (limited by <code>--table-limit</code>,
 default 50); <code>--out</code> writes the full table and adds its path to JSON as
 <code>artifact</code>.</p>
+<h3 id="meta"><code>meta</code><a class="headerlink" href="#meta" title="Permanent link">&para;</a></h3>
+<p>Cross-dataset meta-analysis — the same computation as the GUI's
+<strong>Analysis → Meta-analysis (across experiments)</strong> — <code>meta genes</code> for the
+<em>Genes</em> level and <code>meta terms</code> for <em>GO/KEGG terms</em>; see Section 11.7 for what to combine. Inputs are files,
+database entries (<code>--db-id</code>, repeatable), or both — at least two in total.</p>
+<pre><code class="language-bash"># genes: Fisher / Stouffer / random-effects across DE datasets
+cmg-seqviewer-cli meta genes a_DE.csv b_DE.csv c_DE.csv --out meta.csv
+cmg-seqviewer-cli meta genes --db-id &lt;id1&gt; --db-id &lt;id2&gt; --cross-species --json
+
+# terms: GO/KEGG result tables; without --term-ids, every term with
+# FDR &lt;= --term-fdr-max in at least one table is used (up to --max-terms)
+cmg-seqviewer-cli meta terms go_a.csv go_b.csv --out meta_terms.csv
+cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
+</code></pre>
+<p><code>meta genes</code> takes <code>--log2fc-min</code> / <code>--adj-pvalue-max</code> (which genes enter the
+table), <code>--common-only</code>, <code>--no-unique</code>, and <code>--cross-species</code> (mouse/rat/
+macaque/marmoset → human orthologs). Both commands print counts — genes or
+terms with meta statistics, how many pass Fisher FDR ≤ <code>--fdr-max</code> split into
+concordant up / concordant down / discordant, and the random-effects count —
+plus the top <code>--top-n</code> names per group. <code>--json</code> prints the same as a JSON
+object; <code>--include-table</code> adds the first <code>--table-limit</code> rows; <code>--out</code> writes
+the full table, which can go straight into <code>plot --plot-type meta_volcano</code> or
+<code>enrichment --mode meta</code>.</p>
+<p>Warnings go to stderr. <strong>Possible Shared Control</strong> means the inputs look like
+comparisons against one control group (one experiment); their combined p-values
+are underestimated (Section 11.7).</p>
 <h3 id="enrichment"><code>enrichment</code><a class="headerlink" href="#enrichment" title="Permanent link">&para;</a></h3>
 <p>GO/KEGG enrichment from three sources, mirroring the MCP
 <code>run_enrichment</code>/<code>run_enrichment_paste</code>/<code>run_enrichment_meta</code> tools and the
@@ -1767,7 +1819,7 @@ cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
   --libraries BP --json --include-table
 
 # meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
-# e.g. exported from the GUI's Compare &gt; Statistics Filtering)
+# e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv
 
@@ -1859,6 +1911,14 @@ cmg-seqviewer-cli plot results/GO_filtered.csv --plot-type go_dot \
 <h3 id="compare-two-de-results">Compare two DE results<a class="headerlink" href="#compare-two-de-results" title="Permanent link">&para;</a></h3>
 <pre><code class="language-bash">cmg-seqviewer-cli compare results/A_DE.csv results/B_DE.csv \
   --json --include-table --out results/comparison.csv
+</code></pre>
+<h3 id="meta-analysis-volcano-enrichment">Meta-analysis → volcano → enrichment<a class="headerlink" href="#meta-analysis-volcano-enrichment" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash">cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
+  --out results/meta.csv
+cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
+  --out results/meta_volcano.png
+cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
+  --out results/meta_go.csv
 </code></pre>
 <h2 id="198-troubleshooting">19.8 Troubleshooting<a class="headerlink" href="#198-troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>

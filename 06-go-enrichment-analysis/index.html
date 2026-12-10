@@ -456,10 +456,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#62-meta-signature-enrichment-comparison-statistics" class="md-nav__link">
+  <a href="#62-meta-signature-enrichment-meta-analysis-genes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6.2 Meta-signature enrichment (Comparison: Statistics)
+        6.2 Meta-signature enrichment (Meta-analysis: Genes)
       
     </span>
   </a>
@@ -1031,12 +1031,12 @@
 
 <h1 id="6-gokegg-enrichment-analysis">6. GO/KEGG Enrichment Analysis<a class="headerlink" href="#6-gokegg-enrichment-analysis" title="Permanent link">&para;</a></h1>
 <p>Extracts DEGs from a loaded DE dataset (or a pasted gene list, or a
-Comparison: Statistics meta sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
+Meta-analysis: Genes sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
 pathway enrichment.</p>
 <ol>
-<li>Prepare a DE dataset (or the current Comparison: Statistics sheet), then select
+<li>Prepare a DE dataset (or the current Meta-analysis: Genes sheet), then select
  <strong>Analysis → GO/KEGG Enrichment Analysis...</strong></li>
-<li>Choose the input source tab (Current DE / Paste / Comparison), thresholds,
+<li>Choose the input source tab (Current DE / Paste / Meta-analysis), thresholds,
  species (Human/Mouse), libraries, and engine mode</li>
 <li>On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations</li>
@@ -1106,11 +1106,11 @@ published dot plot.</p>
 use different statistical methods and backgrounds — numbers differ across modes
 by design; compare trends, not absolute p-values (engine-difference caveat, plan P3-4).</p>
 </blockquote>
-<h2 id="62-meta-signature-enrichment-comparison-statistics">6.2 Meta-signature enrichment (Comparison: Statistics)<a class="headerlink" href="#62-meta-signature-enrichment-comparison-statistics" title="Permanent link">&para;</a></h2>
+<h2 id="62-meta-signature-enrichment-meta-analysis-genes">6.2 Meta-signature enrichment (Meta-analysis: Genes)<a class="headerlink" href="#62-meta-signature-enrichment-meta-analysis-genes" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Run <em>Analysis → Compare Datasets</em> with 2+ datasets; open the
- <strong>Comparison: Statistics</strong> tab.</li>
-<li>Open the enrichment dialog and switch to the <strong>Comparison: Statistics</strong> tab.</li>
+<li>Run <em>Analysis → Meta-analysis (across experiments)</em> with 2+ DE datasets;
+ open the <strong>Meta-analysis: Genes</strong> tab (Section 11.7).</li>
+<li>Open the enrichment dialog and switch to the <strong>Meta-analysis: Genes</strong> tab.</li>
 <li>Set the meta FDR cutoff (default 0.05); optionally require <code>meta_direction</code>
  concordant rows.</li>
 <li>Choose the analysis method:</li>
