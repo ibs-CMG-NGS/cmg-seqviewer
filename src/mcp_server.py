@@ -31,6 +31,12 @@ from services.enrichment_service import EnrichmentService
 from services.expression_summary_service import ExpressionSummaryService
 from services.filter_service import FilterService
 from services.help_service import HelpService
+from services.meta_analysis_service import (
+    MetaAnalysisError,
+    MetaAnalysisService,
+    result_payload,
+    select_term_ids,
+)
 from services.plot_service import PlotService
 from utils.enrichment_analyzer import EnrichmentError
 
@@ -206,6 +212,7 @@ class MCPToolService:
         self.expression = ExpressionSummaryService(self.logger)
         self.plots = PlotService(self.logger)
         self.help = HelpService()
+        self.meta = MetaAnalysisService(self.logger)
         self._database_dir = database_dir
         self._database: Optional[DatabaseService] = None
 
@@ -438,6 +445,116 @@ class MCPToolService:
         self._audit("compare_datasets", handles[0], out)
         return out
 
+    def _meta_inputs(self, handles: list[str], include_names: bool,
+                     include_table: bool) -> list[Dataset]:
+        if len(handles) < 2:
+            raise ToolError(
+                "TOO_FEW_DATASETS", "At least 2 dataset handles are required."
+            )
+        if include_names and self.policy.data_policy not in ("aggregate", "preview"):
+            raise ToolError(
+                "GENE_LIST_DENIED",
+                "Gene/term names require aggregate or preview data policy.",
+                "Set data_policy=aggregate (or preview) in .cmg-mcp-policy.json.",
+            )
+        if include_table and self.policy.data_policy != "preview":
+            raise ToolError(
+                "TABLE_DENIED",
+                "Meta-analysis tables require preview data policy.",
+                "Set data_policy=preview in .cmg-mcp-policy.json.",
+            )
+        return [self.registry.get(handle) for handle in handles]
+
+    def _meta_response(self, tool: str, handles: list[str], result, fdr_max: float,
+                       top_n: int, include_names: bool, include_table: bool,
+                       table_limit: int) -> dict:
+        out = self._base()
+        out["handles"] = list(handles)
+        out["result_handle"] = self.registry.add(result.to_dataset(), "meta")
+        out.update(
+            result_payload(
+                result,
+                fdr_max=fdr_max,
+                top_n=max(0, min(int(top_n), 100)),
+                include_names=include_names,
+                include_table=include_table,
+                table_limit=max(0, min(int(table_limit), 100)),
+            )
+        )
+        self._audit(tool, handles[0], out)
+        return out
+
+    @_tool_error
+    def meta_genes(
+        self,
+        handles: list[str],
+        log2fc_min: float = 1.0,
+        adj_pvalue_max: float = 0.05,
+        common_only: bool = False,
+        include_unique: bool = True,
+        cross_species: bool = False,
+        fdr_max: float = 0.05,
+        top_n: int = 20,
+        include_genes: bool = False,
+        include_table: bool = False,
+        table_limit: int = 50,
+    ) -> dict:
+        """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
+        Meta-analysis, Genes). Genes passing |log2FC| >= log2fc_min and
+        padj <= adj_pvalue_max in any dataset are combined with Fisher, Stouffer
+        and random-effects over each dataset's full table.
+        """
+        datasets = self._meta_inputs(handles, include_genes, include_table)
+        try:
+            result = self.meta.gene_meta(
+                datasets,
+                log2fc_min=log2fc_min,
+                adj_pvalue_max=adj_pvalue_max,
+                common_only=common_only,
+                include_unique=include_unique,
+                cross_species=cross_species,
+            )
+        except MetaAnalysisError as exc:
+            raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
+        return self._meta_response(
+            "meta_genes", handles, result, fdr_max, top_n, include_genes,
+            include_table, table_limit,
+        )
+
+    @_tool_error
+    def meta_terms(
+        self,
+        handles: list[str],
+        term_ids: Optional[list[str]] = None,
+        term_fdr_max: float = 0.05,
+        max_terms: int = 500,
+        fdr_max: float = 0.05,
+        top_n: int = 20,
+        include_terms: bool = False,
+        include_table: bool = False,
+        table_limit: int = 50,
+    ) -> dict:
+        """Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI
+        Analysis > Meta-analysis, GO/KEGG terms). Without term_ids, uses every term with
+        FDR <= term_fdr_max in at least one dataset (up to max_terms).
+        """
+        datasets = self._meta_inputs(handles, include_terms, include_table)
+        ids = list(term_ids or []) or select_term_ids(
+            datasets, fdr_max=term_fdr_max, max_terms=max(1, int(max_terms))
+        )
+        try:
+            result = self.meta.term_meta(datasets, ids)
+        except MetaAnalysisError as exc:
+            raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
+        if not term_ids:
+            result.recipe["term_selection"] = {
+                "term_fdr_max": term_fdr_max, "max_terms": int(max_terms),
+            }
+        return self._meta_response(
+            "meta_terms", handles, result, fdr_max, top_n, include_terms,
+            include_table, table_limit,
+        )
+
     def _check_enrichment_policy(self, include_table: bool) -> None:
         if not self.policy.allow_network:
             raise ToolError(
@@ -599,7 +716,7 @@ class MCPToolService:
 
         The handle must point to a dataset with meta-analysis columns
         (meta_fdr_fisher/meta_pvalue_fisher, meta_log2fc_mean, symbol), e.g.
-        one produced and exported by the GUI's Compare > Statistics Filtering.
+        the result_handle of meta_genes or a GUI Meta-analysis: Genes sheet export.
         """
         from models.enrichment_models import EnrichmentRequest
 
@@ -868,6 +985,23 @@ _WORKFLOWS = {
     "composition": '# Composition\n\n1. `load_dataset(path, type_hint="composition")`\n2. `summarize_dataset(handle)`\n3. `plot(handle, plot_type="composition")`\n',
     "compare-datasets": "# Compare datasets\n\n1. `load_dataset` for each DE file\n2. `compare_datasets(handles=[...])` for overlap counts\n3. Add `include_genes=true` only with aggregate/preview policy\n4. The response has `result_handle` for the comparison table: `export_table(result_handle, ...)`\n",
     "enrichment": '# GO/KEGG enrichment\n\n1. `load_dataset(path, type_hint="differential_expression")`\n2. Ensure `allow_network=true` and `data_policy=aggregate`/`preview`\n3. Dataset source: `run_enrichment(handle, direction="TOTAL", libraries=[...])`\n4. Pasted gene list: `run_enrichment_paste(gene_list=[...], libraries=[...])`\n5. Meta-signature handle (has meta_fdr_fisher/meta_log2fc_mean/symbol columns): `run_enrichment_meta(handle, meta_cutoff=0.05, libraries=[...])`; add `prerank=true` for GSEA prerank instead of ORA\n6. Each run returns `result_handle`: `plot(result_handle, plot_type="go_dot")` or `export_table(result_handle, "go.xlsx")`\n',
+    "meta-analysis": (
+        "# Cross-dataset meta-analysis\n\n"
+        "Combine different experiments (studies, models, cohorts, species). "
+        "Comparisons against one shared control are one experiment: their "
+        "combined p is underestimated, and the experiment's time-series / "
+        "co-expression module result answers within-experiment questions.\n\n"
+        "1. `load_dataset` / `load_from_database` for each DE (or GO/KEGG) result\n"
+        "2. Genes: `meta_genes(handles=[...], cross_species=true if species differ)`; "
+        "terms: `meta_terms(handles=[...])` (term_ids optional)\n"
+        "3. Report `n_datasets`, `meta_counts` (concordant up/down vs discordant, "
+        "random-effects count), and every item in `caveats` and `notices` "
+        "(especially Possible Shared Control)\n"
+        "4. Names need `include_genes`/`include_terms` + aggregate policy; rows need "
+        "`include_table` + preview\n"
+        "5. `plot(result_handle, plot_type=\"meta_volcano\")`, "
+        "`export_table(result_handle, ...)`, or `run_enrichment_meta(result_handle)`\n"
+    ),
     "database": '# Local database\n\nRequires `allow_database=true` — this is NOT scoped to the current workspace; it lists every dataset imported into the app on this machine.\n\n1. `list_database(query="...", organism="...", tags=[...])` to search the catalog\n2. `describe_database(dataset_id)` for metadata + schema\n3. `load_from_database(dataset_id)` for a handle (brings Expression Summary companion data along, unlike `load_dataset`)\n',
 }
 
@@ -878,6 +1012,8 @@ TOOL_DESCRIPTIONS = {
     "summarize_dataset": "Return a JSON-safe summary for a handle.",
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
+    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Warns when datasets look like comparisons against one shared control (one experiment): combined p is then underestimated. Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
     "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
     "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy. Returns result_handle.",
@@ -1052,6 +1188,21 @@ def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str 
             "Load each DE file, call compare_datasets with their handles, and report "
             "overlap counts. Ask before enabling include_genes or include_table; "
             "gene lists need aggregate/preview and tables need preview policy."
+        )
+
+    @server.prompt(
+        name="meta-analysis",
+        description="Cross-dataset meta-analysis across experiments (genes or GO terms)",
+    )
+    def meta_analysis_prompt() -> str:
+        return (
+            "Load each result, call meta_genes (DE) or meta_terms (GO/KEGG) with the "
+            "handles, and report n_datasets, meta_counts, caveats and notices. If "
+            "shared_control_warning is true, say the datasets look like one "
+            "experiment, that combined p-values are underestimated, and suggest the "
+            "experiment's time-series or module result instead. Prefer concordant "
+            "genes and random-effects counts over raw Fisher significance. Ask before "
+            "enabling include_genes/include_terms or include_table."
         )
 
     @server.prompt(

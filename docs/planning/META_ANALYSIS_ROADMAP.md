@@ -1,6 +1,6 @@
 # Cross-Dataset Meta-Analysis Roadmap
 
-- **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`). 다음: P2.
+- **상태**: P0 ✅ · P1 ✅ (2026-12-09, `feat/meta-analysis-p0-p1`) · P2 ✅ (2026-12-09, `feat/meta-analysis-p2`). 다음: P3.
   2026-12-09 개정: meta의 분석 단위를 **실험**으로 정함(§2.5). 실험 안의 비교는 파이프라인의
   time-series / module 분석이 담당하고, meta는 실험 사이를 결합한다.
 - **기준 버전**: v1.5.4
@@ -37,7 +37,7 @@
 
 ### 빈틈
 
-1. **meta 통계가 GUI 안에 묶여 있다.** *(P1에서 `MetaAnalysisService`로 분리 완료; CLI/MCP 노출은 P2)* 유전자 수준 결합(`_compare_statistics`)과 GO term
+1. **meta 통계가 GUI 안에 묶여 있다.** *(P1에서 `MetaAnalysisService`로 분리, P2에서 CLI `meta` / MCP `meta_genes`·`meta_terms`로 노출 — 해결)* 유전자 수준 결합(`_compare_statistics`)과 GO term
    결합(`_compare_go_terms`)이 `main_window.py`에 Qt 코드(QMessageBox, filter_panel)와 섞여
    있다. CLI와 MCP의 `compare_datasets`는 겹치는 유전자를 찾는 수준이고 meta 통계를 계산하지
    않는다. 즉 **이 프로그램의 핵심 기능이 AI agent에게 막혀 있다.**
@@ -220,6 +220,35 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   human 1개를 넣으면 나오지 않는다.
 - 실제 클라이언트 E2E(OpenCode): "mouse 실험과 human 실험에서 공통으로 down인 유전자를
   찾아 meta volcano를 그리고 xlsx로 저장"을 요청해 tool 호출 순서와 결과 수치가 GUI와 같은지 확인.
+
+**결과 (✅ 2026-12-09)**
+- MCP `meta_genes`, `meta_terms` (tool 19 → 21개), workflow `meta-analysis`, prompt `meta-analysis`.
+  응답은 항상 `n_datasets`, `meta_counts`(Fisher 유의 / concordant up·down / discordant / RE 유의),
+  `caveats`(Fisher 방향 무시, 독립 가정), `notices`를 담는다. 이름은 `aggregate`, 행은 `preview`.
+  `meta_terms`는 term ID가 없으면 어느 데이터셋에서든 FDR ≤ 0.05인 term을 쓴다(`select_term_ids`).
+- CLI `meta genes|terms` (파일 + `--db-id`), 요약·JSON 출력은 MCP와 같은 `result_payload`를 쓴다.
+- **GUI: Compare와 Meta-analysis 분리.** Compare(Statistics / GO Term)는 데이터셋을 가리지 않고 표를
+  병합만 하고 meta 컬럼을 만들지 않는다(`meta_stats=False`). 실험 간 meta는 새 **Analysis →
+  Meta-analysis (across experiments)** 대화상자(`gui/meta_analysis_dialog.py`)에서만 실행하며 시트 이름도
+  `Meta-analysis: Genes|GO Terms`로 구분한다. 이름 기반 같은 실험 추정은 불완전하므로 결과 모양을 바꾸지
+  않고, 대화상자에서 선택한 데이터셋에 대한 안내(⚠ Possible shared control)로만 쓴다.
+  (검토 중 "자동으로 켜지고 꺼지는 meta 체크박스"도 시도했으나, 추정이 틀리면 결과가 조용히 달라져 폐기.)
+- 프로젝트 복원: meta 시트는 대화상자 설정을 recipe로 저장해 그대로 재생성. 분리 이전 프로젝트의
+  Statistics / GO Term 시트(meta 컬럼 포함)는 내용이 바뀌지 않도록 meta 분석으로 복원한다.
+- 같은 실험 경고: `shared_control_groups`(organism + Control 라벨, `parse_contrast` 재사용)가 meta 경로
+  (GUI 대화상자, CLI, MCP)에서 "Possible Shared Control"을 알린다. Compare에는 경고가 없다(p를 결합하지 않음).
+- `meta_volcano`: 파라미터 없이 호출하면 GUI 다이얼로그와 같은 기본 컬럼을 고른다.
+- 기존 버그 수정: 저장한 meta 결과 표(CSV/Parquet/XLSX)를 다시 불러오면 DE로 오인되어 meta 컬럼이
+  표준화되고 행이 비었다(`plot meta_volcano`, `enrichment --mode meta`가 빈 결과). 이제 meta 표를
+  먼저 감지해 원본 그대로 연다(`dataset_detection.is_meta_table`).
+- 검증: GUI Meta-analysis 경로와 MCP 결과가 P0 GUI golden과 일치(합집합, cross-species, GO term), GUI Compare
+  결과는 golden에서 `meta_*` 컬럼만 뺀 것과 일치, 같은 CSV에서 CLI와 MCP 표가
+  일치, `schema_only` 응답에 유전자 이름 없음, 정책 거부 코드, stdio tool 수 21. 실제 DB: mouse Chronic
+  24h + 48h → 경고, mouse Chronic 24h + mouse 3H vs Ctrl / human 비교 → 경고 없음. 전체 536 passed,
+  `mkdocs build --strict` 통과.
+- 실데이터 관찰(P4 근거): mouse Chronic 24h + human Acute 1D(cross-species)에서 Fisher FDR ≤ 0.05
+  1,037개 중 512개가 discordant, random-effects 유의는 113개.
+- 남은 확인: 실제 MCP 클라이언트(OpenCode) E2E는 사용자 환경에서 수행.
 
 ## P3. 메타데이터 스키마 + 입력 검증 + 보강 도구
 

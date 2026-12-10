@@ -25,6 +25,7 @@ Subcommands:
     export      — write the loaded table as CSV/TSV/XLSX/Parquet
     datasets    — list/describe/load the pre-loaded database
     compare     — compare >=2 DE datasets (common/unique genes)
+    meta        — cross-dataset meta-analysis (genes: DE, terms: GO/KEGG)
     enrichment  — GO/KEGG enrichment (dataset/paste/meta source, +GSEA prerank)
     expression  — Expression Summary gene search and gene x cell-type lookup
     schema      — list plot types and help sections
@@ -44,6 +45,9 @@ Usage:
     python -m cli datasets describe <dataset_id> --json
     python -m cli datasets load <dataset_id> --out de.parquet
     python -m cli compare a.csv b.csv --json --include-table
+    python -m cli meta genes a.csv b.csv c.csv --out meta.csv --json
+    python -m cli meta genes --db-id <id1> --db-id <id2> --cross-species --out meta.xlsx
+    python -m cli meta terms go1.csv go2.csv --term-fdr-max 0.05 --out terms.csv
     python -m cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 --libraries BP KEGG
     python -m cli enrichment --mode paste --gene-list-file genes.txt --libraries BP
     python -m cli enrichment meta_signature.csv --mode meta --meta-cutoff 0.05 --prerank
@@ -319,6 +323,68 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if args.include_table and "comparison_table" in payload:
         print(pd.DataFrame(payload["comparison_table"]).to_string(index=False))
     return 0
+
+
+def _meta_datasets(args: argparse.Namespace, logger: logging.Logger) -> list:
+    datasets = [_load(Path(p), args.type, logger) for p in args.files]
+    if args.db_id:
+        db = _database_service(args)
+        datasets += [db.load(dataset_id) for dataset_id in args.db_id]
+    if len(datasets) < 2:
+        raise ValueError("meta needs at least 2 datasets (files and/or --db-id)")
+    return datasets
+
+
+def _meta_report(args: argparse.Namespace, result, logger: logging.Logger) -> int:
+    from services.meta_analysis_service import result_payload
+    payload = result_payload(
+        result, fdr_max=args.fdr_max, top_n=args.top_n, include_names=True,
+        include_table=args.include_table, table_limit=args.table_limit)
+    if args.out:
+        from services.dataset_service import DatasetService
+        DatasetService(logger).export(result.table, Path(args.out))
+        payload["artifact"] = str(args.out)
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        return 0
+    for notice in result.notices:
+        print(f"[{notice.level}] {notice.title}: {notice.text}", file=sys.stderr)
+    counts = payload["meta_counts"]
+    print(f"datasets: {payload['n_datasets']}  rows: {payload['rows']}")
+    print(f"with meta stats: {counts['with_meta_stats']}  "
+          f"Fisher FDR <= {counts['fdr_max']}: {counts['significant_fisher']} "
+          f"(concordant up {counts['concordant_up']}, down {counts['concordant_down']}, "
+          f"discordant {counts['discordant']})")
+    if "significant_re" in counts:
+        print(f"random-effects FDR <= {counts['fdr_max']}: {counts['significant_re']}")
+    for key, names in payload.get("top", {}).items():
+        if names:
+            print(f"top {key}: {', '.join(names)}")
+    if args.out:
+        print(f"wrote: {args.out} ({payload['rows']} rows)")
+    return 0
+
+
+def cmd_meta_genes(args: argparse.Namespace) -> int:
+    logger = logging.getLogger("cmg_cli.meta")
+    from services.meta_analysis_service import MetaAnalysisService
+    result = MetaAnalysisService(logger).gene_meta(
+        _meta_datasets(args, logger), log2fc_min=args.log2fc_min,
+        adj_pvalue_max=args.adj_pvalue_max, common_only=args.common_only,
+        include_unique=not args.no_unique, cross_species=args.cross_species)
+    return _meta_report(args, result, logger)
+
+
+def cmd_meta_terms(args: argparse.Namespace) -> int:
+    logger = logging.getLogger("cmg_cli.meta")
+    from services.meta_analysis_service import MetaAnalysisService, select_term_ids
+    datasets = _meta_datasets(args, logger)
+    ids = list(args.term_ids or []) + (_read_gene_list(args.term_ids_file) or [])
+    if not ids:
+        ids = select_term_ids(datasets, fdr_max=args.term_fdr_max,
+                              max_terms=args.max_terms)
+    result = MetaAnalysisService(logger).term_meta(datasets, ids)
+    return _meta_report(args, result, logger)
 
 
 def cmd_enrichment(args: argparse.Namespace) -> int:
@@ -810,6 +876,56 @@ def build_parser() -> argparse.ArgumentParser:
                            help="JSON 테이블 최대 행 (default: 50)")
     p_compare.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_compare.set_defaults(func=cmd_compare)
+
+    p_meta = sub.add_parser(
+        "meta", help="데이터셋 간 meta 분석 (genes: DE, terms: GO/KEGG)")
+    msub = p_meta.add_subparsers(dest="meta_command", required=True)
+
+    def _meta_common(p):
+        p.add_argument("files", nargs="*", help="입력 파일 (--db-id와 합쳐 2개 이상)")
+        p.add_argument("--db-id", action="append", default=None,
+                       help="데이터베이스 dataset_id (여러 번 지정 가능)")
+        p.add_argument("--database-dir", default=None,
+                       help="database 디렉터리 (기본: 앱 데이터 경로)")
+        p.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                       help="파일 입력에 적용할 명시적 타입 힌트")
+        p.add_argument("--fdr-max", type=float, default=0.05,
+                       help="요약에서 유의로 셀 meta FDR 상한 (default: 0.05)")
+        p.add_argument("--top-n", type=int, default=20,
+                       help="범주별 상위 이름 수 (default: 20)")
+        p.add_argument("--out", default=None,
+                       help="결과 테이블 저장 (.csv/.tsv/.xlsx/.parquet)")
+        p.add_argument("--include-table", action="store_true",
+                       help="JSON에 결과 테이블 앞부분 포함")
+        p.add_argument("--table-limit", type=int, default=50,
+                       help="JSON 테이블 최대 행 (default: 50)")
+        p.add_argument("--json", action="store_true", help="JSON으로 출력")
+
+    p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
+    _meta_common(p_mg)
+    p_mg.add_argument("--log2fc-min", type=float, default=1.0,
+                      help="|log2FC| 하한 (default: 1.0)")
+    p_mg.add_argument("--adj-pvalue-max", type=float, default=0.05,
+                      help="adj p-value 상한 (default: 0.05)")
+    p_mg.add_argument("--common-only", action="store_true",
+                      help="모든 데이터셋에서 통과한 유전자만")
+    p_mg.add_argument("--no-unique", action="store_true",
+                      help="일부 데이터셋에만 있는 유전자 제외")
+    p_mg.add_argument("--cross-species", action="store_true",
+                      help="비인간 데이터셋을 human ortholog로 통일")
+    p_mg.set_defaults(func=cmd_meta_genes)
+
+    p_mt = msub.add_parser("terms", help="GO/KEGG term 수준 meta (GUI Analysis → Meta-analysis, GO/KEGG terms와 동일)")
+    _meta_common(p_mt)
+    p_mt.add_argument("--term-ids", nargs="+", default=None,
+                      help="비교할 term ID (예: GO:0006955 hsa04110)")
+    p_mt.add_argument("--term-ids-file", default=None,
+                      help="term ID 텍스트 파일 (한 줄에 하나)")
+    p_mt.add_argument("--term-fdr-max", type=float, default=0.05,
+                      help="term ID 미지정 시: 어느 데이터셋에서든 FDR <= 값인 term 사용")
+    p_mt.add_argument("--max-terms", type=int, default=500,
+                      help="자동 선택 term 최대 수 (default: 500)")
+    p_mt.set_defaults(func=cmd_meta_terms)
 
     p_enrich = sub.add_parser(
         "enrichment", help="GO/KEGG enrichment (dataset/paste/meta source)")

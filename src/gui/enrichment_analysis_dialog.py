@@ -68,7 +68,7 @@ class EnrichmentAnalysisDialog(QDialog):
         self.source_tabs = QTabWidget()
         self.source_tabs.addTab(self._build_dataset_tab(), "Current DE Dataset")
         self.source_tabs.addTab(self._build_paste_tab(), "Paste Gene List")
-        self.source_tabs.addTab(self._build_meta_tab(), "Comparison: Statistics")
+        self.source_tabs.addTab(self._build_meta_tab(), "Meta-analysis: Genes")
         root.addWidget(self.source_tabs)
 
         # ---- 공통 옵션 ----
@@ -196,7 +196,7 @@ class EnrichmentAnalysisDialog(QDialog):
         w = QWidget()
         form = QFormLayout(w)
         self.meta_available_label = QLabel("")
-        form.addRow("Comparison: Statistics", self.meta_available_label)
+        form.addRow("Meta-analysis sheet", self.meta_available_label)
         self.meta_cutoff_spin = QDoubleSpinBox()
         self.meta_cutoff_spin.setRange(0.0, 1.0)
         self.meta_cutoff_spin.setDecimals(4)
@@ -365,7 +365,7 @@ class EnrichmentAnalysisDialog(QDialog):
         meta_df = self._current_meta_df()
         if meta_df is None:
             QMessageBox.warning(self, "Enrichment",
-                                "The current sheet is not 'Comparison: Statistics' (meta columns required).")
+                                "The current sheet is not a 'Meta-analysis: Genes' sheet (meta columns required).")
             return None
         req = EnrichmentRequest(source="meta",
                                 meta_cutoff=self.meta_cutoff_spin.value(),

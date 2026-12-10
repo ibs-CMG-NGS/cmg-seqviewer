@@ -1,5 +1,18 @@
 # 11. Dataset Comparison
 
+There are two different tools for looking across datasets:
+
+| | **Compare** (Comparison Panel) | **Meta-analysis** (Analysis menu) |
+|---|---|---|
+| Purpose | Put any selected datasets side by side | Combine evidence across **different experiments** |
+| Result | One merged table: each dataset's log2FC / padj (or FE / FDR), Status, Found_in | The merged table **plus** combined statistics (`meta_*` columns) |
+| Typical use | Several comparisons from one study (24h, 48h, D3 vs Control) | The same question asked in different studies, models or species |
+| Sheet name | `Comparison: …` | `Meta-analysis: …` |
+
+Compare never computes combined p-values, so it is always safe to use. Use
+Meta-analysis only when the datasets come from different experiments
+(Section 11.7).
+
 ## 11.1 Comparison Panel
 
 Located in the left panel below the Filter Panel:
@@ -12,7 +25,10 @@ Located in the left panel below the Filter Panel:
 
  - **Gene List Filtering:** Compare gene lists only
 
- - **Statistics Filtering:** Include log2FC and Padj values
+ - **Statistics Filtering:** Merge each dataset's log2FC and padj into one
+ table (no combined statistics — see the table above)
+
+ - **GO Term Comparison:** Merge GO/KEGG results by term (Section 7)
 
 - **Options (mutually exclusive):**
 
@@ -100,17 +116,16 @@ Specialized visualization for comparison results:
 
 ## 11.6 Meta Volcano Plot
 
-Visualizes the meta-analysis columns produced by a
- **Statistics Filtering** comparison (2+ datasets, Fisher/Stouffer combined
- p-values) as a volcano-style plot of overall reproducible signal.
+Visualizes the meta-analysis columns of a **Meta-analysis: Genes** sheet
+ (Section 11.7) as a volcano-style plot of overall reproducible signal.
 
-1. Run **Compare → Statistics Filtering** across 2 or more datasets
- so the *"Comparison: Statistics"* sheet contains the meta
- columns (`meta_pvalue_fisher`, `meta_log2fc_mean`,
- `meta_direction`, `meta_found_in`, …)
+1. Run **Analysis → 🧮 Meta-analysis (across experiments)...** on 2 or more
+ datasets so the *"Meta-analysis: Genes"* sheet contains the meta columns
+ (`meta_pvalue_fisher`, `meta_log2fc_mean`, `meta_direction`,
+ `meta_found_in`, …)
 
 2. With that sheet active, go to **Visualization →
- 🧩 Cross-Dataset Comparison → 🌋 Meta Volcano Plot (Comparison sheet)**
+ 🧩 Cross-Dataset Comparison → 🌋 Meta Volcano Plot (Meta-analysis sheet)**
 
 3. **X axis:** choose the effect-size source — pooled log2FC
  (random-effects), mean log2FC, or mean log2 fold-enrichment
@@ -124,10 +139,66 @@ Visualizes the meta-analysis columns produced by a
 
 6. Genes with a consistent direction across datasets
  (**concordant**) are colored up (red) / down (blue); genes where
- datasets disagree on direction (**discordant**) are shown in gray —
- this highlights which hits are reproducible versus dataset-specific
+ datasets disagree on direction (**discordant**) are shown in orange, and
+ non-significant genes in gray — this highlights which hits are reproducible
+ versus dataset-specific
 
 7. Hover a point for its gene name and underlying statistics
+
+## 11.7 Meta-analysis (Across Experiments)
+
+**Analysis → 🧮 Meta-analysis (across experiments)...** combines, for each gene
+or GO/KEGG term, the evidence from several datasets into one result: Fisher and
+Stouffer combined p-values, and a random-effects pooled log2FC with its
+confidence interval and heterogeneity (I²).
+
+1. Choose the **Level**: *Genes* (lists the loaded DE datasets) or
+ *GO/KEGG terms* (lists the loaded GO/KEGG result datasets).
+2. Tick 2 or more datasets — **one per experiment**.
+3. Genes: set which genes enter the table (|log2FC| and padj in any dataset),
+ *intersection only*, and *cross-species harmonization* (mouse/rat/macaque/
+ marmoset → human orthologs). The meta statistics always use each dataset's
+ full table, not only the genes that passed.
+ Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
+ in at least one dataset.
+4. Click **Run Meta-analysis**. A *Meta-analysis: Genes* or *Meta-analysis: GO
+ Terms* sheet opens; Meta Volcano (11.6), Dot Plot, Venn, export and
+ meta-signature enrichment (Section 6.2) work on it.
+
+### What to combine: experiments, not comparisons
+
+Meta-analysis assumes each dataset is independent evidence. Comparisons that
+share control samples — for example *24h vs Control*, *48h vs Control* and
+*D3 vs Control* from one study — are **one experiment**, not three. Combining
+them makes the meta p-values too small, because any chance variation in the
+shared control looks like a signal repeated across datasets.
+
+- **Within one experiment** (time course, several treatments against one
+  control): put the comparisons side by side with **Compare** (11.1–11.3), and
+  use that experiment's **time-series** or **co-expression module** result
+  (a Multi-Group dataset, see Section 15) for statistics — it models all
+  samples together, so its p-values can be trusted.
+- **Across experiments** (different studies, models, cohorts or species): use
+  **Meta-analysis**.
+
+The dialog checks the ticked datasets as you select them. When some look like
+comparisons against the same control — same organism and same control label in
+the name or condition, e.g. `Chronic_24h vs Control` and
+`Chronic_48h vs Control` — it shows **⚠ Possible shared control** and lists
+them. This check only reads names, so it can miss or over-group datasets; it
+never changes what is computed. You decide which datasets to combine.
+
+Two more cautions when reading meta columns:
+
+- `meta_pvalue_fisher` / `meta_fdr_fisher` ignore direction: a gene up in one
+  dataset and down in another can be significant. Check `meta_direction`
+  (concordant/discordant), or use `meta_pvalue_re` (random-effects, signed).
+- `meta_found_in` shows in how many datasets the gene had statistics; a hit
+  found in 2 of 5 datasets is weaker evidence than one found in 5 of 5.
+
+The same analysis is available from the command line (`meta genes` /
+`meta terms`, Section 19) and to AI agents (`meta_genes` / `meta_terms`,
+Section 19a).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)

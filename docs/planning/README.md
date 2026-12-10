@@ -7,7 +7,7 @@
 
 | Document | Description | Status | Remaining work |
 |---|---|---|---|
-| [Cross-dataset meta-analysis roadmap](META_ANALYSIS_ROADMAP.md) | Meta-analysis as the core direction: service extraction, CLI/MCP exposure, metadata, experiment-level statistics (within-experiment comparisons left to pipeline time-series/module results), linking meta with time-series/module results, gene atlas, pathway meta, group comparison | P0 + P1 done (2026-12-09) | P2 CLI/MCP exposure → P3–P8 |
+| [Cross-dataset meta-analysis roadmap](META_ANALYSIS_ROADMAP.md) | Meta-analysis as the core direction: service extraction, CLI/MCP exposure, metadata, experiment-level statistics (within-experiment comparisons left to pipeline time-series/module results), linking meta with time-series/module results, gene atlas, pathway meta, group comparison | P0–P2 done (2026-12-09) | P3 metadata schema (`experiment_id`) → P4–P8 |
 | [MCP / AI Agent integration](MCP_AGENT_INTEGRATION_PLAN.md) | Headless CLI/MCP first; optional GUI bridge later | Phase 1 partial (services + CLI inspection/plot/export) | AnalysisService/datasets/compare, MCP server, privacy/audit; GUI live control is a non-goal |
 | [Figure bundle handoff](FIGURE_QUALITY_REPRODUCIBILITY_PLAN.md) | Reproducible per-panel bundles for fig-atlas (contract) and cmg-figure (project layout) | P1 + P4 done; fig-atlas contract accepted (22/22); next cmg-figure real bundles | coverage complete; metadata contract + headless validation ([audit](FIGURE_BUNDLE_COVERAGE.md)) |
 | [Expression Distribution](EXPRESSION_DISTRIBUTION_PLAN.md) | Per-sample pseudobulk/quantile violin-box view | **v1.4.1 released** | Phase 3 cell-level store, full-atlas lazy DuckDB query, full-atlas export scope |

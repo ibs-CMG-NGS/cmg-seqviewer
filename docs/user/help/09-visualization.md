@@ -75,7 +75,8 @@ Display gene expression patterns across samples:
 
 Specialized visualization for dataset comparison results:
 
-- Available only on **Comparison: Statistics** or **Comparison: Gene List** tabs
+- Available only on **Comparison: Statistics**, **Comparison: Gene List** or
+ **Meta-analysis: Genes** tabs
 
 - Select **Visualization → Dot Plot**
 
