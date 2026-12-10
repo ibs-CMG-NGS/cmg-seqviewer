@@ -1356,12 +1356,16 @@ shared control looks like a signal repeated across datasets.</p>
 <li><strong>Across experiments</strong> (different studies, models, cohorts or species): use
   <strong>Meta-analysis</strong>.</li>
 </ul>
-<p>The dialog checks the ticked datasets as you select them. When some look like
-comparisons against the same control — same organism and same control label in
-the name or condition, e.g. <code>Chronic_24h vs Control</code> and
-<code>Chronic_48h vs Control</code> — it shows <strong>⚠ Possible shared control</strong> and lists
-them. This check only reads names, so it can miss or over-group datasets; it
-never changes what is computed. You decide which datasets to combine.</p>
+<p>The dialog checks the ticked datasets as you select them:</p>
+<ul>
+<li>Datasets with an <strong>Experiment ID</strong> (Section 3.13) are compared by that ID.
+ Two with the same ID show <strong>⚠ Same experiment</strong>.</li>
+<li>Datasets without one are judged from their names: same organism and same
+ control label, e.g. <code>Chronic_24h vs Control</code> and <code>Chronic_48h vs Control</code>,
+ show <strong>⚠ Possible shared control</strong>. This guess can miss or over-group
+ datasets — filling in Experiment IDs makes the check reliable.</li>
+</ul>
+<p>The check never changes what is computed. You decide which datasets to combine.</p>
 <p>Two more cautions when reading meta columns:</p>
 <ul>
 <li><code>meta_pvalue_fisher</code> / <code>meta_fdr_fisher</code> ignore direction: a gene up in one

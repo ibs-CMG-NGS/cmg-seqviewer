@@ -534,6 +534,34 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#313-projects-and-experiments-for-meta-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.13 Projects and Experiments (for Meta-analysis)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.13 Projects and Experiments (for Meta-analysis)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#filling-them-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filling them in
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1208,16 +1236,17 @@
 <ol>
 <li>
 <p><strong>1 dataset selected:</strong> the <strong>✏️ Edit Metadata</strong> button/menu item opens
- the single-dataset editor (alias, organism, cell type, tissue, timepoint,
- researcher, tags, notes)</p>
+ the single-dataset editor (alias, condition, cell type, organism, tissue,
+ timepoint, contrast, project, experiment ID, researcher, tags, notes —
+ see 3.13 for contrast / project / experiment ID)</p>
 </li>
 <li>
 <p><strong>2+ datasets selected:</strong> the same button becomes
  <strong>✏️ Bulk Edit (N)</strong> and opens the <strong>Bulk Edit</strong> dialog:</p>
 </li>
 <li>
-<p>Each field (Condition, Cell Type, Organism, Tissue, Timepoint,
- Researcher, Tags, Notes) has its own checkbox — only
+<p>Each field (Condition, Cell Type, Organism, Tissue, Timepoint, Project,
+ Experiment ID, Researcher, Tags, Notes) has its own checkbox — only
  <strong>checked</strong> fields are overwritten on every selected dataset;
  unchecked fields are left untouched</p>
 </li>
@@ -1322,9 +1351,14 @@
 </li>
 <li>
 <p>A summary dialog shows how many datasets were
- imported / skipped</p>
+ imported / skipped. It also tells you when imported datasets are missing the
+ fields Meta-analysis uses (organism, contrast, Experiment ID) — the import
+ is never blocked; fill them in with <strong>🧪 Suggest Experiments...</strong> (3.13)</p>
 </li>
 </ol>
+<p>When the selected folder follows the pipeline naming rule
+<code>YYYY-initials-organism-type</code> (e.g. <code>2026-ljh-mouse-rna</code>), its name becomes the
+<strong>Project</strong> of the imported datasets that have none.</p>
 <h3 id="when-there-is-no-manifest">When there is no manifest<a class="headerlink" href="#when-there-is-no-manifest" title="Permanent link">&para;</a></h3>
 <p>If the selected folder has no manifest, the app
  falls back to auto-detection: it scans all <code>.parquet</code> files,
@@ -1393,7 +1427,11 @@ The `metadata.json` format:
       &quot;dataset_type&quot;: &quot;DE&quot;,
       &quot;file_path&quot;: &quot;CtrlvsKO_de_xxxx.parquet&quot;,
       &quot;organism&quot;: &quot;Mus musculus&quot;,
-      &quot;cell_type&quot;: &quot;MEF&quot;
+      &quot;cell_type&quot;: &quot;MEF&quot;,
+      &quot;project_name&quot;: &quot;2026-ljh-mouse-rna&quot;,
+      &quot;experiment_id&quot;: &quot;2026-ljh-mouse-rna&quot;,
+      &quot;contrast_case&quot;: &quot;KO&quot;,
+      &quot;contrast_control&quot;: &quot;Ctrl&quot;
     }
   ]
 }
@@ -1413,6 +1451,59 @@ required) to remove them from the registry (the <code>.parquet</code> file is al
 deleted).</p>
 <p>See the Right-Click Context Menu and Editing Metadata sections above for
 loading, editing (single/bulk), and exporting.</p>
+<h2 id="313-projects-and-experiments-for-meta-analysis">3.13 Projects and Experiments (for Meta-analysis)<a class="headerlink" href="#313-projects-and-experiments-for-meta-analysis" title="Permanent link">&para;</a></h2>
+<p>Meta-analysis (Section 11.7) combines <strong>experiments</strong>. Results that share
+samples — the "X vs Control" comparisons of one study, their GO results, and the
+time-series / module result of the same samples — are one experiment. Three
+fields record this:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Project</strong></td>
+<td>The study / pipeline run the result belongs to</td>
+<td><code>2026-05-abc-rna</code></td>
+</tr>
+<tr>
+<td><strong>Experiment ID</strong></td>
+<td>Results with the same ID share samples. Usually the project name; split it when one project holds several experiments (RNA and ATAC, or two control groups)</td>
+<td><code>2026-05-abc-rna</code>, <code>2026-05-abc-rna/atac</code></td>
+</tr>
+<tr>
+<td><strong>Contrast</strong></td>
+<td>Case and control labels of a comparison</td>
+<td><code>6H</code> vs <code>Ctrl</code></td>
+</tr>
+</tbody>
+</table>
+<p>When the selected datasets carry Experiment IDs, the Meta-analysis dialog uses
+them to tell experiments apart; without them it can only guess from dataset
+names.</p>
+<h3 id="filling-them-in">Filling them in<a class="headerlink" href="#filling-them-in" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>🧪 Suggest Experiments...</strong> (Database Browser, right panel): proposes the
+ fields for the selected datasets (or all DE, GO/KEGG, ATAC and Multi-Group
+ datasets when none is selected) in an editable table:</li>
+<li>from the <strong>Project</strong> when set, split by assay (RNA / ATAC) and control label
+ when a project mixes them;</li>
+<li>otherwise from the <strong>import batch</strong> (same import day and organism), named
+ after a project-like dataset name in that batch (e.g. a Multi-Group result
+ <code>2026-05-abc-rna Multi-Group</code>) when there is one;</li>
+<li>contrast and timepoint from the "X vs Control" name (<code>6H vs Ctrl</code> → case
+ <code>6H</code>, control <code>Ctrl</code>, timepoint <code>6h</code>).</li>
+</ul>
+<p>Suggested values are shown in <em>italics</em>. Edit any cell, tick the rows to save,
+ and click <strong>Apply Ticked Rows</strong>. Empty cells never overwrite existing values,
+ and an existing Experiment ID is kept as it is.
+- <strong>Bulk Edit</strong>: tick <strong>Project</strong> and type it — Experiment ID is filled with the
+ same value (edit it if the project holds more than one experiment).
+- <strong>Command line</strong>: <code>cmg-seqviewer-cli datasets annotate</code> (Section 19).</p>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../20-cell-type-composition/">Cell-Type Composition</a> · <a href="../21-expression-distribution/">Expression Distribution</a> · <a href="../22-expression-summary/">Expression Summary</a></p>
 

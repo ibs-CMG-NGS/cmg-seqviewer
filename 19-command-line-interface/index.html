@@ -1763,6 +1763,17 @@ to read metadata only. <code>--query</code> searches alias/notes/tags/researcher
 <pre><code class="language-bash">cmg-seqviewer-cli datasets load &lt;dataset_id&gt; --out de.parquet
 cmg-seqviewer-cli filter de.parquet --adj-pvalue-max 0.05 --log2fc-min 1.0
 </code></pre>
+<p><code>datasets annotate</code> proposes Project / Experiment ID / contrast / timepoint
+for DE, GO/KEGG, ATAC and Multi-Group entries — the same suggestions as the
+Database Browser's <strong>🧪 Suggest Experiments...</strong> (Section 3.13). It only prints
+them unless you add <code>--apply</code>; empty values never overwrite existing ones:</p>
+<pre><code class="language-bash">cmg-seqviewer-cli datasets annotate                      # review all suggestions
+cmg-seqviewer-cli datasets annotate --json
+cmg-seqviewer-cli datasets annotate &lt;id1&gt; &lt;id2&gt; --project 2026-05-abc-rna --apply
+cmg-seqviewer-cli datasets annotate &lt;id&gt; --experiment-id 2026-05-abc-rna/atac --apply
+</code></pre>
+<p><code>--project</code> sets the project of the given entries and, unless
+<code>--experiment-id</code> is also given, uses it as their Experiment ID.</p>
 <p>The exported file is a plain table — Expression Summary companion data
 (<code>pct_matrix</code>/<code>gene_index</code>/<code>cell_type_summary</code>) does not travel with it, so
 <code>expression lookup</code> on a file loaded this way degrades to mean-only ranking

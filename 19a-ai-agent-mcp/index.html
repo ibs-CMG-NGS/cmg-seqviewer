@@ -1352,8 +1352,8 @@ pointing <code>CMG_MCP_WORKSPACE</code> at one project folder.</p>
 not just the current project:</p>
 <pre><code class="language-json">{&quot;allow_database&quot;: true}
 </code></pre>
-<p>Analyst initials (<code>researcher</code>), free-text <code>notes</code>, and <code>project_name</code> are
-hidden unless <code>data_policy</code> is <code>aggregate</code> or <code>preview</code>, same as everywhere
+<p>Analyst initials (<code>researcher</code>), free-text <code>notes</code>, <code>project_name</code> and
+<code>experiment_id</code> (often a project name) are hidden unless <code>data_policy</code> is <code>aggregate</code> or <code>preview</code>, same as everywhere
 else in this server. <code>load_from_database</code> is also the way to get full
 Expression Summary fidelity (<code>pct_expressing</code>/<code>n_cells</code> in
 <code>expression_lookup</code>) — it follows the same manifest-aware import path the
@@ -1507,7 +1507,7 @@ at <code>preview</code>. Enrichment also needs
 <code>allow_network=true</code> because even local runs may need annotation caches.
 Local-database tools need the separate <code>allow_database</code> opt-in regardless of
 <code>data_policy</code> (it controls whether the catalog is visible at all, not how
-much of it); <code>researcher</code>/<code>notes</code>/<code>project_name</code> still follow the same
+much of it); <code>researcher</code>/<code>notes</code>/<code>project_name</code>/<code>experiment_id</code> still follow the same
 <code>aggregate</code>/<code>preview</code> rule as everything else once it's on.
 The local audit log at <code>~/.cmg-seqviewer/mcp_audit.jsonl</code> records tool names,
 handle hashes, policy, and response sizes — not row values or absolute paths.</p>
