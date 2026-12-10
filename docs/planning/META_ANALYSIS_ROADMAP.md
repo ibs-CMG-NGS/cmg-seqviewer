@@ -418,6 +418,63 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   연구자가 검토한다.
 - **세 경로 동일성:** GUI·CLI·MCP가 같은 연결 표를 낸다. 정책 테스트(`schema_only`면 개수만)도 통과한다.
 
+### P5 진행 (2026-12-11)
+
+사용자 결정: PR을 나눈다 — **P5a = 결과 연결 표 먼저**, P5b = meta 결과 DB 저장(recipe) + module별 enrichment.
+실제 module/time-series 결과는 사용자가 파이프라인 산출물을 DB에 넣어 검증한다(현재 DB의 multi_group 3개는 LRT 결과뿐).
+
+**P5a 구현**
+- `services/link_service.py`(Qt 없음): `make_layer`(meta / within / de 정규화), `LinkService.link`, `evaluate_condition`
+  (AST 화이트리스트: 비교·and/or/not·in·is None만, 함수 호출·연산 거부), `summary_payload`.
+  - 필드: meta `fdr`(Stouffer, 예전 표는 Fisher)·`effect`(RE pooled, 없으면 평균)·`dir`·`concordant`·`k`;
+    within `padj`·`module`(`cluster_id` 등, 텍스트); de `log2fc`·`padj`·`dir`.
+  - 유전자 키: 모든 layer가 gene_id를 공유하면 gene_id(Ensembl 버전 접미사 무시), 아니면 symbol. 종이 섞이면
+    비인간 layer를 human ortholog로 먼저 맞춘다(매핑 안 된 수 보고). 중복은 첫 행 + 안내.
+  - 결측과의 비교는 거짓(어떤 결과에 없는 유전자는 그 결과 조건을 통과하지 않음), `is None`으로 찾음.
+- GUI: Analysis → 🔗 Link Results — 열린 *Meta-analysis: Genes* 시트 + Multi-Group/DE/저장된 meta 표, 라벨 편집,
+  조건식 + "Insert column…", Check(개수 미리보기) → *Linked: …* 시트. 프로젝트 저장 시 recipe로 재생성.
+  Linked 시트에서 GO/KEGG Enrichment를 열면 Paste 탭에 유전자가 채워진다.
+- CLI `meta link [label=]file … --db-id [label=]id --where …`, MCP `link_results`(+ `result_handle`; 이름은
+  aggregate, 행은 preview). Multi-Group 로더는 `module`/`module_id` 컬럼도 샘플에서 뺀다.
+- 덤으로 고친 기존 버그: Enrichment 대화상자의 "Meta-analysis: Genes" 소스가 실제 표 모델(`dataframe()`이
+  메서드)에서 시트를 못 읽어 항상 "not a Meta-analysis sheet"를 띄우던 문제.
+
+**P5a 검증 결과**
+- 교집합 정답: 미리 정한 meta down / module 3 / time-series 유의 집합의 교집합과 조건식 결과가 정확히 같다
+  (연산자별 5가지 + 결측·`is None`·`common_only`).
+- 값 일치: 임의 50 유전자에서 연결 표 값 = meta 표·DE 표를 직접 찾은 값. 실제 DB(meta 13 DE + LRT 1개)에서도
+  LRT padj 50개 일치.
+- ortholog: mouse module + human meta에서 gene_id로 연결, 매핑 안 된 1개 보고.
+- 세 경로 동일: 서비스·CLI·MCP 표가 같다(합성), 실제 DB에서 서비스와 CLI 모두 446 / 59,463.
+- 성능: 실제 DB 3-layer(≈ 6만 유전자) 연결 0.14초 (처음 구현 5.7초 → `bfill(axis=1)` 제거).
+- 정책: schema_only = 개수만, 이름은 aggregate, 표는 preview; 잘못된 조건식은 사용 가능한 컬럼을 알려 준다.
+- 실제 파이프라인 산출물 2개(공개 데이터: macaque co-expression module 5,027 유전자·56 module, mouse maSigPro
+  time-series 879 유전자·6 cluster)로 확인하며 고친 것:
+  - Multi-Group 로더가 `r_squared`를 샘플로 세던 문제(29 → 30 샘플, 가짜 `r_squared` 그룹) — `module_id`도
+    master에서는 샘플로 셌음(이번에 제외).
+  - 두 산출물 모두 **선택된 유전자만** 담는다(module은 padj ≤ 0.05, maSigPro는 R² ≥ 0.6, padj 없이 `p_value`).
+    → within 필드에 `pvalue`·`r2`·`found` 추가(`ts.found` = 그 결과에 있음).
+  - 유전자 키: 선택 목록은 다른 결과와 겹침이 작아(879 중 25%) 겹침 기준이 symbol로 잘못 떨어졌다 → Ensembl ID
+    형식이면 gene_id로 맞춤.
+  - 사람+mouse가 섞인 meta 표를 ortholog로 맞출 때 이미 사람인 행을 버리던 문제 → 유지.
+  - 결과: mouse meta(DE 9개) 감소·유의 ∧ time-series에 있음 = 41 유전자, gene_id 연결 0.04초; 세 종 연결
+    (meta·mouse time-series·macaque module) 0.17초.
+- 사내 실험 산출물 2개(human co-expression module 1,973 유전자·4 module, mouse maSigPro time-series 234 유전자·6
+  cluster; 각 실험의 LRT 결과가 DB에 있음)로 재확인: 코드 수정 없이 동작. 샘플 그룹 자동 인식(이름에 시점 포함),
+  module 파일 padj = 같은 실험 LRT padj(1,973/1,973), time-series 유전자 226/234가 LRT padj < 0.05.
+  DB 전체 meta(DE 13개 → 9 실험, cross-species) × time-series × module 연결 0.2초. time-series cluster와 meta
+  방향이 맞물림(cluster 1: meta up 14/15, cluster 2: meta down 23/28) — P5가 의도한 "실험 안 패턴 × 실험 간
+  일관성" 질문에 답이 나온다. 단 meta에 그 실험 자체도 대표 비교 1개로 들어 있으므로 독립 재현을 보려면 그
+  실험을 빼고 meta를 돌려야 한다(도움말에 안내 필요 여부 검토).
+  module 파일이 13개 중 8개 샘플(D3·48h 없음)인 것은 의도된 것(사용자 확인): 하루 안의 acute 시점만으로
+  module을 나눴고, 유전자 선택 padj는 전체 시점 LRT 값이다. 이처럼 within 결과는 실험 일부 샘플로 만들어질 수
+  있으므로 연결 표의 module은 "그 분석의 샘플 범위 안에서의 패턴"으로 읽어야 한다.
+- 산출물 쪽 확인 필요(파이프라인): 샘플 컬럼이 GSM/SRR 번호뿐이라 그룹(시점·조건)을 알 수 없다 — Multi-Group
+  heatmap이 한 그룹으로 본다. macaque 파일은 gene_id가 symbol(+ RefSeq 번호)이라 종을 자동 인식 못 함 —
+  DB에 넣을 때 organism을 macaque로 지정해야 ortholog 연결이 된다.
+- 남은 일(P5b): meta 결과를 recipe와 함께 DB에 저장·재계산, module 목록·module별 enrichment(배경 = 그 데이터셋
+  전체 유전자), 실제 module 결과로 연구자 검토.
+
 ## P6. 유전자 중심 조회 (Gene atlas)
 
 **목표.** "Gene X는 우리 DB 전체에서 어떻게 움직이나"에 한 번에 답한다.
@@ -433,6 +490,11 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   비교 × 유전자 heatmap(실험 경계 표시).
 - GUI: 유전자 검색 → Gene atlas 창. MCP: `gene_atlas` tool(`allow_database` 필요). CLI: `meta gene-atlas`.
 - DB 전체를 매번 로드하지 않도록 유전자 → 데이터셋 인덱스를 캐시한다(DB 변경 시 갱신).
+- (2026-12-11 사용자 질문에서) **Expression Summary 교차 조회**: 여러 단일세포 atlas에서 한 유전자의 세포 타입별
+  발현을 모아 보거나, 한 세포 타입의 결과를 여러 atlas에서 모아 본다. 지금은 Expression Summary 창·CLI·MCP가
+  데이터셋 하나만 받는다. 필요한 것: 세포 타입 이름 대응(연구마다 이름·해상도가 다름; 대응표 또는 Cell
+  Ontology), 데이터셋 간 절댓값 대신 데이터셋 안 순위/z-score + `pct_expressing` 표시, 종이 다르면 ortholog.
+  두 번째 Expression Summary 데이터셋이 DB에 들어오면 진행.
 
 **검증**
 - 정확성: 임의 유전자 20개에 대해 atlas 값이 각 데이터셋을 직접 열어 찾은 값과 일치한다.

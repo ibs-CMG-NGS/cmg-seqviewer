@@ -561,6 +561,14 @@ class MainWindow(QMainWindow):
         self.meta_analysis_action.triggered.connect(self._on_meta_analysis)
         analysis_menu.addAction(self.meta_analysis_action)
 
+        # 결과 연결 (roadmap P5): meta 결과 × 실험 안 결과(time-series/module) × DE
+        self.link_results_action = QAction("🔗 Link Results (across × within experiments)...", self)
+        self.link_results_action.setToolTip(
+            "Meta-analysis 결과와 Multi-Group(LRT/time-series padj, module), DE 결과를 "
+            "유전자 기준 한 표로 잇고 조건식으로 유전자를 고릅니다.")
+        self.link_results_action.triggered.connect(self._on_link_results)
+        analysis_menu.addAction(self.link_results_action)
+
         # 컬럼 부분선택 → 자식 시트 (비파괴적)
         self.column_subset_action = QAction("🧾 Select Columns → Subset Sheet...", self)
         self.column_subset_action.setToolTip(
@@ -1867,6 +1875,9 @@ class MainWindow(QMainWindow):
         if comparison_type in ('meta_genes', 'meta_terms'):
             self._run_meta_analysis(names, dict(recipe.get('meta_params') or {}))
             return
+        if comparison_type == 'link':
+            self._run_link(dict(recipe.get('link_params') or {}), quiet=True)
+            return
         if comparison_type in ('statistics', 'go_term') and recipe and 'meta_stats' not in recipe:
             # 예전 프로젝트: Statistics/GO Term 비교가 meta 컬럼을 함께 만들던 시절의 시트.
             # 내용이 바뀌지 않도록 meta 분석으로 복원한다 (현재 필터 값 사용 — 예전과 동일).
@@ -1899,6 +1910,91 @@ class MainWindow(QMainWindow):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self._run_meta_analysis(dialog.selected_names(), dialog.params())
+
+    def _link_candidates(self):
+        """(dataset, is_sheet) inputs for Link Results: open Meta-analysis: Genes sheets
+        and loaded Multi-Group / DE / saved meta-table datasets."""
+        from models.data_models import Dataset
+        from services.link_service import layer_kind
+        out = []
+        for i in range(self.data_tabs.count()):
+            title = self.data_tabs.tabText(i)
+            if not title.startswith("Meta-analysis: Genes"):
+                continue
+            widget = self.data_tabs.widget(i)
+            model = widget.model() if isinstance(widget, QTableView) else None
+            if isinstance(model, DataFrameTableModel) and model.dataframe() is not None:
+                ds = Dataset(name=title, dataset_type=DatasetType.UNKNOWN,
+                             dataframe=model.dataframe())
+                if layer_kind(ds):
+                    out.append((ds, True))
+        for ds in self.presenter.datasets.values():
+            if ds.dataframe is not None and layer_kind(ds):
+                out.append((ds, False))
+        return out
+
+    def _on_link_results(self):
+        """Analysis → Link Results: 결과 선택 + 조건식 → 'Linked: …' 시트."""
+        from gui.link_results_dialog import LinkResultsDialog
+        candidates = self._link_candidates()
+        if not candidates:
+            QMessageBox.information(
+                self, "Link Results",
+                "No linkable results are open.\n\nRun Analysis → Meta-analysis, or load a "
+                "Multi-Group (LRT / time-series / module) or DE dataset first.")
+            return
+        current = self.data_tabs.tabText(self.data_tabs.currentIndex())
+        current_ds = getattr(self.presenter.current_dataset, "name", None)
+        dialog = LinkResultsDialog(candidates, self,
+                                   preselect=[n for n in (current, current_ds) if n])
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._run_link(dialog.params())
+
+    def _run_link(self, params, quiet=False):
+        """params: LinkResultsDialog.params(). 시트 입력은 탭 제목, 데이터셋은 이름으로 찾는다."""
+        from services.link_service import LinkError, default_title, link_datasets
+        by_name = {ds.name: ds for ds, _ in self._link_candidates()}
+        inputs = list(params.get('inputs') or [])
+        missing = [i['source'] for i in inputs if i['source'] not in by_name]
+        if missing or not inputs:
+            msg = f"Link Results: inputs not open: {missing}"
+            if quiet:
+                self.logger.warning(msg)
+            else:
+                QMessageBox.warning(self, "Link Results", msg)
+            return
+        try:
+            result = link_datasets([by_name[i['source']] for i in inputs],
+                                   [i['label'] for i in inputs],
+                                   where=params.get('where') or None,
+                                   common_only=bool(params.get('common_only', False)),
+                                   logger=self.logger)
+        except LinkError as e:
+            if quiet:
+                self.logger.warning(f"Link Results: {e}")
+            else:
+                QMessageBox.warning(self, "Link Results", str(e))
+            return
+        for note in result.notices:
+            self.logger.info(f"Link Results: {note}")
+        self._pending_sheet_recipe = {
+            'kind': 'comparison',
+            'comparison_type': 'link',
+            'dataset_names': [i['source'] for i in inputs if not i.get('sheet')],
+            'link_params': dict(params),
+        }
+        try:
+            table = self._create_data_tab(default_title(result), sheet_type='comparison')
+            self.populate_table(table, result.table)
+        finally:
+            self._pending_sheet_recipe = None
+        idx = self.data_tabs.indexOf(table)
+        if idx >= 0:
+            self.data_tabs.setCurrentIndex(idx)
+        self.statusBar().showMessage(
+            f"Linked {result.n_selected:,} of {result.n_universe:,} genes — "
+            + " ".join(result.notices[:1]), 8000)
 
     def _run_meta_analysis(self, dataset_names, params):
         """MetaAnalysisService 로 meta 분석을 돌려 'Meta-analysis: …' 시트를 만든다.
@@ -4431,7 +4527,7 @@ class MainWindow(QMainWindow):
             names = recipe.get("dataset_names") or []
             ctype = recipe.get("comparison_type")
             label = comp.get("label", "Comparison")
-            if not names or not ctype:
+            if not ctype or (not names and ctype != 'link'):
                 self.logger.warning(
                     f"Comparison '{label}' has no replay recipe (older project?); skipped.")
                 continue

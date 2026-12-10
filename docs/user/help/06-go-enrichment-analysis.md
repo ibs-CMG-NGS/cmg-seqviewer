@@ -87,6 +87,10 @@ published dot plot.
 > above is the GO/KEGG enrichment pipeline's prerank path with international
 > gene sets (GO/KEGG) and is a separate feature.
 
+**From a Linked sheet.** With a *Linked: …* sheet (Analysis → Link Results,
+Section 11.8) open, the enrichment dialog starts on the **Paste Gene List** tab
+with that sheet's genes filled in.
+
 ## 6.3 Engine modes (summary)
 
 - **Online (Enrichr)**: fastest, database-rich; sends only the DEG symbols; no

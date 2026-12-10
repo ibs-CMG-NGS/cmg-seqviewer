@@ -735,7 +735,8 @@ def test_stdio_end_to_end(tmp_path):
                 init = await session.initialize()
                 assert init.server_info.name == "cmg-seqviewer"
                 tools = await session.list_tools()
-                assert len(tools.tools) == 21
+                assert len(tools.tools) == 22                   # + link_results (P5)
+                assert "link_results" in {t.name for t in tools.tools}
                 result = await session.call_tool(
                     "load_dataset",
                     {"path": "de.csv", "type_hint": "differential_expression"},

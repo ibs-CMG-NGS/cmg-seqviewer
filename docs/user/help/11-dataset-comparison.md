@@ -237,5 +237,73 @@ The same analysis is available from the command line (`meta genes` /
 `meta terms`, Section 19) and to AI agents (`meta_genes` / `meta_terms`,
 Section 19a).
 
+## 11.8 Linking Results (Across × Within Experiments)
+
+Meta-analysis answers *"does this gene change the same way across
+experiments?"*. Questions *within* one experiment — does the gene change over
+the time course, which co-expression module is it in — are answered by that
+experiment's own Multi-Group result (LRT / time-series `padj`, or a module
+`cluster_id`; Section 15). **Analysis → 🔗 Link Results (across × within
+experiments)...** puts these results side by side, one row per gene, so you can
+ask both at once — e.g. *"genes down across experiments **and** in module 3 of
+our time course"*.
+
+1. Open what you want to link: a **Meta-analysis: Genes** sheet (11.7),
+ Multi-Group results (time-series / LRT / co-expression modules), and, if
+ useful, DE datasets. Saved meta tables (`meta genes --out`, or an exported
+ Meta-analysis sheet) can be loaded as files too.
+2. Tick the results to link. Each gets a short **Label** — `meta`, `ts`
+ (time-series result), `mod` (module result), `within` (other Multi-Group,
+ e.g. LRT), `de` — which you can edit (letters, digits and `_`; start with a
+ letter).
+3. Optionally write a **Condition**. Columns are named `label.field`; pick
+ them from **Insert column…** instead of typing.
+4. **Check** shows how many genes match; **Link** opens a
+ *Linked: meta, mod (N genes)* sheet. Filter, export, or open
+ **GO/KEGG Enrichment** on it — the **Paste Gene List** tab is filled in with
+ the sheet's genes (Section 6).
+
+| Result | Fields |
+|---|---|
+| Meta-analysis: Genes | `fdr` (Stouffer FDR; Fisher for sheets saved before it existed), `effect` (pooled log2FC, else mean log2FC), `dir` (`up`/`down`), `concordant` (True/False), `k` (experiments) |
+| Multi-Group | `padj` (changes somewhere in the experiment), `pvalue` and `r2` (time-series results without `padj`, e.g. maSigPro `p_value` / `r_squared`), `module` (the `cluster_id` / `module_id` label, as text), `found` (True for every gene the result lists) |
+| DE | `log2fc`, `padj`, `dir` |
+
+Condition examples:
+
+```text
+meta.dir == "down" and meta.fdr < 0.05 and mod.module == "3"
+meta.fdr < 0.05 and within.padj < 0.05
+mod.module in ["3", "5"] and not meta.concordant
+within.padj is None          # genes not measured in that experiment
+meta.fdr < 0.05 and ts.found # genes the time-series result lists
+```
+
+Pipeline time-series and co-expression module results usually list **only the
+selected genes** (e.g. maSigPro genes passing its R² cutoff, module genes with
+padj ≤ 0.05). For those, *being in the result* is the finding: use
+`ts.found` / `not ts.found` rather than a p-value cutoff.
+
+`and` / `or` / `not` (also upper case), `== != < <= > >=`, `in [...]` and
+`is None` are allowed; text values go in quotes (module numbers can be written
+either way). A comparison with a missing value is false, so a gene absent from
+one result never passes a condition on that result. Leave the condition empty
+to keep every gene; tick **Only genes present in every selected result** to
+drop genes missing from any of them.
+
+Genes are matched by **gene_id** when the results share IDs (Ensembl version
+suffixes ignored), otherwise by symbol. When results come from different
+species, non-human results are mapped to human orthologs first, as in
+meta-analysis; the number of unmapped genes is written to the log (and printed
+by the CLI). If one result lists the same gene twice, the first row is used.
+
+For enrichment of a linked selection, the natural background is every gene in
+the linked table: link with an empty condition, export the `symbol` column,
+and load it with **Background file...**.
+
+Linked sheets are saved in projects and re-created on open (Section 17). The
+same linking is available from the command line (`meta link`, Section 19) and
+to AI agents (`link_results`, Section 19a).
+
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
