@@ -52,8 +52,8 @@ def test_shared_control_groups_by_organism_and_control_label():
         _de("Other vs CTRL"),
         _de("no contrast here"),
     ])
-    assert groups == [{"organism": "mouse", "control": "CONTROL",
-                       "datasets": ["Chronic_24h vs CONTROL", "Chronic_48h_vs_CONTROL DE",
+    assert groups == [{"basis": "name", "experiment_id": "", "organism": "mouse",
+                       "control": "CONTROL", "datasets": ["Chronic_24h vs CONTROL", "Chronic_48h_vs_CONTROL DE",
                                     "Acute_D1"]}]
 
 

@@ -180,8 +180,8 @@ not just the current project:
 {"allow_database": true}
 ```
 
-Analyst initials (`researcher`), free-text `notes`, and `project_name` are
-hidden unless `data_policy` is `aggregate` or `preview`, same as everywhere
+Analyst initials (`researcher`), free-text `notes`, `project_name` and
+`experiment_id` (often a project name) are hidden unless `data_policy` is `aggregate` or `preview`, same as everywhere
 else in this server. `load_from_database` is also the way to get full
 Expression Summary fidelity (`pct_expressing`/`n_cells` in
 `expression_lookup`) — it follows the same manifest-aware import path the
@@ -322,7 +322,7 @@ at `preview`. Enrichment also needs
 `allow_network=true` because even local runs may need annotation caches.
 Local-database tools need the separate `allow_database` opt-in regardless of
 `data_policy` (it controls whether the catalog is visible at all, not how
-much of it); `researcher`/`notes`/`project_name` still follow the same
+much of it); `researcher`/`notes`/`project_name`/`experiment_id` still follow the same
 `aggregate`/`preview` rule as everything else once it's on.
 The local audit log at `~/.cmg-seqviewer/mcp_audit.jsonl` records tool names,
 handle hashes, policy, and response sizes — not row values or absolute paths.

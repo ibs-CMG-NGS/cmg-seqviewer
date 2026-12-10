@@ -6,7 +6,7 @@ Pre-loaded 데이터셋의 메타데이터를 편집하는 다이얼로그
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                             QPushButton, QLineEdit, QTextEdit, QLabel,
-                            QComboBox, QMessageBox, QGroupBox)
+                            QComboBox, QMessageBox, QGroupBox, QWidget)
 from PyQt6.QtCore import Qt, pyqtSignal
 import logging
 
@@ -117,6 +117,32 @@ class DatasetEditDialog(QDialog):
         self.timepoint_input.setPlaceholderText("e.g., 24h, 48h, Day 3")
         meta_layout.addRow("Timepoint:", self.timepoint_input)
 
+        # Contrast (case vs control) — meta 분석·실험 묶기에 사용
+        contrast_row = QWidget()
+        contrast_layout = QHBoxLayout(contrast_row)
+        contrast_layout.setContentsMargins(0, 0, 0, 0)
+        self.contrast_case_input = QLineEdit()
+        self.contrast_case_input.setPlaceholderText("case (e.g., 6H)")
+        self.contrast_control_input = QLineEdit()
+        self.contrast_control_input.setPlaceholderText("control (e.g., Ctrl)")
+        contrast_layout.addWidget(self.contrast_case_input)
+        contrast_layout.addWidget(QLabel("vs"))
+        contrast_layout.addWidget(self.contrast_control_input)
+        meta_layout.addRow("Contrast:", contrast_row)
+
+        # Project / Experiment
+        self.project_input = QLineEdit()
+        self.project_input.setPlaceholderText("e.g., 2026-05-abc-rna")
+        meta_layout.addRow("Project:", self.project_input)
+        self.experiment_input = QLineEdit()
+        self.experiment_input.setPlaceholderText(
+            "Results sharing samples (same control) share one ID; usually = project")
+        self.experiment_input.setToolTip(
+            "Datasets with the same Experiment ID are treated as one experiment by "
+            "Meta-analysis (they share control samples). Usually the project name; "
+            "use e.g. 'project/atac' when one project has several experiments.")
+        meta_layout.addRow("Experiment ID:", self.experiment_input)
+
         # Researcher (분석 담당자 이니셜, 콤마 구분)
         self.researcher_input = QLineEdit()
         self.researcher_input.setPlaceholderText("Comma-separated initials (e.g., ljh, hiy)")
@@ -157,6 +183,10 @@ class DatasetEditDialog(QDialog):
         self.organism_combo.setCurrentText(self.metadata.organism)
         self.tissue_input.setText(self.metadata.tissue)
         self.timepoint_input.setText(self.metadata.timepoint)
+        self.contrast_case_input.setText(self.metadata.contrast_case)
+        self.contrast_control_input.setText(self.metadata.contrast_control)
+        self.project_input.setText(self.metadata.project_name)
+        self.experiment_input.setText(self.metadata.experiment_id)
 
         # Researcher (list → 콤마 구분)
         if self.metadata.researcher:
@@ -186,6 +216,10 @@ class DatasetEditDialog(QDialog):
             self.metadata.organism = self.organism_combo.currentText().strip()
             self.metadata.tissue = self.tissue_input.text().strip()
             self.metadata.timepoint = self.timepoint_input.text().strip()
+            self.metadata.contrast_case = self.contrast_case_input.text().strip()
+            self.metadata.contrast_control = self.contrast_control_input.text().strip()
+            self.metadata.project_name = self.project_input.text().strip()
+            self.metadata.experiment_id = self.experiment_input.text().strip()
             self.metadata.notes = self.notes_input.toPlainText().strip()
 
             # Researcher 파싱 (콤마 구분 → list)

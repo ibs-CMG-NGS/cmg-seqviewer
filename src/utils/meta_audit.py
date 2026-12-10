@@ -14,7 +14,8 @@ import pandas as pd
 # Metadata fields that meta-analysis selection/grouping relies on (roadmap §2, P3).
 META_FIELDS = [
     "organism", "experiment_condition", "tags", "tissue", "cell_type",
-    "timepoint", "project_name", "sample_count", "researcher", "analysis_date",
+    "timepoint", "project_name", "experiment_id", "contrast_case", "contrast_control",
+    "sample_count", "researcher", "analysis_date",
 ]
 
 # Columns a DE dataset needs for each meta method.

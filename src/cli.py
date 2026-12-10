@@ -282,6 +282,53 @@ def cmd_datasets_load(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_datasets_annotate(args: argparse.Namespace) -> int:
+    """Suggest project / experiment_id / contrast / timepoint; save only with --apply."""
+    from utils.experiment_suggest import apply_annotations, suggest_experiments
+    if (args.project or args.experiment_id) and not args.dataset_id:
+        print("error: --project / --experiment-id need the dataset IDs to label "
+              "(they would otherwise apply to every entry)", file=sys.stderr)
+        return 2
+    service = _database_service(args)
+    manager = service.db
+    rows = suggest_experiments(manager.get_all_metadata())
+    if args.dataset_id:
+        wanted = set(args.dataset_id)
+        rows = [r for r in rows if r["dataset_id"] in wanted]
+    if args.project or args.experiment_id:
+        for row in rows:
+            if args.project:
+                row["suggested_project"] = args.project
+            row["suggested_experiment_id"] = (args.experiment_id or args.project
+                                              or row["suggested_experiment_id"])
+    changed: list = []
+    if args.apply:
+        changed = apply_annotations(manager.metadata_list, rows)
+        if changed:
+            manager._save_metadata()
+    if args.json:
+        print(json.dumps({"applied": bool(args.apply), "changed": changed, "rows": rows},
+                         ensure_ascii=False, indent=2))
+        return 0
+    if not rows:
+        print("no DE / GO / ATAC / multi-group datasets matched")
+        return 0
+    for row in rows:
+        contrast = (f"{row['contrast_case']} vs {row['contrast_control']}"
+                    if row["contrast_case"] else "-")
+        print(f"{row['dataset_id']}\t{row['alias']}\t{row['dataset_type']}\t"
+              f"experiment={row['suggested_experiment_id'] or '-'}\t"
+              f"project={row['suggested_project'] or '-'}\t{contrast}\t"
+              f"timepoint={row['timepoint'] or '-'}\t[{row['basis']}]")
+    experiments = {r["suggested_experiment_id"] for r in rows if r["suggested_experiment_id"]}
+    print(f"{len(rows)} datasets -> {len(experiments)} experiments")
+    if args.apply:
+        print(f"saved: {len(changed)} dataset(s) updated")
+    else:
+        print("(suggestions only; nothing saved — review, then re-run with --apply)")
+    return 0
+
+
 def _read_gene_list(path: Optional[str]) -> Optional[list[str]]:
     if not path:
         return None
@@ -855,6 +902,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_ds_load.add_argument("--format", choices=["csv", "tsv", "xlsx", "parquet"],
                            default=None, help="출력 포맷 (기본: --out 확장자)")
     p_ds_load.set_defaults(func=cmd_datasets_load)
+
+    p_ds_annotate = dsub.add_parser(
+        "annotate",
+        help="실험 묶음(project/experiment_id/contrast/timepoint) 제안, --apply로 저장")
+    p_ds_annotate.add_argument("dataset_id", nargs="*",
+                               help="대상 데이터셋 ID (생략 시 DE/GO/ATAC/multi-group 전체)")
+    p_ds_annotate.add_argument("--database-dir", default=None,
+                               help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_ds_annotate.add_argument("--project", default="",
+                               help="대상 데이터셋의 project를 이 값으로 (experiment_id 기본값도 이 값)")
+    p_ds_annotate.add_argument("--experiment-id", default="",
+                               help="대상 데이터셋의 experiment_id를 이 값으로")
+    p_ds_annotate.add_argument("--apply", action="store_true",
+                               help="제안을 저장 (없으면 출력만). 빈 값은 기존 값을 덮어쓰지 않음")
+    p_ds_annotate.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_ds_annotate.set_defaults(func=cmd_datasets_annotate)
 
     p_compare = sub.add_parser(
         "compare", help="DE 데이터셋 2개 이상의 유전자 overlap 비교")

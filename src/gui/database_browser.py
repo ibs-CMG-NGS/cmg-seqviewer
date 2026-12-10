@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 import logging
 
 from models.data_models import PreloadedDatasetMetadata, DatasetType
@@ -227,6 +227,10 @@ class DatabaseBrowserDialog(QDialog):
         
         self.detail_import_date = QLabel("-")
         detail_form.addRow("Import Date:", self.detail_import_date)
+
+        self.detail_experiment = QLabel("-")
+        self.detail_experiment.setWordWrap(True)
+        detail_form.addRow("Experiment:", self.detail_experiment)
         
         self.detail_notes = QTextEdit()
         self.detail_notes.setReadOnly(True)
@@ -251,6 +255,14 @@ class DatabaseBrowserDialog(QDialog):
         )
         self.export_selected_btn.clicked.connect(self._on_export_selected)
         mgmt_layout.addWidget(self.export_selected_btn)
+
+        suggest_btn = QPushButton("🧪 Suggest Experiments...")
+        suggest_btn.setToolTip(
+            "Propose Project / Experiment ID / contrast for the selected datasets (or all),\n"
+            "review them in a table, and save the ones you confirm.\n"
+            "Meta-analysis treats datasets with the same Experiment ID as one experiment.")
+        suggest_btn.clicked.connect(self._on_suggest_experiments)
+        mgmt_layout.addWidget(suggest_btn)
 
         delete_btn = QPushButton("🗑️ Delete Selected")
         delete_btn.clicked.connect(self._on_delete_selected)
@@ -511,6 +523,14 @@ class DatabaseBrowserDialog(QDialog):
             
             import_date = metadata.import_date.split('T')[0] if metadata.import_date else "-"
             self.detail_import_date.setText(import_date)
+            exp_parts = []
+            if metadata.project_name:
+                exp_parts.append(f"project {metadata.project_name}")
+            if metadata.experiment_id:
+                exp_parts.append(f"ID {metadata.experiment_id}")
+            if metadata.contrast_case and metadata.contrast_control:
+                exp_parts.append(f"{metadata.contrast_case} vs {metadata.contrast_control}")
+            self.detail_experiment.setText(" · ".join(exp_parts) or "(not set)")
             
             self.detail_notes.setText(metadata.notes or "(No notes)")
     
@@ -526,6 +546,7 @@ class DatabaseBrowserDialog(QDialog):
         self.detail_timepoint.setText("-")
         self.detail_stats.setText("-")
         self.detail_import_date.setText("-")
+        self.detail_experiment.setText("-")
         self.detail_notes.setText("")
     
     def _on_load_selected(self):
@@ -695,9 +716,12 @@ class DatabaseBrowserDialog(QDialog):
             return
 
         try:
+            ids_before = {m.dataset_id for m in self.db_manager.metadata_list}
             imported, skipped_dup, skipped_no_file = self.db_manager.import_from_folder(
                 Path(folder)
             )
+            new_metas = [m for m in self.db_manager.metadata_list
+                         if m.dataset_id not in ids_before]
 
             # 테이블 갱신
             self._load_datasets()
@@ -712,6 +736,7 @@ class DatabaseBrowserDialog(QDialog):
                 lines.append(f"⚠️ {skipped_no_file} entry/entries skipped (parquet file not found).")
             if not lines:
                 lines.append("No new datasets found in the selected folder.")
+            lines.extend(self._missing_field_lines(new_metas))
 
             QMessageBox.information(
                 self,
@@ -726,6 +751,35 @@ class DatabaseBrowserDialog(QDialog):
                 "Import Folder Failed",
                 f"An error occurred while importing the folder:\n{str(e)}",
             )
+
+    @staticmethod
+    def _missing_field_lines(metas) -> List[str]:
+        """Import check: warn (never block) when meta-analysis key fields are empty."""
+        from utils.experiment_suggest import missing_fields
+        counts: Dict[str, int] = {}
+        for meta in metas:
+            for name in missing_fields(meta):
+                counts[name] = counts.get(name, 0) + 1
+        if not counts:
+            return []
+        labels = {"organism": "organism", "contrast": "contrast (case vs control)",
+                  "experiment_id": "Experiment ID"}
+        parts = [f"{labels[k]}: {n}" for k, n in counts.items()]
+        return ["", "ℹ️ Some imported datasets are missing fields used by Meta-analysis "
+                f"({', '.join(parts)}).",
+                "Use '🧪 Suggest Experiments...' to review and fill them in."]
+
+    def _on_suggest_experiments(self):
+        from gui.experiment_suggest_dialog import ExperimentSuggestDialog
+        ids = list(self.selected_ids) if self.selected_ids else None
+        dialog = ExperimentSuggestDialog(self.db_manager, ids, self)
+        if not dialog._rows:
+            QMessageBox.information(
+                self, "Suggest Experiments",
+                "No DE, GO/KEGG, ATAC or Multi-Group datasets in the selection.")
+            return
+        dialog.annotations_applied.connect(lambda _ids: self._load_datasets())
+        dialog.exec()
 
     def _on_export_selected(self):
         """선택된 데이터셋을 폴더로 내보내기"""

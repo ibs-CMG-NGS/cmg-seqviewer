@@ -447,6 +447,16 @@ def _parse_researcher_from_path(source_dir) -> tuple:
     return researchers, analysis_date
 
 
+def _parse_project_from_path(source_dir) -> str:
+    """경로명이 파이프라인 규칙 /YYYY-이니셜-organism-type/ 을 따르면 그 이름을 프로젝트명으로.
+
+    규칙을 따르지 않는 폴더(예: 'results', 'Downloads')는 빈 문자열 — 아무 폴더명을
+    프로젝트로 삼으면 서로 다른 실험이 한 실험으로 묶일 수 있다.
+    """
+    from utils.experiment_suggest import project_from_name
+    return project_from_name(Path(source_dir).name)
+
+
 class DatabaseManager:
     """Pre-loaded 데이터셋 데이터베이스 관리자"""
     
@@ -1102,7 +1112,11 @@ class DatabaseManager:
         # 경로명에서 researcher / analysis_date 추론 (metadata·manifest 양쪽 공통 fallback)
         path_researchers, path_date = _parse_researcher_from_path(source_dir)
 
+        path_project = _parse_project_from_path(source_dir)
+
         def _apply_path_fallback(meta: PreloadedDatasetMetadata) -> None:
+            if not meta.project_name and path_project:
+                meta.project_name = path_project
             if not meta.researcher and path_researchers:
                 meta.researcher = list(path_researchers)
                 for initials in path_researchers:
@@ -1367,6 +1381,27 @@ class DatabaseManager:
             return False
     
     def load_dataset(self, dataset_id: str) -> Optional[Dataset]:
+        """데이터베이스에서 데이터셋 로드 + 실험 식별 메타데이터 부착.
+
+        project/experiment/contrast 필드는 모든 타입에 공통이라 여기서 한 번에 붙인다
+        (meta 분석의 같은-실험 판정이 ``dataset.metadata['experiment_id']``를 읽는다).
+        """
+        dataset = self._load_dataset_impl(dataset_id)
+        metadata = self.get_metadata(dataset_id)
+        if dataset is not None and metadata is not None:
+            if dataset.metadata is None:
+                dataset.metadata = {}
+            dataset.metadata.update({
+                'dataset_id': metadata.dataset_id,
+                'project_name': metadata.project_name,
+                'experiment_id': metadata.experiment_id,
+                'contrast_case': metadata.contrast_case,
+                'contrast_control': metadata.contrast_control,
+                'original_filename': metadata.original_filename,
+            })
+        return dataset
+
+    def _load_dataset_impl(self, dataset_id: str) -> Optional[Dataset]:
         """
         데이터베이스에서 데이터셋 로드
         다중 경로 지원: 외부 데이터 > 레거시 데이터베이스

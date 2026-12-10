@@ -46,14 +46,15 @@ Right-click any row (selecting it first if it wasn't already selected) for a
 ## 3.4 Editing Metadata — Single vs. Bulk
 
 4. **1 dataset selected:** the **✏️ Edit Metadata** button/menu item opens
- the single-dataset editor (alias, organism, cell type, tissue, timepoint,
- researcher, tags, notes)
+ the single-dataset editor (alias, condition, cell type, organism, tissue,
+ timepoint, contrast, project, experiment ID, researcher, tags, notes —
+ see 3.13 for contrast / project / experiment ID)
 
 5. **2+ datasets selected:** the same button becomes
  **✏️ Bulk Edit (N)** and opens the **Bulk Edit** dialog:
 
- - Each field (Condition, Cell Type, Organism, Tissue, Timepoint,
- Researcher, Tags, Notes) has its own checkbox — only
+ - Each field (Condition, Cell Type, Organism, Tissue, Timepoint, Project,
+ Experiment ID, Researcher, Tags, Notes) has its own checkbox — only
  **checked** fields are overwritten on every selected dataset;
  unchecked fields are left untouched
 
@@ -141,7 +142,13 @@ When your analysis pipeline produces a separate output folder
  skipped**
 
 5. A summary dialog shows how many datasets were
- imported / skipped
+ imported / skipped. It also tells you when imported datasets are missing the
+ fields Meta-analysis uses (organism, contrast, Experiment ID) — the import
+ is never blocked; fill them in with **🧪 Suggest Experiments...** (3.13)
+
+When the selected folder follows the pipeline naming rule
+`YYYY-initials-organism-type` (e.g. `2026-ljh-mouse-rna`), its name becomes the
+**Project** of the imported datasets that have none.
 
 ### When there is no manifest
 
@@ -216,7 +223,11 @@ The `metadata.json` format:
       "dataset_type": "DE",
       "file_path": "CtrlvsKO_de_xxxx.parquet",
       "organism": "Mus musculus",
-      "cell_type": "MEF"
+      "cell_type": "MEF",
+      "project_name": "2026-ljh-mouse-rna",
+      "experiment_id": "2026-ljh-mouse-rna",
+      "contrast_case": "KO",
+      "contrast_control": "Ctrl"
     }
   ]
 }
@@ -241,6 +252,43 @@ deleted).
 
 See the Right-Click Context Menu and Editing Metadata sections above for
 loading, editing (single/bulk), and exporting.
+
+## 3.13 Projects and Experiments (for Meta-analysis)
+
+Meta-analysis (Section 11.7) combines **experiments**. Results that share
+samples — the "X vs Control" comparisons of one study, their GO results, and the
+time-series / module result of the same samples — are one experiment. Three
+fields record this:
+
+| Field | Meaning | Example |
+|---|---|---|
+| **Project** | The study / pipeline run the result belongs to | `2026-05-abc-rna` |
+| **Experiment ID** | Results with the same ID share samples. Usually the project name; split it when one project holds several experiments (RNA and ATAC, or two control groups) | `2026-05-abc-rna`, `2026-05-abc-rna/atac` |
+| **Contrast** | Case and control labels of a comparison | `6H` vs `Ctrl` |
+
+When the selected datasets carry Experiment IDs, the Meta-analysis dialog uses
+them to tell experiments apart; without them it can only guess from dataset
+names.
+
+### Filling them in
+
+- **🧪 Suggest Experiments...** (Database Browser, right panel): proposes the
+ fields for the selected datasets (or all DE, GO/KEGG, ATAC and Multi-Group
+ datasets when none is selected) in an editable table:
+ - from the **Project** when set, split by assay (RNA / ATAC) and control label
+ when a project mixes them;
+ - otherwise from the **import batch** (same import day and organism), named
+ after a project-like dataset name in that batch (e.g. a Multi-Group result
+ `2026-05-abc-rna Multi-Group`) when there is one;
+ - contrast and timepoint from the "X vs Control" name (`6H vs Ctrl` → case
+ `6H`, control `Ctrl`, timepoint `6h`).
+
+ Suggested values are shown in *italics*. Edit any cell, tick the rows to save,
+ and click **Apply Ticked Rows**. Empty cells never overwrite existing values,
+ and an existing Experiment ID is kept as it is.
+- **Bulk Edit**: tick **Project** and type it — Experiment ID is filled with the
+ same value (edit it if the project holds more than one experiment).
+- **Command line**: `cmg-seqviewer-cli datasets annotate` (Section 19).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [Cell-Type Composition](20-cell-type-composition.md) · [Expression Distribution](21-expression-distribution.md) · [Expression Summary](22-expression-summary.md)
