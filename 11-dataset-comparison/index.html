@@ -696,6 +696,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#reading-the-meta-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the meta columns
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1291,7 +1302,7 @@ Meta-analysis only when the datasets come from different experiments
 <li>
 <p>Run <strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong> on 2 or more
  datasets so the <em>"Meta-analysis: Genes"</em> sheet contains the meta columns
- (<code>meta_pvalue_fisher</code>, <code>meta_log2fc_mean</code>, <code>meta_direction</code>,
+ (<code>meta_fdr_stouffer</code>, <code>meta_log2fc_mean</code>, <code>meta_direction</code>,
  <code>meta_found_in</code>, …)</p>
 </li>
 <li>
@@ -1303,8 +1314,10 @@ Meta-analysis only when the datasets come from different experiments
  (random-effects), mean log2FC, or mean log2 fold-enrichment</p>
 </li>
 <li>
-<p><strong>Y axis:</strong> −log₁₀ of the chosen meta p-value source
- (Fisher, Fisher FDR, Stouffer, or Random-effects)</p>
+<p><strong>Y axis:</strong> −log₁₀ of the chosen meta p-value source. The default is
+ <strong>Stouffer FDR</strong> (direction-aware); Random-effects FDR, Stouffer, and
+ <em>Fisher (any direction)</em> are also offered. Sheets saved before this version
+ have no Stouffer FDR column and open with Fisher.</p>
 </li>
 <li>
 <p><strong>meta p ≤</strong> and <strong>|mean log2FC| ≥</strong> thresholds define
@@ -1324,19 +1337,27 @@ Meta-analysis only when the datasets come from different experiments
 </ol>
 <h2 id="117-meta-analysis-across-experiments">11.7 Meta-analysis (Across Experiments)<a class="headerlink" href="#117-meta-analysis-across-experiments" title="Permanent link">&para;</a></h2>
 <p><strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong> combines, for each gene
-or GO/KEGG term, the evidence from several datasets into one result: Fisher and
-Stouffer combined p-values, and a random-effects pooled log2FC with its
-confidence interval and heterogeneity (I²).</p>
+or GO/KEGG term, the evidence from several experiments into one result:
+combined p-values (Stouffer and Fisher) and, for genes, a random-effects pooled
+log2FC with its confidence interval and heterogeneity (I²).</p>
 <ol>
 <li>Choose the <strong>Level</strong>: <em>Genes</em> (lists the loaded DE datasets) or
  <em>GO/KEGG terms</em> (lists the loaded GO/KEGG result datasets).</li>
-<li>Tick 2 or more datasets — <strong>one per experiment</strong>.</li>
+<li>Tick 2 or more datasets — ideally <strong>one per experiment</strong>. If you tick several
+ comparisons that share an <strong>Experiment ID</strong> (Section 3.13), they count as one
+ experiment: pick which comparison represents it under
+ <strong>Representative comparison per experiment</strong> (default: the first ticked).
+ The others stay in the table for reference but are not combined.</li>
 <li>Genes: set which genes enter the table (|log2FC| and padj in any dataset),
  <em>intersection only</em>, and <em>cross-species harmonization</em> (mouse/rat/macaque/
  marmoset → human orthologs). The meta statistics always use each dataset's
  full table, not only the genes that passed.
  Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
- in at least one dataset.</li>
+ in at least one dataset. GO results that keep <strong>only significant terms</strong> are
+ left out of the combination by default (a term missing from such a list may
+ still have been tested, so including it favours terms that happened to be
+ significant); tick <em>Include GO lists that keep only significant terms</em> to
+ override. Their columns stay in the table.</li>
 <li>Click <strong>Run Meta-analysis</strong>. A <em>Meta-analysis: Genes</em> or <em>Meta-analysis: GO
  Terms</em> sheet opens; Meta Volcano (11.6), Dot Plot, Venn, export and
  meta-signature enrichment (Section 6.2) work on it.</li>
@@ -1365,15 +1386,69 @@ shared control looks like a signal repeated across datasets.</p>
  show <strong>⚠ Possible shared control</strong>. This guess can miss or over-group
  datasets — filling in Experiment IDs makes the check reliable.</li>
 </ul>
-<p>The check never changes what is computed. You decide which datasets to combine.</p>
-<p>Two more cautions when reading meta columns:</p>
-<ul>
-<li><code>meta_pvalue_fisher</code> / <code>meta_fdr_fisher</code> ignore direction: a gene up in one
-  dataset and down in another can be significant. Check <code>meta_direction</code>
-  (concordant/discordant), or use <code>meta_pvalue_re</code> (random-effects, signed).</li>
-<li><code>meta_found_in</code> shows in how many datasets the gene had statistics; a hit
-  found in 2 of 5 datasets is weaker evidence than one found in 5 of 5.</li>
-</ul>
+<p>Recorded Experiment IDs decide what is combined; the name guess only warns and
+never changes the numbers. If every ticked dataset has the same Experiment ID,
+no combined p-values are computed: the result is the same merged table Compare
+gives and opens as a <em>Comparison: Statistics (…, one experiment)</em> sheet (the
+same happens for GO terms when fewer than 2 usable lists remain). For
+statistics within one experiment, use its time-series / module result. With only 2 experiments the dialog notes that the result is
+preliminary — heterogeneity cannot be estimated reliably; 3 or more are
+recommended.</p>
+<h3 id="reading-the-meta-columns">Reading the meta columns<a class="headerlink" href="#reading-the-meta-columns" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>meta_fdr_stouffer</code></td>
+<td><strong>Default significance.</strong> Direction-aware: a gene up in one experiment and down in another does not become significant</td>
+</tr>
+<tr>
+<td><code>meta_pvalue_stouffer</code></td>
+<td>Stouffer combined p (before FDR)</td>
+</tr>
+<tr>
+<td><code>meta_pvalue_fisher</code> / <code>meta_fdr_fisher</code></td>
+<td><em>Any-direction</em> change: significant even when experiments disagree on direction</td>
+</tr>
+<tr>
+<td><code>meta_log2fc_mean</code> (<code>meta_log2fe_mean</code> for terms)</td>
+<td>Mean effect across experiments</td>
+</tr>
+<tr>
+<td><code>meta_direction</code></td>
+<td><code>concordant</code> if every experiment has the same sign, else <code>discordant</code></td>
+</tr>
+<tr>
+<td><code>meta_found_in</code> / <code>meta_n_experiments</code></td>
+<td>In how many experiments the gene had statistics (e.g. <code>2/3</code>)</td>
+</tr>
+<tr>
+<td><code>meta_effect_log2fc</code>, <code>meta_ci_low</code>/<code>meta_ci_high</code>, <code>meta_pvalue_re</code>, <code>meta_fdr_re</code></td>
+<td>Random-effects pooled log2FC, 95% CI, p and FDR (genes with an SE column)</td>
+</tr>
+<tr>
+<td><code>meta_i2</code></td>
+<td>Heterogeneity between experiments (%)</td>
+</tr>
+<tr>
+<td><code>meta_loo_max_delta</code>, <code>meta_loo_dataset</code></td>
+<td>3+ experiments: the largest change of the pooled log2FC when one experiment is left out, and which one — a large value means one experiment drives the result</td>
+</tr>
+</tbody>
+</table>
+<p>A hit found in 2 of 5 experiments is weaker evidence than one found in 5 of 5,
+and a <code>discordant</code> hit that is still Stouffer-significant is driven by the
+experiments that agree — check the per-dataset columns.</p>
+<p><strong>Changed in this version:</strong> significance defaults to <code>meta_fdr_stouffer</code>
+instead of <code>meta_fdr_fisher</code> (Meta Volcano, meta-signature enrichment, CLI /
+AI-agent counts); comparisons sharing an Experiment ID count once; and
+significant-only GO lists are left out of term meta-analysis by default. The
+columns that existed before keep their meaning.</p>
 <p>The same analysis is available from the command line (<code>meta genes</code> /
 <code>meta terms</code>, Section 19) and to AI agents (<code>meta_genes</code> / <code>meta_terms</code>,
 Section 19a).</p>

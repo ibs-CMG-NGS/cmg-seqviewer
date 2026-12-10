@@ -1796,7 +1796,7 @@ default 50); <code>--out</code> writes the full table and adds its path to JSON 
 <strong>Analysis → Meta-analysis (across experiments)</strong> — <code>meta genes</code> for the
 <em>Genes</em> level and <code>meta terms</code> for <em>GO/KEGG terms</em>; see Section 11.7 for what to combine. Inputs are files,
 database entries (<code>--db-id</code>, repeatable), or both — at least two in total.</p>
-<pre><code class="language-bash"># genes: Fisher / Stouffer / random-effects across DE datasets
+<pre><code class="language-bash"># genes: Stouffer / Fisher / random-effects across DE datasets
 cmg-seqviewer-cli meta genes a_DE.csv b_DE.csv c_DE.csv --out meta.csv
 cmg-seqviewer-cli meta genes --db-id &lt;id1&gt; --db-id &lt;id2&gt; --cross-species --json
 
@@ -1807,16 +1807,23 @@ cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
 </code></pre>
 <p><code>meta genes</code> takes <code>--log2fc-min</code> / <code>--adj-pvalue-max</code> (which genes enter the
 table), <code>--common-only</code>, <code>--no-unique</code>, and <code>--cross-species</code> (mouse/rat/
-macaque/marmoset → human orthologs). Both commands print counts — genes or
-terms with meta statistics, how many pass Fisher FDR ≤ <code>--fdr-max</code> split into
-concordant up / concordant down / discordant, and the random-effects count —
-plus the top <code>--top-n</code> names per group. <code>--json</code> prints the same as a JSON
+macaque/marmoset → human orthologs). Inputs that share a recorded Experiment ID
+count as one experiment; <code>--representative</code> (a dataset name, input file or
+<code>--db-id</code>, repeatable) picks which comparison represents it, default the first.
+<code>meta terms</code> leaves GO lists that keep only significant terms out of the
+combination unless <code>--include-truncated</code>.</p>
+<p>Both commands print counts — the number of experiments, genes or terms with
+meta statistics, how many pass <strong>Stouffer FDR</strong> ≤ <code>--fdr-max</code> (direction-aware)
+split into concordant up / concordant down / discordant, the any-direction
+Fisher count, and the random-effects count — plus the top <code>--top-n</code> names per
+group. <code>--json</code> prints the same as a JSON
 object; <code>--include-table</code> adds the first <code>--table-limit</code> rows; <code>--out</code> writes
 the full table, which can go straight into <code>plot --plot-type meta_volcano</code> or
 <code>enrichment --mode meta</code>.</p>
-<p>Warnings go to stderr. <strong>Possible Shared Control</strong> means the inputs look like
-comparisons against one control group (one experiment); their combined p-values
-are underestimated (Section 11.7).</p>
+<p>Notices go to stderr. <strong>Possible Shared Control</strong> means inputs without an
+Experiment ID look like comparisons against one control group; their combined
+p-values are underestimated. <strong>One Comparison per Experiment</strong> lists which
+comparison represented each shared experiment (Section 11.7).</p>
 <h3 id="enrichment"><code>enrichment</code><a class="headerlink" href="#enrichment" title="Permanent link">&para;</a></h3>
 <p>GO/KEGG enrichment from three sources, mirroring the MCP
 <code>run_enrichment</code>/<code>run_enrichment_paste</code>/<code>run_enrichment_meta</code> tools and the
@@ -1829,7 +1836,8 @@ cmg-seqviewer-cli enrichment de.xlsx --fc-min 1.0 --fdr-max 0.05 \
 cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
   --libraries BP --json --include-table
 
-# meta-signature source (needs meta_fdr_fisher/meta_log2fc_mean/symbol columns,
+# meta-signature source (needs meta_fdr_stouffer — or meta_fdr_fisher in older
+# tables — plus meta_log2fc_mean/symbol columns,
 # e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv

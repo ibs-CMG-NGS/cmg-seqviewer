@@ -1111,12 +1111,13 @@ by design; compare trends, not absolute p-values (engine-difference caveat, plan
 <li>Run <em>Analysis → Meta-analysis (across experiments)</em> with 2+ DE datasets;
  open the <strong>Meta-analysis: Genes</strong> tab (Section 11.7).</li>
 <li>Open the enrichment dialog and switch to the <strong>Meta-analysis: Genes</strong> tab.</li>
-<li>Set the meta FDR cutoff (default 0.05); optionally require <code>meta_direction</code>
- concordant rows.</li>
+<li>Set the meta FDR cutoff (default 0.05) — applied to <code>meta_fdr_stouffer</code>
+ (direction-aware; sheets saved before it existed use <code>meta_fdr_fisher</code>);
+ optionally require <code>meta_direction</code> concordant rows.</li>
 <li>Choose the analysis method:</li>
 <li><strong>ORA (over-representation)</strong> — meta-DEG → Enrichr/GOATOOLS ORA.</li>
 <li><strong>GSEA prerank (gseapy, international gene sets)</strong> — meta ranking
- (<code>meta_z</code> or <code>−log10(p) × sign(effect)</code>) → <code>gseapy.prerank</code> against cached
+ (<code>meta_z</code> or <code>−log10(Stouffer p) × sign(effect)</code>) → <code>gseapy.prerank</code> against cached
  GMT snapshots (works offline). Results preserve <strong>NES / FWER</strong> columns.</li>
 <li>The result registers as usual; metadata records <code>meta_combined_datasets</code> and
  <code>gsea_method</code>.</li>

@@ -1316,10 +1316,13 @@ small PNG preview back so it can look at what it drew — you can ask it to
 describe the plot or adjust it ("the labels overlap, show only the top 10
 terms"). Enrichment, comparison and meta-analysis results come back as a new
 dataset (<code>result_handle</code>), so you can keep working on them: plot, filter, or export.</p>
-<p>Meta-analysis responses always carry the number of datasets, the counts behind
-the result, and two caveats the AI should repeat to you: Fisher p ignores
-direction, and the datasets are treated as independent. If the inputs look
-like comparisons against one shared control (one experiment), the response
+<p>Meta-analysis responses always carry the number of datasets and experiments,
+the counts behind the result (significance = direction-aware Stouffer FDR;
+<code>significant_fisher</code> counts any-direction change), and caveats the AI should
+repeat to you. Handles sharing a recorded Experiment ID count as one experiment
+(<code>representatives</code> picks which handle represents it); <code>meta_terms</code> leaves
+significant-only GO lists out unless <code>include_truncated=true</code>. If inputs
+without an Experiment ID look like comparisons against one shared control, the response
 also carries a <strong>Possible Shared Control</strong> warning — see Section 11.7 for why
 that matters and what to use instead.</p>
 <p><strong>To explore freely with your own data</strong>, open up the policy file in the
@@ -1516,7 +1519,7 @@ handle hashes, policy, and response sizes — not row values or absolute paths.<
 <li>No GUI bridge or live GUI control.</li>
 <li>No in-app chat; use your own MCP client.</li>
 <li>The meta-signature enrichment path expects a dataset with meta-analysis
-  columns (<code>meta_fdr_fisher</code>/<code>meta_pvalue_fisher</code>, <code>meta_log2fc_mean</code>,
+  columns (<code>meta_fdr_stouffer</code>, or <code>meta_fdr_fisher</code> in older tables; <code>meta_log2fc_mean</code>,
   <code>symbol</code>) — the <code>result_handle</code> of <code>meta_genes</code>, or a table exported from
   a GUI <em>Meta-analysis: Genes</em> sheet or the CLI's <code>meta genes</code>.</li>
 <li><code>expression_lookup</code> only sees <code>pct_expressing</code>/<code>n_cells</code> if the handle came
