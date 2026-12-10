@@ -112,6 +112,15 @@ class BulkEditDialog(QDialog):
             meta_layout, "Timepoint:", "e.g., 24h, 48h, Day 3"
         )
 
+        # Project / Experiment ID
+        self.project_check, self.project_input = self._add_text_row(
+            meta_layout, "Project:", "e.g., 2026-05-abc-rna"
+        )
+        self.experiment_check, self.experiment_input = self._add_text_row(
+            meta_layout, "Experiment ID:", "Same ID = one experiment (shared control); usually = project"
+        )
+        self.project_input.textEdited.connect(self._sync_experiment_from_project)
+
         # Researcher (list 필드 - Replace/Add 모드)
         self.researcher_check, self.researcher_input, self.researcher_mode = self._add_list_row(
             meta_layout, "Researcher:", "Comma-separated initials (e.g., ljh, hiy)"
@@ -146,6 +155,15 @@ class BulkEditDialog(QDialog):
         button_layout.addWidget(cancel_btn)
 
         layout.addLayout(button_layout)
+
+    def _sync_experiment_from_project(self, text: str) -> None:
+        """Typing a project fills Experiment ID with it (usually one experiment per
+        project) until the user edits Experiment ID separately."""
+        if not self.experiment_check.isChecked() or self.experiment_input.text() in (
+                "", getattr(self, "_last_project_text", "")):
+            self.experiment_check.setChecked(True)
+            self.experiment_input.setText(text)
+        self._last_project_text = text
 
     def _checked_row(self, label_text: str, checkbox: QCheckBox) -> QWidget:
         """체크박스 + 레이블을 한 줄로 묶은 위젯 (FormLayout의 label 자리에 사용)"""
@@ -203,6 +221,8 @@ class BulkEditDialog(QDialog):
             self.organism_check.isChecked(),
             self.tissue_check.isChecked(),
             self.timepoint_check.isChecked(),
+            self.project_check.isChecked(),
+            self.experiment_check.isChecked(),
             self.researcher_check.isChecked(),
             self.tags_check.isChecked(),
             self.notes_check.isChecked(),
@@ -272,6 +292,12 @@ class BulkEditDialog(QDialog):
 
         if self.timepoint_check.isChecked():
             metadata.timepoint = self.timepoint_input.text().strip()
+
+        if self.project_check.isChecked():
+            metadata.project_name = self.project_input.text().strip()
+
+        if self.experiment_check.isChecked():
+            metadata.experiment_id = self.experiment_input.text().strip()
 
         if self.researcher_check.isChecked():
             metadata.researcher = self._merge_list(

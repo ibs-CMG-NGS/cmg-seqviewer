@@ -277,12 +277,17 @@ class MCPToolService:
             if df is not None
             else {}
         )
-        info["metadata"] = self._redact_paths(self.datasets.summary(dataset))
+        summary = self.datasets.summary(dataset)
+        if self.policy.data_policy == "schema_only":
+            # database-loaded datasets carry project / experiment labels (P3)
+            for key in self._DB_IDENTIFYING_FIELDS:
+                summary.pop(key, None)
+        info["metadata"] = self._redact_paths(summary)
         info.update(self._base())
         info["handle"] = handle
         return info
 
-    _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name")
+    _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name", "experiment_id")
 
     def _require_database(self) -> DatabaseService:
         if not self.policy.allow_database:

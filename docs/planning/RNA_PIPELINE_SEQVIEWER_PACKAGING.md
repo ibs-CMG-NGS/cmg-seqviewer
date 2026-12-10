@@ -118,6 +118,15 @@ RNA-seq 파이프라인이 `seqviewer_manifest.json`을 생성하지 않거나,
 | `padj_cutoff` / `log2fc_cutoff` | 분석에 사용한 임계값 | ✅ config_used.yml에 존재 |
 | `tags` | `["DE"/"GO", "RNA", 조건1, 조건2]` | ✅ 비교 설정값으로 자동 생성 가능 |
 | `cell_type` / `tissue` / `timepoint` | 실험 메타데이터 | ⚠️ 샘플 메타데이터 CSV에 있으면 채우고, 없으면 공란 유지(허용) |
+| `project_name` | 실행 폴더명 (`YYYY-이니셜-organism-type`, 예: `2026-05-abc-rna`) | ✅ 출력 경로 |
+| `experiment_id` | 표본을 공유하는 결과 묶음 ID. 기본 = `project_name`. 한 실행에 Control 그룹이 둘 이상이거나 assay가 섞이면 `project/Control라벨` 식으로 구분 | ✅ 비교 설정값 |
+| `contrast_case` / `contrast_control` | 비교의 case / control 라벨 (예: `Acute_1D` / `Control`) | ✅ 비교 설정값 |
+
+**`experiment_id` 규칙 (seqviewer meta 분석 P3).** 같은 실험의 DE, 그 DE에서 나온 GO/KEGG, 같은
+표본의 time-series·co-expression module(`multi_group`) 결과에 **모두 같은 값**을 쓴다. seqviewer의
+Meta-analysis는 같은 `experiment_id`를 하나의 실험(독립 증거 1개)으로 보고, 다른 값끼리만 결합을
+권한다. 값이 없으면 앱이 이름·가져오기 묶음으로 추정해 사용자 확인을 받아야 하므로, 파이프라인이
+채워 주는 것이 정답이다.
 
 ### ⚠️ 앱 측 후속 작업 (backlog)
 
@@ -169,6 +178,9 @@ manifest가 없을 때 앱 측에서 이 경로명을 파싱하여 `researcher`�
   "gene_database": "org.Mm.eg.db",
   "researcher": ["ljh"],
   "project_name": "2026-mouse-rna",
+  "experiment_id": "2026-mouse-rna",
+  "contrast_case": "Acute_1D",
+  "contrast_control": "Control",
   "analysis_date": "2026-06-25",
   "row_count": 18432,
   "gene_count": 18432,
@@ -194,6 +206,9 @@ manifest가 없을 때 앱 측에서 이 경로명을 파싱하여 `researcher`�
   "go_qvalue_cutoff": 0.25,
   "researcher": ["ljh"],
   "project_name": "2026-mouse-rna",
+  "experiment_id": "2026-mouse-rna",
+  "contrast_case": "Acute_1D",
+  "contrast_control": "Control",
   "analysis_date": "2026-06-25",
   "row_count": 32519,
   "tags": ["GO", "KEGG", "RNA", "Acute_1D", "Control", "ljh"]

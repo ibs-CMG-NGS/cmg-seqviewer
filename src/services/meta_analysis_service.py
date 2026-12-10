@@ -565,35 +565,52 @@ def _contrast_of(dataset: Dataset) -> Optional[Tuple[str, str]]:
 
 
 def shared_control_groups(datasets: Sequence[Dataset]) -> List[Dict[str, Any]]:
-    """Groups of 2+ datasets that look like comparisons against one control.
+    """Groups of 2+ datasets that are, or look like, one experiment.
 
-    Each group: ``{"organism", "control", "datasets": [names]}``. Organism comes
-    from metadata; unknown organism is grouped as ``"?"``.
+    A dataset with ``metadata["experiment_id"]`` (set in the database, P3) is
+    grouped by that ID — ``basis="experiment_id"``. A dataset without one falls
+    back to the name heuristic: same organism + same control label of its
+    "X vs Control" contrast — ``basis="name"`` (a guess).
+
+    Each group: ``{"basis", "experiment_id", "organism", "control", "datasets"}``.
     """
-    groups: Dict[Tuple[str, str], List[str]] = {}
-    labels: Dict[Tuple[str, str], Tuple[str, str]] = {}
+    groups: Dict[Tuple[str, ...], List[str]] = {}
+    info: Dict[Tuple[str, ...], Dict[str, str]] = {}
     for ds in datasets:
-        parsed = _contrast_of(ds)
-        if not parsed:
-            continue
-        organism = str((ds.metadata or {}).get("organism") or "").strip() or "?"
-        key = (organism.lower(), parsed[1].upper())
+        meta = ds.metadata or {}
+        organism = str(meta.get("organism") or "").strip() or "?"
+        experiment = str(meta.get("experiment_id") or "").strip()
+        if experiment:
+            key: Tuple[str, ...] = ("experiment_id", experiment.lower())
+            info.setdefault(key, {"basis": "experiment_id", "experiment_id": experiment,
+                                  "organism": organism, "control": ""})
+        else:
+            parsed = _contrast_of(ds)
+            if not parsed:
+                continue
+            key = ("name", organism.lower(), parsed[1].upper())
+            info.setdefault(key, {"basis": "name", "experiment_id": "",
+                                  "organism": organism, "control": parsed[1]})
         groups.setdefault(key, []).append(ds.name)
-        labels.setdefault(key, (organism, parsed[1]))
-    return [{"organism": labels[k][0], "control": labels[k][1], "datasets": names}
-            for k, names in groups.items() if len(names) > 1]
+    return [dict(info[k], datasets=names) for k, names in groups.items() if len(names) > 1]
 
 
 def shared_control_notice(datasets: Sequence[Dataset]) -> Optional[Notice]:
     groups = shared_control_groups(datasets)
     if not groups:
         return None
-    lines = [f"  • {g['organism']} / {g['control']}: " + ", ".join(g["datasets"])
-             for g in groups]
+    # experiment IDs are often project names: not echoed here (this text also
+    # reaches MCP responses, where project names are withheld under schema_only)
+    lines = []
+    for g in groups:
+        label = ("same experiment_id" if g["basis"] == "experiment_id"
+                 else f"{g['organism']} / {g['control']} (guessed from names)")
+        lines.append(f"  • {label}: " + ", ".join(g["datasets"]))
     return Notice(
         "warning", SHARED_CONTROL_TITLE,
-        "These datasets look like comparisons against the same control group "
-        "(same organism and control label):\n" + "\n".join(lines) + "\n\n"
+        "These datasets are recorded as one experiment (experiment_id), or look like "
+        "comparisons against the same control group (same organism and control label):\n"
+        + "\n".join(lines) + "\n\n"
         "Comparisons that share control samples are one experiment, not independent "
         "studies, so the combined meta p-values (Fisher/Stouffer/random-effects) "
         "are underestimated. Within one experiment, use its time-series or "

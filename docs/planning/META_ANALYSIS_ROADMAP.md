@@ -278,6 +278,37 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - P0 감사 스크립트를 다시 돌려 핵심 필드(organism, contrast, experiment_id) 채움률이 DE
   데이터셋 기준 100%가 된다.
 
+**결과 (구현 2026-12-10, 실제 DB 적용은 사용자 확인 대기)**
+- 설계 결정: **프로젝트를 근거로 실험을 묶는다.** 사람이 아는 단위는 "실험"보다 "프로젝트"이므로
+  `project_name`(기존 필드, GUI 입력 칸이 없어 59개 전부 비어 있었음)을 살리고, `experiment_id`는 기본값을
+  프로젝트로 두되 한 프로젝트에 assay(RNA/ATAC)나 Control 라벨이 섞이면 `project/atac`, `project/Ctrl`처럼
+  나눠 제안한다. 로드맵 초안의 `project_id`는 `project_name`으로 대체, `treatment`/`model`/`batch`는 실제로
+  쓰는 P8로 미룸.
+- 스키마: `experiment_id`, `contrast_case`, `contrast_control` 추가(선택 필드, 기존 DB는 빈 값으로 열림).
+  DB에서 로드한 Dataset의 `metadata`에 project/experiment/contrast가 붙는다.
+- 제안기 `utils/experiment_suggest.py`(Qt 없음): 기존 `experiment_id` 유지 → `project_name` → 없으면
+  가져오기 묶음(같은 날짜 + organism), 묶음 안의 프로젝트형 이름(`2026-05-abc-rna Multi-Group`)이 하나면 그
+  이름을 프로젝트로. contrast/timepoint는 "X vs Control" 이름에서(`6H vs Ctrl` → 6H / Ctrl / 6h).
+- 입력: 단일 편집(Contrast, Project, Experiment ID), 일괄 편집(Project 입력 시 Experiment ID 자동 채움),
+  Database Browser **🧪 Suggest Experiments...**(편집 가능한 표, 체크한 행만 저장, 빈 값은 덮어쓰지 않음),
+  CLI `datasets annotate`(기본은 출력만, `--apply`로 저장; `--project`/`--experiment-id`는 대상 ID 필수).
+  Import Folder: 파이프라인 규칙 폴더명은 프로젝트로 기록, 핵심 필드 누락은 결과 창에서 안내(막지 않음).
+- meta 연동: `shared_control_groups`가 `experiment_id`가 있으면 그것으로, 없으면 이름 추정으로 묶고
+  `basis`를 표시한다. Meta-analysis 대화상자는 "⚠ Same experiment" / "⚠ Possible shared control (guessed
+  from names)"를 구분해 보여 준다. notice 본문에는 experiment_id를 쓰지 않고, MCP는 `schema_only`에서
+  `experiment_id`를 `project_name`과 같이 숨긴다(`list_database`, `load_from_database` 둘 다).
+- 파이프라인 요구사항: `RNA_PIPELINE_SEQVIEWER_PACKAGING.md`에 `project_name`/`experiment_id`/contrast 필드와
+  "같은 실험의 DE·GO·time-series·module에 같은 `experiment_id`" 규칙을 추가.
+- 검증: 실제 DB 구조를 본뜬 합성 메타데이터에서 DE가 3개 실험으로, GO·multi-group이 해당 실험으로 묶임;
+  assay/Control 분할; 기존 값 유지; 빈 값 미덮어쓰기; 예전 메타데이터 호환; CLI 제안/저장; MCP 비노출;
+  GUI 대화상자 저장. 전체 565 passed, `mkdocs build --strict` 통과.
+- 실제 DB(읽기 전용 실행): DE 13개 → 3개 실험(mouse Ctrl 프로젝트, human Cont 프로젝트 — 둘 다 같은
+  날 가져온 multi-group 이름에서 프로젝트명을 얻음 — 그리고 프로젝트 이름이 없는 07-10 mouse 묶음), 전체
+  53개 → 7개 실험 제안. contrast가 있는 데이터셋은 모두 contrast/timepoint가 제안됨.
+  사용자 확인 필요: 09-03 가져오기 묶음(organism 없는 GO 12개 + mouse acute time-series)이 하나로 묶이는데,
+  그중 `D1/D3_vs_Control` GO는 07-10 실험의 재가져오기일 수 있음; 06-22 ATAC 묶음 이름.
+- 남은 일: 사용자가 Suggest Experiments에서 확인·저장 → P0 감사 재실행으로 DE 핵심 필드 채움률 100% 확인.
+
 ## P4. 통계 정합성 강화
 
 **목표.** meta 결과의 유의성을 믿을 수 있게 만든다. 이 단계가 이 로드맵에서 가장 중요하다.

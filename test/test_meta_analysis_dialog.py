@@ -32,7 +32,7 @@ def test_run_needs_two_and_shared_control_is_flagged(qtbot):
     assert ok.isEnabled()
     assert "Possible shared control" in dlg.experiment_label.text()
     dlg.set_checked(["A vs CONTROL", "C vs Cont"])
-    assert "No two selected datasets" in dlg.experiment_label.text()
+    assert "come from different experiments" in dlg.experiment_label.text()
     assert dlg.params() == {"level": "genes", "log2fc_min": 0.5, "adj_pvalue_max": 0.1,
                             "common_only": False, "cross_species": False}
 

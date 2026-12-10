@@ -392,6 +392,21 @@ cmg-seqviewer-cli datasets load <dataset_id> --out de.parquet
 cmg-seqviewer-cli filter de.parquet --adj-pvalue-max 0.05 --log2fc-min 1.0
 ```
 
+`datasets annotate` proposes Project / Experiment ID / contrast / timepoint
+for DE, GO/KEGG, ATAC and Multi-Group entries — the same suggestions as the
+Database Browser's **🧪 Suggest Experiments...** (Section 3.13). It only prints
+them unless you add `--apply`; empty values never overwrite existing ones:
+
+```bash
+cmg-seqviewer-cli datasets annotate                      # review all suggestions
+cmg-seqviewer-cli datasets annotate --json
+cmg-seqviewer-cli datasets annotate <id1> <id2> --project 2026-05-abc-rna --apply
+cmg-seqviewer-cli datasets annotate <id> --experiment-id 2026-05-abc-rna/atac --apply
+```
+
+`--project` sets the project of the given entries and, unless
+`--experiment-id` is also given, uses it as their Experiment ID.
+
 The exported file is a plain table — Expression Summary companion data
 (`pct_matrix`/`gene_index`/`cell_type_summary`) does not travel with it, so
 `expression lookup` on a file loaded this way degrades to mean-only ranking

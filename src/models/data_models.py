@@ -490,6 +490,11 @@ class PreloadedDatasetMetadata:
     # 연구자·프로젝트 정보
     researcher: List[str] = field(default_factory=list)  # 분석 담당자 이니셜 (예: ["ljh", "hiy"])
     project_name: str = ""               # 연구 묶음 식별자 (예: "2026-human-atac")
+    experiment_id: str = ""              # 표본을 공유하는 결과 묶음(같은 Control의 DE, 그 GO,
+                                          # time-series/module). meta 분석의 독립 단위. 보통 =
+                                          # project_name, 한 프로젝트에 실험이 여럿이면 세분.
+    contrast_case: str = ""              # 비교의 case 라벨 (예: "6H")
+    contrast_control: str = ""           # 비교의 control 라벨 (예: "Ctrl")
     analysis_date: str = ""              # 분석 실행일 (YYYY-MM-DD)
 
     # ATAC-seq 전용 메타데이터
@@ -526,6 +531,9 @@ class PreloadedDatasetMetadata:
             'tags': self.tags,
             'researcher': self.researcher,
             'project_name': self.project_name,
+            'experiment_id': self.experiment_id,
+            'contrast_case': self.contrast_case,
+            'contrast_control': self.contrast_control,
             'analysis_date': self.analysis_date,
             'genome_build': self.genome_build,
             'peak_caller': self.peak_caller,
@@ -559,6 +567,9 @@ class PreloadedDatasetMetadata:
             tags=data.get('tags', []),
             researcher=_coerce_list(data.get('researcher', [])),
             project_name=data.get('project_name', ''),
+            experiment_id=data.get('experiment_id', '') or '',
+            contrast_case=data.get('contrast_case', '') or '',
+            contrast_control=data.get('contrast_control', '') or '',
             analysis_date=data.get('analysis_date', ''),
             genome_build=data.get('genome_build', ''),
             peak_caller=data.get('peak_caller', ''),

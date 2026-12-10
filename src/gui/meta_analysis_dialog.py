@@ -4,7 +4,7 @@ Meta-analysis is kept apart from Compare on purpose (roadmap §2.5): Compare
 merges any selected datasets into one table (per-dataset log2FC/padj or
 FE/FDR, Status, Found_in) and never computes combined statistics; this dialog
 combines evidence across *experiments*. The shared-control guess
-(``shared_control_groups``) only informs the user here — it never changes what
+(``shared_control_groups``: experiment_id, else a name guess) only informs the user here — it never changes what
 is computed.
 """
 from __future__ import annotations
@@ -164,6 +164,12 @@ class MetaAnalysisDialog(QDialog):
     def experiment_groups(self) -> List[dict]:
         return shared_control_groups([self._datasets[n] for n in self.selected_names()])
 
+    @staticmethod
+    def _group_label(group: dict) -> str:
+        if group["basis"] == "experiment_id":
+            return f"experiment <b>{group['experiment_id']}</b>"
+        return f"{group['organism']} / {group['control']} <i>(guessed from names)</i>"
+
     def _update_state(self) -> None:
         names = self.selected_names()
         groups = self.experiment_groups()
@@ -174,16 +180,21 @@ class MetaAnalysisDialog(QDialog):
             text = "<i>Select 2 or more datasets from different experiments.</i>"
         elif groups:
             rows = "".join(
-                f"<li>{g['organism']} / {g['control']}: {', '.join(g['datasets'])}</li>"
-                for g in groups)
-            text = ("<span style='color:#b35900'><b>⚠ Possible shared control.</b> These look "
-                    "like comparisons against one control group (same organism and control "
-                    f"label):</span><ul>{rows}</ul>Their combined p-values will be "
+                f"<li>{self._group_label(g)}: {', '.join(g['datasets'])}</li>" for g in groups)
+            confirmed = all(g["basis"] == "experiment_id" for g in groups)
+            head = ("⚠ Same experiment." if confirmed else "⚠ Possible shared control.")
+            text = (f"<span style='color:#b35900'><b>{head}</b> These datasets share control "
+                    f"samples:</span><ul>{rows}</ul>Their combined p-values will be "
                     "underestimated. Keep one per experiment, or use Compare for a merged "
                     "table.")
         else:
-            text = ("<span style='color:#2e7d32'>✓ No two selected datasets look like the same "
-                    "experiment (judged from organism and control label).</span>")
+            selected = [self._datasets[n] for n in names]
+            known = sum(1 for d in selected if (d.metadata or {}).get("experiment_id"))
+            how = ("from their experiment IDs" if known == len(selected) else
+                   "guessed from organism and control label" if known == 0 else
+                   "from experiment IDs where set, otherwise guessed from names")
+            text = ("<span style='color:#2e7d32'>✓ The selected datasets come from different "
+                    f"experiments ({how}).</span>")
         self.experiment_label.setText(text)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(len(names) >= 2)
 
