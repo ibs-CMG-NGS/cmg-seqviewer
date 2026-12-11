@@ -1172,6 +1172,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#meta-analysis-next-to-a-time-course" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meta-analysis next to a time course
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1465,7 +1476,7 @@ variants</strong> for the GUI/MCP/dev extras.</p>
 </tr>
 <tr>
 <td><code>meta</code></td>
-<td>Cross-dataset meta-analysis: <code>meta genes</code> (DE) and <code>meta terms</code> (GO/KEGG)</td>
+<td>Cross-dataset meta-analysis: <code>meta genes</code> (DE) and <code>meta terms</code> (GO/KEGG); <code>meta link</code> lines results up by gene</td>
 </tr>
 <tr>
 <td><code>enrichment</code></td>
@@ -1824,6 +1835,21 @@ the full table, which can go straight into <code>plot --plot-type meta_volcano</
 Experiment ID look like comparisons against one control group; their combined
 p-values are underestimated. <strong>One Comparison per Experiment</strong> lists which
 comparison represented each shared experiment (Section 11.7).</p>
+<p><code>meta link</code> is <strong>Analysis → Link Results</strong> (Section 11.8): it lines up a meta
+table, Multi-Group results (time-series / LRT <code>padj</code>, module <code>cluster_id</code>) and
+DE results by gene and keeps the genes that meet <code>--where</code>. Give each input a
+label as <code>label=path</code> (or <code>--db-id label=&lt;id&gt;</code>); without one, labels are
+<code>meta</code>, <code>ts</code>, <code>mod</code>, <code>within</code>, <code>de</code>.</p>
+<pre><code class="language-bash">cmg-seqviewer-cli meta link meta=results/meta.csv mod=exp1_modules.csv \
+  ts=exp1_timeseries.csv \
+  --where 'meta.dir == &quot;down&quot; and meta.fdr &lt; 0.05 and mod.module == &quot;3&quot;' \
+  --out results/linked.csv
+</code></pre>
+<p>It prints each input's label, kind and fields, <code>genes: N of M</code>, module counts,
+and the first <code>--top-n</code> genes; <code>--json</code>, <code>--include-table</code> and <code>--out</code> work as
+above. <code>--common-only</code> keeps genes present in every input, <code>--genes</code> /
+<code>--gene-list</code> restrict to given genes. A condition that cannot be read (for
+example an unknown column — the message lists the available ones) exits 2.</p>
 <h3 id="enrichment"><code>enrichment</code><a class="headerlink" href="#enrichment" title="Permanent link">&para;</a></h3>
 <p>GO/KEGG enrichment from three sources, mirroring the MCP
 <code>run_enrichment</code>/<code>run_enrichment_paste</code>/<code>run_enrichment_meta</code> tools and the
@@ -1938,6 +1964,12 @@ cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
   --out results/meta_volcano.png
 cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
   --out results/meta_go.csv
+</code></pre>
+<h3 id="meta-analysis-next-to-a-time-course">Meta-analysis next to a time course<a class="headerlink" href="#meta-analysis-next-to-a-time-course" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash">cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
+  --out results/meta.csv
+cmg-seqviewer-cli meta link meta=results/meta.csv ts=study1_timeseries.csv \
+  --where 'meta.fdr &lt; 0.05 and ts.padj &lt; 0.05' --out results/linked.csv
 </code></pre>
 <h2 id="198-troubleshooting">19.8 Troubleshooting<a class="headerlink" href="#198-troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>

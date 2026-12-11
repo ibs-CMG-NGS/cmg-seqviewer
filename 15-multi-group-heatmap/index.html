@@ -1033,7 +1033,11 @@ group-level patterns.</p>
 <li>Gene labels come from <code>gene_symbol</code>, then <code>gene_id</code> (falling back to row
   numbers) — name the first column <code>gene_id</code> or <code>gene_symbol</code>.</li>
 <li>Statistic/metadata columns (<code>padj</code>, <code>fdr</code>, <code>qvalue</code>, <code>baseMean</code>, <code>stat</code>,
-  <code>cluster_id</code>, ...) are never treated as sample columns, even when numeric.</li>
+  <code>cluster_id</code>, <code>module</code>, <code>module_id</code>, <code>r_squared</code>, ...) are never treated as
+  sample columns, even when numeric.</li>
+<li>A Multi-Group result's <code>padj</code> (LRT / time-series) and module label
+  (<code>cluster_id</code>, or a <code>module</code> column) can be lined up with a meta-analysis
+  result gene by gene: <strong>Analysis → Link Results</strong> (Section 11.8).</li>
 </ul>
 <blockquote>
 <p>A plain expression matrix (genes × samples) with neither <code>padj</code> nor

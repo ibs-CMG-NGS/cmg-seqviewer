@@ -1268,6 +1268,11 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 <td>counts: default; term names: <code>aggregate</code>; table: <code>preview</code></td>
 </tr>
 <tr>
+<td>"Which genes are down across experiments and in module 3 of our time course?"</td>
+<td><code>meta_genes</code> → <code>link_results</code> (meta <code>result_handle</code> + Multi-Group handles, <code>where=...</code>)</td>
+<td>counts: default; gene names: <code>aggregate</code>; table: <code>preview</code></td>
+</tr>
+<tr>
 <td>"Run GSEA prerank on this meta-analysis result"</td>
 <td><code>run_enrichment_meta</code></td>
 <td><code>allow_network</code> + <code>aggregate</code></td>
@@ -1449,6 +1454,8 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
 <li>DE dataset comparison</li>
 <li>Cross-dataset meta-analysis: gene level (<code>meta_genes</code>) and GO/KEGG term
   level (<code>meta_terms</code>), with the same numbers as the GUI's <strong>Analysis → Meta-analysis</strong></li>
+<li>Result linking (<code>link_results</code>): a meta result next to Multi-Group
+  (time-series / module) and DE results by gene, same as <strong>Analysis → Link Results</strong></li>
 <li>GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)</li>
 <li>Gene search (always) and gene x cell-type expression values

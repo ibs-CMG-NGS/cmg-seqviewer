@@ -712,6 +712,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#118-linking-results-across-within-experiments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.8 Linking Results (Across × Within Experiments)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1452,6 +1463,81 @@ columns that existed before keep their meaning.</p>
 <p>The same analysis is available from the command line (<code>meta genes</code> /
 <code>meta terms</code>, Section 19) and to AI agents (<code>meta_genes</code> / <code>meta_terms</code>,
 Section 19a).</p>
+<h2 id="118-linking-results-across-within-experiments">11.8 Linking Results (Across × Within Experiments)<a class="headerlink" href="#118-linking-results-across-within-experiments" title="Permanent link">&para;</a></h2>
+<p>Meta-analysis answers <em>"does this gene change the same way across
+experiments?"</em>. Questions <em>within</em> one experiment — does the gene change over
+the time course, which co-expression module is it in — are answered by that
+experiment's own Multi-Group result (LRT / time-series <code>padj</code>, or a module
+<code>cluster_id</code>; Section 15). <strong>Analysis → 🔗 Link Results (across × within
+experiments)...</strong> puts these results side by side, one row per gene, so you can
+ask both at once — e.g. <em>"genes down across experiments <strong>and</strong> in module 3 of
+our time course"</em>.</p>
+<ol>
+<li>Open what you want to link: a <strong>Meta-analysis: Genes</strong> sheet (11.7),
+ Multi-Group results (time-series / LRT / co-expression modules), and, if
+ useful, DE datasets. Saved meta tables (<code>meta genes --out</code>, or an exported
+ Meta-analysis sheet) can be loaded as files too.</li>
+<li>Tick the results to link. Each gets a short <strong>Label</strong> — <code>meta</code>, <code>ts</code>
+ (time-series result), <code>mod</code> (module result), <code>within</code> (other Multi-Group,
+ e.g. LRT), <code>de</code> — which you can edit (letters, digits and <code>_</code>; start with a
+ letter).</li>
+<li>Optionally write a <strong>Condition</strong>. Columns are named <code>label.field</code>; pick
+ them from <strong>Insert column…</strong> instead of typing.</li>
+<li><strong>Check</strong> shows how many genes match; <strong>Link</strong> opens a
+ <em>Linked: meta, mod (N genes)</em> sheet. Filter, export, or open
+ <strong>GO/KEGG Enrichment</strong> on it — the <strong>Paste Gene List</strong> tab is filled in with
+ the sheet's genes (Section 6).</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Meta-analysis: Genes</td>
+<td><code>fdr</code> (Stouffer FDR; Fisher for sheets saved before it existed), <code>effect</code> (pooled log2FC, else mean log2FC), <code>dir</code> (<code>up</code>/<code>down</code>), <code>concordant</code> (True/False), <code>k</code> (experiments)</td>
+</tr>
+<tr>
+<td>Multi-Group</td>
+<td><code>padj</code> (changes somewhere in the experiment), <code>pvalue</code> and <code>r2</code> (time-series results without <code>padj</code>, e.g. maSigPro <code>p_value</code> / <code>r_squared</code>), <code>module</code> (the <code>cluster_id</code> / <code>module_id</code> label, as text), <code>found</code> (True for every gene the result lists)</td>
+</tr>
+<tr>
+<td>DE</td>
+<td><code>log2fc</code>, <code>padj</code>, <code>dir</code></td>
+</tr>
+</tbody>
+</table>
+<p>Condition examples:</p>
+<pre><code class="language-text">meta.dir == &quot;down&quot; and meta.fdr &lt; 0.05 and mod.module == &quot;3&quot;
+meta.fdr &lt; 0.05 and within.padj &lt; 0.05
+mod.module in [&quot;3&quot;, &quot;5&quot;] and not meta.concordant
+within.padj is None          # genes not measured in that experiment
+meta.fdr &lt; 0.05 and ts.found # genes the time-series result lists
+</code></pre>
+<p>Pipeline time-series and co-expression module results usually list <strong>only the
+selected genes</strong> (e.g. maSigPro genes passing its R² cutoff, module genes with
+padj ≤ 0.05). For those, <em>being in the result</em> is the finding: use
+<code>ts.found</code> / <code>not ts.found</code> rather than a p-value cutoff.</p>
+<p><code>and</code> / <code>or</code> / <code>not</code> (also upper case), <code>== != &lt; &lt;= &gt; &gt;=</code>, <code>in [...]</code> and
+<code>is None</code> are allowed; text values go in quotes (module numbers can be written
+either way). A comparison with a missing value is false, so a gene absent from
+one result never passes a condition on that result. Leave the condition empty
+to keep every gene; tick <strong>Only genes present in every selected result</strong> to
+drop genes missing from any of them.</p>
+<p>Genes are matched by <strong>gene_id</strong> when the results share IDs (Ensembl version
+suffixes ignored), otherwise by symbol. When results come from different
+species, non-human results are mapped to human orthologs first, as in
+meta-analysis; the number of unmapped genes is written to the log (and printed
+by the CLI). If one result lists the same gene twice, the first row is used.</p>
+<p>For enrichment of a linked selection, the natural background is every gene in
+the linked table: link with an empty condition, export the <code>symbol</code> column,
+and load it with <strong>Background file...</strong>.</p>
+<p>Linked sheets are saved in projects and re-created on open (Section 17). The
+same linking is available from the command line (<code>meta link</code>, Section 19) and
+to AI agents (<code>link_results</code>, Section 19a).</p>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 
