@@ -589,13 +589,6 @@ class MainWindow(QMainWindow):
 
         analysis_menu.addSeparator()
 
-        # Multi-Group 분석
-        self.multi_heatmap_action = QAction("🌡️ Multi-Group Heatmap...", self)
-        self.multi_heatmap_action.triggered.connect(self._on_multi_group_heatmap)
-        analysis_menu.addAction(self.multi_heatmap_action)
-
-        analysis_menu.addSeparator()
-
         # Multi-Omics 통합 분석
         self.integrate_action = QAction("🔗 Integrate RNA + ATAC...", self)
         self.integrate_action.triggered.connect(self._on_show_multi_omics_panel)
@@ -700,6 +693,12 @@ class MainWindow(QMainWindow):
         self.heatmap_action.triggered.connect(lambda: self._on_visualization_requested("heatmap"))
         # 항상 활성화
         viz_menu.addAction(self.heatmap_action)
+
+        # Multi-Group Heatmap — 그림을 만드는 기능이라 Visualization에 둔다
+        # (Analysis = 새 시트를 만드는 기능). 3+ 그룹 발현 clustermap.
+        self.multi_heatmap_action = QAction("🌡️ Multi-Group Heatmap...", self)
+        self.multi_heatmap_action.triggered.connect(self._on_multi_group_heatmap)
+        viz_menu.addAction(self.multi_heatmap_action)
         
         self.pca_action = QAction("🔵 PCA Plot", self)
         self.pca_action.setShortcut("Ctrl+P")

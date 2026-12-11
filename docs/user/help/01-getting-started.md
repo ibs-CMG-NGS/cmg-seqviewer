@@ -104,12 +104,13 @@ All menus are always accessible. The application will show appropriate error mes
 - **File:** Open datasets, database browser, recent files, export data,
  **Save/Open Project** (.seqproj)
 
-- **Analysis:** Filtering, Fisher's Exact Test, GSEA, dataset comparison,
- **🌡️ Multi-Group Heatmap**
+- **Analysis:** Filtering, Fisher's Exact Test, GSEA, GO/KEGG enrichment,
+ dataset comparison, meta-analysis, **🔗 Link Results**
 
 - **View:** Column display level, decimal precision
 
-- **Visualization:** Volcano plots, histograms, heatmaps, PCA plots, dot plots, Venn diagrams,
+- **Visualization:** Volcano plots, histograms, heatmaps,
+ **🌡️ Multi-Group Heatmap**, PCA plots, dot plots, Venn diagrams,
  **📊 Gene Expression Bar+Scatter (Grouped)**
 
 - **Help:** About dialog and user documentation
