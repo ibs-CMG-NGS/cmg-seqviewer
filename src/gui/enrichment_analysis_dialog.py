@@ -58,6 +58,23 @@ class EnrichmentAnalysisDialog(QDialog):
         self._load_settings()
         self._refresh_dataset_list()
         self._update_mode_ui()
+        self._prefill_from_linked_sheet()
+
+    def _prefill_from_linked_sheet(self):
+        """A 'Linked: …' sheet (Analysis → Link Results) is a gene selection:
+        open on the Paste tab with its symbols filled in."""
+        tabs = getattr(self.main_window, "data_tabs", None)
+        if not (hasattr(tabs, "tabText") and hasattr(tabs, "currentIndex")):
+            return
+        if not str(tabs.tabText(tabs.currentIndex())).startswith("Linked:"):
+            return
+        df = self._current_meta_df()
+        if df is None or "symbol" not in df.columns:
+            return
+        symbols = [s for s in df["symbol"].astype(str) if s and s != "nan"]
+        if symbols:
+            self.paste_edit.setPlainText("\n".join(dict.fromkeys(symbols)))
+            self.source_tabs.setCurrentIndex(1)
 
     # ------------------------------------------------------------------ UI
 
@@ -272,6 +289,8 @@ class EnrichmentAnalysisDialog(QDialog):
         w = tabs.currentWidget()
         model = getattr(w, "model", lambda: None)()
         df = getattr(model, "dataframe", None)  # DataFrameTableModel 표시용 df
+        if callable(df):        # DataFrameTableModel.dataframe() is a method
+            df = df()
         if df is None and hasattr(model, "_df"):
             df = model._df
         return df if isinstance(df, pd.DataFrame) else None

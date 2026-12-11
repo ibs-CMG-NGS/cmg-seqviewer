@@ -434,6 +434,65 @@ def cmd_meta_genes(args: argparse.Namespace) -> int:
     return _meta_report(args, result, logger)
 
 
+def _split_label(raw: str):
+    """'label=path_or_id' -> (label, value); a plain path / id -> (None, raw)."""
+    import re
+    m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=(.+)$", raw)
+    if m and not Path(raw).exists():
+        return m.group(1), m.group(2)
+    return None, raw
+
+
+def cmd_meta_link(args: argparse.Namespace) -> int:
+    logger = logging.getLogger("cmg_cli.meta")
+    from services.link_service import LinkError, link_datasets, summary_payload
+    datasets, labels = [], []
+    for raw in args.files:
+        label, path = _split_label(raw)
+        datasets.append(_load(Path(path), args.type, logger))
+        labels.append(label)
+    if args.db_id:
+        db = _database_service(args)
+        for raw in args.db_id:
+            label, dataset_id = _split_label(raw)
+            datasets.append(db.load(dataset_id))
+            labels.append(label)
+    if not datasets:
+        raise ValueError("meta link needs at least 1 result (files and/or --db-id)")
+    genes = list(args.genes or []) + (_read_gene_list(args.gene_list) or [])
+    try:
+        result = link_datasets(datasets, labels, where=args.where,
+                               common_only=args.common_only, genes=genes or None,
+                               logger=logger)
+    except LinkError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    payload = summary_payload(result, include_genes=True, include_table=args.include_table,
+                              table_limit=args.table_limit, top_n=args.top_n)
+    if args.out:
+        from services.dataset_service import DatasetService
+        DatasetService(logger).export(result.table, Path(args.out))
+        payload["artifact"] = str(args.out)
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        return 0
+    for note in result.notices:
+        print(f"[info] {note}", file=sys.stderr)
+    for layer in payload["layers"]:
+        extra = f"  [{'; '.join(layer['notes'])}]" if layer["notes"] else ""
+        print(f"{layer['label']}\t{layer['kind']}\t{layer['source']}\t"
+              f"{layer['genes']} genes\tfields: {', '.join(layer['fields'])}{extra}")
+    where = f"  where: {result.where}" if result.where else ""
+    print(f"genes: {result.n_selected} of {result.n_universe}{where}")
+    for col, counts in payload.get("module_counts", {}).items():
+        print(f"{col}: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+    if payload.get("genes"):
+        print(f"first {len(payload['genes'])}: {', '.join(payload['genes'])}")
+    if args.out:
+        print(f"wrote: {args.out} ({result.n_selected} rows)")
+    return 0
+
+
 def cmd_meta_terms(args: argparse.Namespace) -> int:
     logger = logging.getLogger("cmg_cli.meta")
     from services.meta_analysis_service import MetaAnalysisService, select_term_ids
@@ -1008,6 +1067,34 @@ def build_parser() -> argparse.ArgumentParser:
     p_mt.add_argument("--max-terms", type=int, default=500,
                       help="자동 선택 term 최대 수 (default: 500)")
     p_mt.set_defaults(func=cmd_meta_terms)
+
+    p_ml = msub.add_parser(
+        "link", help="결과 연결: meta 결과 × Multi-Group(LRT/time-series/module) × DE "
+                     "(GUI Analysis → Link Results와 동일)")
+    p_ml.add_argument("files", nargs="*",
+                      help="입력 파일, 'label=path' 형식 가능 (예: meta=meta.csv mod=modules.csv)")
+    p_ml.add_argument("--db-id", action="append", default=None,
+                      help="데이터베이스 dataset_id, 'label=id' 형식 가능 (반복)")
+    p_ml.add_argument("--database-dir", default=None,
+                      help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_ml.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                      help="파일 입력에 적용할 명시적 타입 힌트")
+    p_ml.add_argument("--where", default=None,
+                      help='조건식 (예: \'meta.dir == "down" and meta.fdr < 0.05 and mod.module == "3"\')')
+    p_ml.add_argument("--common-only", action="store_true",
+                      help="모든 결과에 있는 유전자만")
+    p_ml.add_argument("--genes", nargs="+", default=None, help="이 유전자만 (symbol 또는 gene_id)")
+    p_ml.add_argument("--gene-list", default=None, help="유전자 목록 파일 (한 줄에 하나)")
+    p_ml.add_argument("--top-n", type=int, default=20,
+                      help="출력할 유전자 이름 수 (default: 20)")
+    p_ml.add_argument("--out", default=None,
+                      help="연결 표 저장 (.csv/.tsv/.xlsx/.parquet)")
+    p_ml.add_argument("--include-table", action="store_true",
+                      help="JSON에 표 앞부분 포함")
+    p_ml.add_argument("--table-limit", type=int, default=50,
+                      help="JSON 테이블 최대 행 (default: 50)")
+    p_ml.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_ml.set_defaults(func=cmd_meta_link)
 
     p_enrich = sub.add_parser(
         "enrichment", help="GO/KEGG enrichment (dataset/paste/meta source)")

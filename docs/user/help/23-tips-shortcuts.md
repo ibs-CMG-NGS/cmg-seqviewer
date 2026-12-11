@@ -112,7 +112,8 @@
  a pinned plot tab is active. Adjust thresholds, colors, and colormaps
  without reopening dialogs.
 
-- **🌡️ Multi-Group Heatmap:** LRT omnibus result CSV → interactive Z-score clustermap
+- **🌡️ Multi-Group Heatmap** (`Visualization → 🌡️ Multi-Group Heatmap`; it used to be
+ under Analysis): LRT omnibus result CSV → interactive Z-score clustermap
  with group color bars, gene cluster cutting, and CSV export
 
 - **🧫 Cell-Type Composition** (`Visualization → 🧬 Single-cell RNA-seq`): propeller/limma composition results

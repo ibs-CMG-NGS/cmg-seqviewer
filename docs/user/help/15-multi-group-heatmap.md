@@ -16,7 +16,11 @@ group-level patterns.
 - Gene labels come from `gene_symbol`, then `gene_id` (falling back to row
   numbers) — name the first column `gene_id` or `gene_symbol`.
 - Statistic/metadata columns (`padj`, `fdr`, `qvalue`, `baseMean`, `stat`,
-  `cluster_id`, ...) are never treated as sample columns, even when numeric.
+  `cluster_id`, `module`, `module_id`, `r_squared`, ...) are never treated as
+  sample columns, even when numeric.
+- A Multi-Group result's `padj` (LRT / time-series) and module label
+  (`cluster_id`, or a `module` column) can be lined up with a meta-analysis
+  result gene by gene: **Analysis → Link Results** (Section 11.8).
 
 > A plain expression matrix (genes × samples) with neither `padj` nor
 > `cluster_id` is not auto-detected. Load it explicitly with

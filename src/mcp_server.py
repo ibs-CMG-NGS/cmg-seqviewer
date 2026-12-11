@@ -451,10 +451,11 @@ class MCPToolService:
         return out
 
     def _meta_inputs(self, handles: list[str], include_names: bool,
-                     include_table: bool) -> list[Dataset]:
-        if len(handles) < 2:
+                     include_table: bool, minimum: int = 2) -> list[Dataset]:
+        if len(handles) < minimum:
             raise ToolError(
-                "TOO_FEW_DATASETS", "At least 2 dataset handles are required."
+                "TOO_FEW_DATASETS",
+                f"At least {minimum} dataset handle{'s are' if minimum > 1 else ' is'} required.",
             )
         if include_names and self.policy.data_policy not in ("aggregate", "preview"):
             raise ToolError(
@@ -534,6 +535,49 @@ class MCPToolService:
             "meta_genes", handles, result, fdr_max, top_n, include_genes,
             include_table, table_limit,
         )
+
+    @_tool_error
+    def link_results(
+        self,
+        handles: list[str],
+        labels: Optional[list[str]] = None,
+        where: Optional[str] = None,
+        common_only: bool = False,
+        genes: Optional[list[str]] = None,
+        top_n: int = 50,
+        include_genes: bool = False,
+        include_table: bool = False,
+        table_limit: int = 50,
+    ) -> dict:
+        """Line up results on one gene axis (same as GUI Analysis > Link Results).
+
+        handles: meta_genes result_handle(s), Multi-Group (LRT / time-series padj,
+        co-expression module) and DE handles. Columns are label.field: meta.fdr
+        (Stouffer FDR), meta.effect, meta.dir (up/down), meta.concordant, meta.k;
+        within: padj (or pvalue / r2), module, found (gene listed — time-series and
+        module results often list only selected genes); de: log2fc, padj, dir.
+        labels default to meta / ts / mod / within / de. where filters genes, e.g.
+        'meta.dir == "down" and meta.fdr < 0.05 and mod.module == "3"'.
+        Counts by default; gene names need aggregate, rows need preview.
+        """
+        from services.link_service import LinkError, link_datasets, summary_payload
+        datasets = self._meta_inputs(handles, include_genes, include_table, minimum=1)
+        if labels is not None and len(labels) != len(handles):
+            raise ToolError("BAD_LABELS", "labels must have one entry per handle.")
+        try:
+            result = link_datasets(datasets, labels, where=where, common_only=common_only,
+                                   genes=genes)
+        except LinkError as exc:
+            raise ToolError("LINK", str(exc)) from None
+        out = self._base()
+        out["handles"] = list(handles)
+        out["result_handle"] = self.registry.add(result.to_dataset(), "link")
+        out.update(summary_payload(
+            result, include_genes=include_genes, include_table=include_table,
+            table_limit=max(0, min(int(table_limit), 100)),
+            top_n=max(0, min(int(top_n), 200))))
+        self._audit("link_results", handles[0], out)
+        return out
 
     @_tool_error
     def meta_terms(
@@ -1023,6 +1067,10 @@ _WORKFLOWS = {
         "`include_table` + preview\n"
         "5. `plot(result_handle, plot_type=\"meta_volcano\")`, "
         "`export_table(result_handle, ...)`, or `run_enrichment_meta(result_handle)`\n"
+        "6. Within-experiment results next to it: `link_results(handles=[meta "
+        "result_handle, multi_group handle(s), DE handle(s)], where='meta.dir == "
+        "\"down\" and meta.fdr < 0.05 and mod.module == \"3\"')`; then "
+        "`run_enrichment_paste(gene_list=genes)` on the selection\n"
     ),
     "database": '# Local database\n\nRequires `allow_database=true` — this is NOT scoped to the current workspace; it lists every dataset imported into the app on this machine.\n\n1. `list_database(query="...", organism="...", tags=[...])` to search the catalog\n2. `describe_database(dataset_id)` for metadata + schema\n3. `load_from_database(dataset_id)` for a handle (brings Expression Summary companion data along, unlike `load_dataset`)\n',
 }
@@ -1035,6 +1083,7 @@ TOOL_DESCRIPTIONS = {
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
     "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Handles sharing a recorded experiment_id count as one experiment (representatives picks which); a name-based guess of a shared control only warns. Significance = Stouffer FDR (directional). Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "link_results": "Line up results on one gene axis (same as GUI Analysis > Link Results): meta_genes result_handle, Multi-Group (LRT / time-series padj, co-expression module) and DE handles. Columns label.field (meta.fdr = Stouffer FDR, meta.dir, meta.effect, meta.concordant, meta.k; within padj or pvalue/r2, module, found; de log2fc/padj/dir); where picks genes, e.g. 'meta.dir == \"down\" and meta.fdr < 0.05 and mod.module == \"3\"'. Genes match by gene_id when shared, else symbol; species are mapped to human orthologs when mixed. Counts by default; gene names need aggregate, rows need preview. Returns result_handle.",
     "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
     "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
@@ -1223,8 +1272,10 @@ def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str 
             "Stouffer FDR), caveats and notices. If shared_control_warning is true, say "
             "the datasets look like one experiment, that combined p-values are "
             "underestimated, and suggest the experiment's time-series or module result "
-            "instead. Treat significant_fisher as any-direction change only. Ask before "
-            "enabling include_genes/include_terms or include_table."
+            "instead. Treat significant_fisher as any-direction change only. To set the "
+            "meta result next to within-experiment results, call link_results with the "
+            "meta result_handle and the multi_group handles. Ask before enabling "
+            "include_genes/include_terms or include_table."
         )
 
     @server.prompt(

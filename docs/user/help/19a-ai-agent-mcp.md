@@ -115,6 +115,7 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 | "Run GO on this gene list: …" | `run_enrichment_paste` | `allow_network` + `aggregate` |
 | "Which genes change in the same direction in the mouse study and the human study?" | `meta_genes` (add `cross_species=true` for mouse/rat → human) | counts: default; gene names: `aggregate`; table: `preview` |
 | "Which GO terms are consistently enriched across these three GO results?" | `meta_terms` (term IDs optional) | counts: default; term names: `aggregate`; table: `preview` |
+| "Which genes are down across experiments and in module 3 of our time course?" | `meta_genes` → `link_results` (meta `result_handle` + Multi-Group handles, `where=...`) | counts: default; gene names: `aggregate`; table: `preview` |
 | "Run GSEA prerank on this meta-analysis result" | `run_enrichment_meta` | `allow_network` + `aggregate` |
 
 **Visualize and save**
@@ -287,6 +288,8 @@ Supported through MCP:
 - DE dataset comparison
 - Cross-dataset meta-analysis: gene level (`meta_genes`) and GO/KEGG term
   level (`meta_terms`), with the same numbers as the GUI's **Analysis → Meta-analysis**
+- Result linking (`link_results`): a meta result next to Multi-Group
+  (time-series / module) and DE results by gene, same as **Analysis → Link Results**
 - GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)
 - Gene search (always) and gene x cell-type expression values

@@ -62,7 +62,7 @@ PYTHONPATH=src python -m cli --help
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
 | `datasets` | List, describe, or load datasets from the pre-loaded database |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
-| `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG) |
+| `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene |
 | `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, or meta-signature source (+GSEA prerank) |
 | `expression` | Expression Summary gene search and gene x cell-type lookup |
 | `schema` | List plot types and help sections |
@@ -470,6 +470,25 @@ Experiment ID look like comparisons against one control group; their combined
 p-values are underestimated. **One Comparison per Experiment** lists which
 comparison represented each shared experiment (Section 11.7).
 
+`meta link` is **Analysis → Link Results** (Section 11.8): it lines up a meta
+table, Multi-Group results (time-series / LRT `padj`, module `cluster_id`) and
+DE results by gene and keeps the genes that meet `--where`. Give each input a
+label as `label=path` (or `--db-id label=<id>`); without one, labels are
+`meta`, `ts`, `mod`, `within`, `de`.
+
+```bash
+cmg-seqviewer-cli meta link meta=results/meta.csv mod=exp1_modules.csv \
+  ts=exp1_timeseries.csv \
+  --where 'meta.dir == "down" and meta.fdr < 0.05 and mod.module == "3"' \
+  --out results/linked.csv
+```
+
+It prints each input's label, kind and fields, `genes: N of M`, module counts,
+and the first `--top-n` genes; `--json`, `--include-table` and `--out` work as
+above. `--common-only` keeps genes present in every input, `--genes` /
+`--gene-list` restrict to given genes. A condition that cannot be read (for
+example an unknown column — the message lists the available ones) exits 2.
+
 ### `enrichment`
 
 GO/KEGG enrichment from three sources, mirroring the MCP
@@ -626,6 +645,15 @@ cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
   --out results/meta_volcano.png
 cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
   --out results/meta_go.csv
+```
+
+### Meta-analysis next to a time course
+
+```bash
+cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
+  --out results/meta.csv
+cmg-seqviewer-cli meta link meta=results/meta.csv ts=study1_timeseries.csv \
+  --where 'meta.fdr < 0.05 and ts.padj < 0.05' --out results/linked.csv
 ```
 
 ## 19.8 Troubleshooting

@@ -71,6 +71,10 @@ Display gene expression patterns across samples:
 
 - Tooltips always stay visible (auto-positioning)
 
+For 3 or more sample groups (time courses, several conditions), use
+**Visualization → 🌡️ Multi-Group Heatmap** — a clustered heatmap with group
+color bars and gene-cluster cutting (Section 15).
+
 ## 9.3 Dot Plot
 
 Specialized visualization for dataset comparison results:

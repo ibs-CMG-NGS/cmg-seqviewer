@@ -33,7 +33,9 @@ What is saved in the `.seqproj` file:
  sheets** also store their dialog settings and are replayed with them.
  Statistics / GO-term sheets saved by versions before the Compare /
  Meta-analysis split contained meta columns; they are restored as
- Meta-analysis sheets so their content does not change.
+ Meta-analysis sheets so their content does not change. **Linked** sheets
+ (Section 11.8) store their inputs, labels and condition and are re-created
+ after the sheets they link.
 
 6. **RNA–ATAC integration results** — the integration recipe
  (RNA/ATAC sources, method, thresholds), replayed on restore
