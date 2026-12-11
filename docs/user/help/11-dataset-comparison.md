@@ -2,7 +2,7 @@
 
 There are two different tools for looking across datasets:
 
-| | **Compare** (Analysis menu / **▶ Compare…**) | **Meta-analysis** (Analysis menu) |
+| | **Compare** (Analysis menu / Datasets tree **▶ Compare…**) | **Meta-analysis** (Analysis menu) |
 |---|---|---|
 | Purpose | Put any selected datasets side by side | Combine evidence across **different experiments** |
 | Result | One merged table: each dataset's log2FC / padj (or FE / FDR), Status, Found_in | The merged table **plus** combined statistics (`meta_*` columns) |
@@ -19,10 +19,10 @@ Every way of starting a comparison opens the same **Compare Datasets** dialog,
 where you choose the datasets, the comparison type and its options:
 
 - **Analysis → Compare Datasets...**
-- the **▶ Compare…** button under the Filter panel (next to *Apply Filter*)
-- the **Datasets** tree (Ctrl+1): **Ctrl+click** or **Shift+click** several
- datasets, then right-click → **Compare selected (N)…**. Ctrl/Shift+click only
- selects; a plain click still switches to that dataset's tab.
+- the **Datasets** panel (Ctrl+1): **Ctrl+click** or **Shift+click** several
+ datasets, then click **▶ Compare (N)…** under the tree, or right-click →
+ **Compare selected (N)…**. Ctrl/Shift+click only selects; a plain click still
+ switches to that dataset's tab.
 
 Datasets you selected in the tree are ticked in advance; otherwise the
 current dataset is.

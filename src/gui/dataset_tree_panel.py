@@ -36,7 +36,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from gui.ui_theme import CAPTION_PT, TOOLBAR_ICON_BTN_PX
+from gui.ui_theme import ACTION_BUTTON_PT, CAPTION_PT, TOOLBAR_ICON_BTN_PX
 
 # UserRole 상수
 _ROLE_DATA      = Qt.ItemDataRole.UserRole
@@ -108,7 +108,7 @@ class DatasetTreePanel(QWidget):
     sheet_rename_requested = pyqtSignal(int, str)  # (tab_index, new_label)
     add_requested = pyqtSignal()
     file_dropped = pyqtSignal(str)
-    compare_requested = pyqtSignal(list)  # 트리에서 여러 데이터셋을 골라 'Compare selected…'
+    compare_requested = pyqtSignal(list)  # Compare 버튼 / 'Compare selected…' (선택된 루트 이름)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -186,7 +186,30 @@ class DatasetTreePanel(QWidget):
         self.dataset_tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.dataset_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.dataset_tree.customContextMenuRequested.connect(self._on_context_menu)
+        self.dataset_tree.itemSelectionChanged.connect(self._update_compare_button)
         layout.addWidget(self.dataset_tree)
+
+        # Compare: 데이터셋 간 작업이라 트리 바로 아래에 둔다 (Filter 패널의 Apply Filter와
+        # 같은 자리). Ctrl/Shift+클릭으로 2개 이상 고르면 "Compare (N)…" 로 바뀐다.
+        self.compare_btn = QPushButton("▶ Compare…")
+        self.compare_btn.setToolTip(
+            "Compare Datasets — Ctrl/Shift+click several datasets above to pre-select them")
+        self.compare_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #2196F3;
+                color: white;
+                padding: 8px;
+                font-weight: bold;
+                font-size: %spt;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #0b7dda;
+            }
+        """ % ACTION_BUTTON_PT)
+        self.compare_btn.clicked.connect(
+            lambda: self.compare_requested.emit(self.selected_root_datasets()))
+        layout.addWidget(self.compare_btn)
 
     # ------------------------------------------------------------------
     # Public API — root dataset
@@ -303,6 +326,10 @@ class DatasetTreePanel(QWidget):
             if item.data(0, _ROLE_KIND) == "root" and item.isSelected():
                 out.append(item.data(0, _ROLE_DATA))
         return out
+
+    def _update_compare_button(self):
+        n = len(self.selected_root_datasets())
+        self.compare_btn.setText(f"▶ Compare ({n})…" if n >= 2 else "▶ Compare…")
 
     def _on_context_menu(self, pos):
         from PyQt6.QtWidgets import QMenu

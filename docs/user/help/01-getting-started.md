@@ -58,14 +58,16 @@ CMG-SeqViewer is a comprehensive tool for analyzing and visualizing
 
 The interface consists of four main areas:
 
-- **Left Panel (top):** Dataset Tree — hierarchical view of all loaded datasets
- and their derived sheets (Filtered, Comparison, Plot). Click a node to switch tabs.
+- **Left side:** two panels, switched with the icons on the far-left bar
+ (or shown side by side in Split View):
 
-- **Left Panel (bottom):**
+ - **Datasets** — tree of all loaded datasets and their derived sheets
+ (Filtered, Comparison, Plot); click a node to switch tabs. The **▶ Compare…**
+ button under the tree opens the Compare Datasets dialog (Section 11).
 
- - Filter Panel - Apply gene list or statistical filters
-
- - **▶ Compare…** - Opens the Compare Datasets dialog (Section 11)
+ - **Filter** — filters the current sheet (shown as *Applies to: dataset ›
+ sheet*) by a gene list or by statistics; each tab has its own
+ **Apply Filter** button (Section 4)
 
 - **Center:** Data View - Tabbed display of datasets and results
 
@@ -75,7 +77,7 @@ The interface consists of four main areas:
 - **Bottom:** Log Terminal - System messages and status updates
 
 Toggle the left/right panels from the **Panels** menu or their shortcuts:
- **Ctrl+1** (Datasets tree), **Ctrl+2** (Filter / Compare), **Ctrl+\\** (Split View).
+ **Ctrl+1** (Datasets tree), **Ctrl+2** (Filter), **Ctrl+\\** (Split View).
 
 ## 1.3 Find in Sheet (Ctrl+F)
 

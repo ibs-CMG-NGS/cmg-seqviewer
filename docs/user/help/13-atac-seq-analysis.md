@@ -49,16 +49,17 @@ Use **View → Column Display Level** to adjust visible columns:
 When an ATAC-seq dataset is active, the **ATAC-seq Filtering** section
  becomes visible below the standard DE filters:
 
-- **Annot:** Filter by genomic annotation category
+- **Annotation:** Filter by genomic annotation category
  (e.g., Intergenic, Intron, Promoter-TSS). Categories are populated
  automatically from the loaded data.
 
 - **|TSS| ≤:** Keep only peaks whose absolute distance to the nearest
  TSS is within the specified number of base pairs.
 
-- **Peak Width:** Filter by minimum and/or maximum peak width (bp).
+- **Peak width:** Filter by minimum and/or maximum peak width (bp).
 
-Statistical filters (adj. p-value, |log2FC|, direction) also apply to ATAC-seq data.
+The DA thresholds above them (**padj**, **|log₂FC|**, **Direction**) also apply
+to ATAC-seq data.
 
 ## 13.4 Gene List Filtering
 

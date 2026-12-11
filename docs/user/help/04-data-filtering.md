@@ -2,7 +2,9 @@
 
 ## 4.1 Filter Panel
 
-The left Filter Panel provides two filtering modes:
+The **Filter** panel (Ctrl+2) filters the current sheet — the line
+**Applies to: dataset › sheet** at the top shows which one. It has two tabs,
+and **Apply Filter** in a tab uses that tab's settings only:
 
 ### 1. Gene List Filtering
 
@@ -10,21 +12,22 @@ The left Filter Panel provides two filtering modes:
 
 - Paste from clipboard using **Ctrl+V**
 
-- Load from file using **File →Open Gene List**
+- Load from file with **📁 Load…** under the list (or **File →Open Gene List**);
+ **💾 Save…** writes the list to a file and **🗑️ Clear** empties it
 
-- Click **Apply Filter** to filter the active tab
+- Click **Apply Filter** (under the list) to filter the active sheet
 
 ### 2. Statistical Filtering
 
-- Set thresholds for:
+- Set thresholds (one per line):
 
- - **log2FC:** Minimum absolute fold change
+ - **padj ≤** Maximum adjusted p-value
 
- - **Padj:** Maximum adjusted p-value
+ - **|log₂FC| ≥** Minimum absolute fold change
 
-- Select up-regulated, down-regulated, or both
+- **Direction:** up-regulated, down-regulated, or both
 
-- Click **Apply Filter**
+- Click **Apply Filter** (right under the thresholds)
 
 ## 4.2 Active Tab Filtering
 

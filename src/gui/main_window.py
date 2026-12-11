@@ -24,7 +24,7 @@ import pandas as pd
 from core.fsm import FSM, State, Event
 from core.logger import QtLogHandler, LogBuffer, get_audit_logger
 from gui.filter_panel import FilterPanel
-from gui.ui_theme import CAPTION_PT, PANEL_TITLE_PT, ACTIVITY_BAR_ICON_PX, ACTION_BUTTON_PT
+from gui.ui_theme import CAPTION_PT, PANEL_TITLE_PT, ACTIVITY_BAR_ICON_PX
 from gui.dataset_tree_panel import DatasetTreePanel
 from gui.visualization_dialog import VolcanoPlotWidget, VolcanoPlotDialog, HeatmapWidget, HeatmapDialog, PadjHistogramDialog, DotPlotDialog
 from utils.figure_bundle_export import export_fig_atlas_bundle, FIG_ATLAS_PLOT_TYPES
@@ -33,7 +33,6 @@ from gui.venn_dialog import VennDiagramDialog
 from gui.venn_dialog_comparison import VennDiagramFromComparisonDialog
 from gui.upset_plot_dialog import UpsetPlotDialog
 from gui.help_dialog import HelpDialog
-from gui.multi_omics_panel import MultiOmicsPanel
 from gui.pandas_table_model import DataFrameTableModel
 from models.data_models import FilterMode, DatasetType
 from presenters.main_presenter import MainPresenter
@@ -96,6 +95,11 @@ class _CursorMenuAnchorFilter(QObject):
             except Exception:
                 pass
         return False
+
+
+# 저장된 패널 폭(QSplitter 상태) 키. v2: Filter 패널이 좁아져(최소 360px → 약 280px)
+# 예전에 저장된 넓은 폭 대신 새 기본 폭이 한 번 적용되도록 키를 바꿨다.
+_SPLITTER_KEY = "mainSplitterV2"
 
 
 class MainWindow(QMainWindow):
@@ -253,15 +257,18 @@ class MainWindow(QMainWindow):
         self.dataset_manager.rename_requested.connect(self._on_dataset_renamed)
         self.dataset_manager.sheet_rename_requested.connect(self._on_sheet_renamed)
         self.dataset_manager.file_dropped.connect(self._on_file_dropped)
+        # 트리의 ⇄ Compare… 버튼 / 오른쪽 클릭 'Compare selected…' — 2개 이상 골랐으면 그것을,
+        # 아니면 현재 데이터셋을 미리 체크한다
         self.dataset_manager.compare_requested.connect(
-            lambda names: self._on_compare_datasets(preselect=list(names)))
+            lambda names: self._on_compare_datasets(
+                preselect=list(names) if len(names) >= 2 else None))
         self.dataset_manager.sheet_selected.connect(self._on_tree_sheet_selected)
         self.dataset_manager.dataset_added.connect(self._on_dataset_tree_root_added)
         tree_container_layout.addWidget(self.dataset_manager)
         self.tree_container = tree_container
         self.main_splitter.addWidget(tree_container)
 
-        # ── 패널 1: 기능 패널 (필터 + 비교) ───────────────────────────
+        # ── 패널 1: 기능 패널 (현재 시트 필터) ─────────────────────────
         func_container = QWidget()
         func_container.setMinimumWidth(200)
         func_container.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
@@ -274,7 +281,7 @@ class MainWindow(QMainWindow):
         func_header.setStyleSheet("background:#f5f5f5; border-bottom:1px solid #ddd;")
         func_header_layout = QHBoxLayout(func_header)
         func_header_layout.setContentsMargins(6, 3, 3, 3)
-        func_title = QLabel("Filter / Compare")
+        func_title = QLabel("Filter")
         func_title.setStyleSheet(f"font-weight:bold; font-size:{PANEL_TITLE_PT}pt;")
         func_header_layout.addWidget(func_title)
         func_container_layout.addWidget(func_header)
@@ -289,41 +296,8 @@ class MainWindow(QMainWindow):
         self.filter_panel.analysis_requested.connect(self._on_analysis_requested)
         left_layout.addWidget(self.filter_panel)
 
-        # Compare: 데이터셋·종류·옵션은 Compare Datasets 대화상자에서 고른다
-        # (Meta-analysis / Link Results와 같은 방식). 패널에는 여는 버튼만 둔다.
-        self.compare_btn = QPushButton("▶ Compare…")
-        self.compare_btn.setToolTip(
-            "Compare Datasets: choose the datasets, comparison type and options")
-        self.compare_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #2196F3;
-                color: white;
-                padding: 10px;
-                font-weight: bold;
-                font-size: %spt;
-                border-radius: 5px;
-            }
-            QPushButton:hover {
-                background-color: #0b7dda;
-            }
-        """ % ACTION_BUTTON_PT)
-        self.compare_btn.clicked.connect(lambda: self._on_compare_datasets())
-
-        self.multi_omics_panel = MultiOmicsPanel()
-        self.multi_omics_panel.integrate_requested.connect(self._on_integrate_requested)
-        self.filter_panel.add_multi_omics_tab(self.multi_omics_panel)
-
-        # 버튼 행을 QWidget으로 감싸서 show/hide 가능하게 함
-        self.action_buttons_widget = QWidget()
-        button_layout = QHBoxLayout(self.action_buttons_widget)
-        button_layout.setContentsMargins(0, 0, 0, 0)
-        button_layout.setSpacing(5)
-        button_layout.addWidget(self.filter_panel.apply_filter_btn)
-        button_layout.addWidget(self.compare_btn)
-        left_layout.addWidget(self.action_buttons_widget)
-
-        # RNA+ATAC 탭 전환 시 버튼 행(Apply Filter / Compare) 자동 show/hide
-        self.filter_panel.filter_tabs.currentChanged.connect(self._on_filter_tab_changed)
+        # Apply Filter 버튼은 FilterPanel의 각 탭 안에 있다. Compare는 데이터셋 간 작업이라
+        # Datasets 트리 상단(⇄ Compare…)에, RNA+ATAC 통합은 Analysis 메뉴의 대화상자로 옮겼다.
 
         func_container_layout.addWidget(left_widget)
         self.func_container = func_container
@@ -380,12 +354,12 @@ class MainWindow(QMainWindow):
 
         # 패널 크기 저장용 (숨기기/복원)
         self._tree_panel_width: int = 200
-        self._func_panel_width: int = 260
+        self._func_panel_width: int = 280
         self._split_view_active: bool = False
 
         # 초기 상태: 트리 숨김, 필터 표시
         self.tree_container.setVisible(False)
-        self.main_splitter.setSizes([0, 260, 940])
+        self.main_splitter.setSizes([0, 280, 920])
 
         # 초기 탭 생성
         self._create_data_tab("Whole Dataset")
@@ -609,7 +583,7 @@ class MainWindow(QMainWindow):
 
         # Multi-Omics 통합 분석
         self.integrate_action = QAction("🔗 Integrate RNA + ATAC...", self)
-        self.integrate_action.triggered.connect(self._on_show_multi_omics_panel)
+        self.integrate_action.triggered.connect(lambda _checked=False: self._on_integrate_rna_atac())
         analysis_menu.addAction(self.integrate_action)
 
         # View 메뉴
@@ -624,7 +598,7 @@ class MainWindow(QMainWindow):
         self._menu_datasets_action.triggered.connect(self._on_menu_datasets_toggled)
         panels_menu.addAction(self._menu_datasets_action)
 
-        self._menu_filter_action = QAction("Filter / Compare", self, checkable=True)
+        self._menu_filter_action = QAction("Filter", self, checkable=True)
         self._menu_filter_action.setChecked(True)
         self._menu_filter_action.setShortcut("Ctrl+2")
         self._menu_filter_action.triggered.connect(self._on_menu_filter_toggled)
@@ -2465,11 +2439,10 @@ class MainWindow(QMainWindow):
         self.populate_table(table, result.table)
 
     def _update_comparison_panel_datasets(self):
-        """데이터셋 목록이 바뀌었을 때: Multi-Omics 패널 콤보박스 갱신.
-        (Compare는 대화상자를 열 때마다 현재 데이터셋을 읽으므로 따로 갱신할 목록이 없다.)"""
-        # Multi-Omics 패널이 표시 중이면 콤보박스도 갱신
-        if hasattr(self, 'multi_omics_panel') and self.multi_omics_panel.isVisible():
-            self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
+        """데이터셋 목록이 바뀔 때 presenter가 부르는 훅.
+
+        Compare / Integrate RNA + ATAC 는 대화상자를 열 때마다 현재 데이터셋을 읽으므로
+        지금은 갱신할 패널 목록이 없다 (호출부 호환을 위해 남겨 둔다)."""
 
 
     
@@ -2817,6 +2790,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, 'export_action'):
             return
         
+        self._update_filter_target(index)
         if index >= 0:
             self._update_menu_states(self.presenter.fsm.current_state)
             
@@ -2835,6 +2809,18 @@ class MainWindow(QMainWindow):
 
             # ── Plot Settings Dock 업데이트 ────────────────────────────
             self._update_plot_settings_dock(index)
+
+    def _update_filter_target(self, index: int):
+        """Filter 패널의 'Applies to: 데이터셋 › 시트' 줄을 현재 탭으로 맞춘다."""
+        if not hasattr(self, 'filter_panel'):
+            return
+        if index < 0:
+            self.filter_panel.set_target(None)
+            return
+        sheet = self.data_tabs.tabText(index)
+        dataset = (self.tab_data.get(index) or {}).get('dataset')
+        name = getattr(dataset, 'name', None)
+        self.filter_panel.set_target(f"{name} › {sheet}" if name and name != sheet else sheet)
 
     def _update_plot_settings_dock(self, index: int):
         """현재 탭이 plot 탭이면 우측 Settings Dock에 해당 위젯의 설정 패널을 표시"""
@@ -2907,7 +2893,7 @@ class MainWindow(QMainWindow):
 
         self._act_filter_btn = QToolButton()
         self._act_filter_btn.setText("⊟")
-        self._act_filter_btn.setToolTip("Filter / Compare")
+        self._act_filter_btn.setToolTip("Filter")
         self._act_filter_btn.setFixedSize(40, 40)
         self._act_filter_btn.setCheckable(True)
         self._act_filter_btn.setChecked(True)
@@ -2942,7 +2928,7 @@ class MainWindow(QMainWindow):
         self._menu_datasets_action.setChecked(checked)
 
     def _on_act_filter_clicked(self, checked: bool):
-        """Filter/Compare 패널 토글 (비분할 모드에서는 Datasets와 상호 배타)"""
+        """Filter 패널 토글 (비분할 모드에서는 Datasets와 상호 배타)"""
         if checked and not self._split_view_active:
             self._set_panel_visible(self.tree_container, False, is_func=False)
             self._act_dataset_btn.setChecked(False)
@@ -2975,7 +2961,7 @@ class MainWindow(QMainWindow):
         self._on_act_dataset_clicked(checked)
 
     def _on_menu_filter_toggled(self, checked: bool):
-        """View > Panels > Filter/Compare 메뉴 → activity bar로 위임"""
+        """View > Panels > Filter 메뉴 → activity bar로 위임"""
         self._act_filter_btn.setChecked(checked)
         self._on_act_filter_clicked(checked)
 
@@ -2991,7 +2977,7 @@ class MainWindow(QMainWindow):
         if visible:
             sizes = self.main_splitter.sizes()
             panel.setVisible(True)
-            width = (self._func_panel_width if is_func else self._tree_panel_width) or (260 if is_func else 200)
+            width = (self._func_panel_width if is_func else self._tree_panel_width) or (280 if is_func else 200)
             idx = 1 if is_func else 0
             new_sizes = list(sizes)
             new_sizes[idx] = width
@@ -3064,6 +3050,8 @@ class MainWindow(QMainWindow):
         # FilterPanel 갱신 (dataset type에 따라 섹션 동적 표시/숨김)
         if hasattr(self.filter_panel, 'update_for_dataset'):
             self.filter_panel.update_for_dataset(dataset)
+        # 'Applies to:' — 데이터셋을 열거나 바꿔도 탭 자체는 그대로일 수 있어 여기서도 갱신
+        self._update_filter_target(tab_index)
 
         # ATAC 전용 Visualization 메뉴 활성화
         if hasattr(self, 'genomic_dist_action'):
@@ -5232,17 +5220,26 @@ class MainWindow(QMainWindow):
     #  Multi-Omics handlers
     # ------------------------------------------------------------------ #
 
-    def _on_filter_tab_changed(self, index: int):
-        """FilterPanel 탭 전환 시 버튼 행(Apply Filter / Compare) show/hide"""
-        is_multi_omics = self.filter_panel.is_multi_omics_tab_active()
-        self.action_buttons_widget.setVisible(not is_multi_omics)
-        if is_multi_omics:
-            self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
-
-    def _on_show_multi_omics_panel(self):
-        """Analysis > Integrate RNA + ATAC 메뉴 클릭 — RNA+ATAC 탭으로 전환"""
-        self.filter_panel.switch_to_multi_omics_tab()
-        self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
+    def _on_integrate_rna_atac(self):
+        """Analysis > Integrate RNA + ATAC... — 데이터셋·방식을 고르는 설정 창, 이어서 워크벤치."""
+        from gui.multi_omics_setup_dialog import MultiOmicsSetupDialog
+        last = dict(getattr(self, '_last_integration_params', None) or {})
+        preselect = list(self.dataset_manager.selected_root_datasets())
+        current = getattr(self.presenter.current_dataset, "name", None)
+        if current:
+            preselect.append(current)
+        preselect += [last.get('rna_name'), last.get('atac_name')]
+        dialog = MultiOmicsSetupDialog(
+            self.presenter.datasets, self, preselect=[p for p in preselect if p],
+            method=last.get('method', 'nearest_gene'),
+            tss_window=last.get('tss_window', 2000))
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        p = dialog.params()
+        self._on_integrate_requested(
+            p['rna_name'], p['atac_name'], p['method'], p['tss_window'],
+            last.get('rna_padj', 0.05), last.get('rna_lfc', 1.0),
+            last.get('atac_padj', 0.05), last.get('atac_lfc', 1.0))
 
     def _on_integrate_requested(
         self,
@@ -5255,7 +5252,7 @@ class MainWindow(QMainWindow):
         atac_padj: float,
         atac_lfc: float,
     ):
-        """MultiOmicsPanel의 integrate_requested 시그널 처리 — 워크벤치 다이얼로그를 연다.
+        """설정 창(MultiOmicsSetupDialog) 다음 단계 — 워크벤치 다이얼로그를 연다.
         실제 통합/탭 생성은 다이얼로그의 Apply 클릭 시에만 일어난다."""
         self.logger.info(
             f"Integration requested: RNA='{rna_name}' ATAC='{atac_name}' "
@@ -5281,6 +5278,11 @@ class MainWindow(QMainWindow):
                 rna_padj=rna_padj_, rna_lfc=rna_lfc_, atac_padj=atac_padj_, atac_lfc=atac_lfc_,
             )
             self.status_label.setText(f"Integrated: {rna_name_} + {atac_name_}")
+            # 다음에 열 때 같은 데이터셋·방식·cutoff로 시작 (세션 동안)
+            self._last_integration_params = {
+                'rna_name': rna_name_, 'atac_name': atac_name_, 'method': method_,
+                'tss_window': tss_window_, 'rna_padj': rna_padj_, 'rna_lfc': rna_lfc_,
+                'atac_padj': atac_padj_, 'atac_lfc': atac_lfc_}
 
         dialog.integration_apply_requested.connect(_on_apply)
         dialog.exec()
@@ -5559,7 +5561,7 @@ class MainWindow(QMainWindow):
             self.settings.setValue("windowState", self.saveState())
             
             # Splitter 상태
-            self.settings.setValue("mainSplitter", self.main_splitter.saveState())
+            self.settings.setValue(_SPLITTER_KEY, self.main_splitter.saveState())
             
             # 테이블 컬럼 너비 저장 (현재 활성 탭)
             current_index = self.data_tabs.currentIndex()
@@ -5596,7 +5598,7 @@ class MainWindow(QMainWindow):
 
             # Splitter 상태 (창 크기가 위에서 이미 현재 화면에 맞게 보정된 뒤 복원 —
             # QSplitter가 stretch factor에 따라 알아서 재분배함)
-            splitter_state = self.settings.value("mainSplitter")
+            splitter_state = self.settings.value(_SPLITTER_KEY)
             if splitter_state:
                 self.main_splitter.restoreState(splitter_state)
 

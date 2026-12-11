@@ -268,5 +268,27 @@ def test_menu_action_and_button_open_the_dialog_without_crashing(qtbot, monkeypa
         return QDialog.DialogCode.Rejected
     monkeypatch.setattr(cd.CompareDialog, "exec", fake_exec)
     win.compare_action.trigger()
-    win.compare_btn.click()
+    win.dataset_manager.compare_btn.click()      # ⇄ Compare… in the Datasets tree toolbar
     assert len(opened) == 2
+
+
+def test_tree_compare_button_shows_selection_and_emits_it(qtbot):
+    from gui.dataset_tree_panel import DatasetTreePanel
+    panel = DatasetTreePanel()
+    qtbot.addWidget(panel)
+    for i, name in enumerate(["DE_A", "DE_B", "DE_C"]):
+        panel.add_root_dataset(name, {})
+        panel.add_sheet(name, i, name, "whole")
+    emitted = []
+    panel.compare_requested.connect(emitted.append)
+    assert panel.compare_btn.text() == "▶ Compare…"
+    panel.compare_btn.click()
+    assert emitted == [[]]                       # main window then pre-ticks the current dataset
+    tree = panel.dataset_tree
+    tree.topLevelItem(0).setSelected(True)
+    tree.topLevelItem(2).setSelected(True)
+    assert panel.compare_btn.text() == "▶ Compare (2)…"
+    panel.compare_btn.click()
+    assert emitted[-1] == ["DE_A", "DE_C"]
+    tree.clearSelection()
+    assert panel.compare_btn.text() == "▶ Compare…"
