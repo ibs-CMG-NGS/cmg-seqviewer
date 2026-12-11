@@ -20,9 +20,10 @@ QTreeWidgetItem UserRole:
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QItemSelectionModel, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QDragEnterEvent, QDropEvent, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -107,6 +108,7 @@ class DatasetTreePanel(QWidget):
     sheet_rename_requested = pyqtSignal(int, str)  # (tab_index, new_label)
     add_requested = pyqtSignal()
     file_dropped = pyqtSignal(str)
+    compare_requested = pyqtSignal(list)  # 트리에서 여러 데이터셋을 골라 'Compare selected…'
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -180,6 +182,10 @@ class DatasetTreePanel(QWidget):
         self.dataset_tree.dragEnterEvent = lambda e: self.dragEnterEvent(e)
         self.dataset_tree.dropEvent = lambda e: self.dropEvent(e)
         self.dataset_tree.itemClicked.connect(self._on_item_clicked)
+        # Ctrl/Shift+클릭으로 여러 데이터셋을 골라 오른쪽 클릭 → Compare selected…
+        self.dataset_tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.dataset_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.dataset_tree.customContextMenuRequested.connect(self._on_context_menu)
         layout.addWidget(self.dataset_tree)
 
     # ------------------------------------------------------------------
@@ -289,10 +295,32 @@ class DatasetTreePanel(QWidget):
     def get_all_datasets(self) -> List[str]:
         return self.get_all_root_datasets()
 
-    def get_selected_datasets(self) -> List[str]:
-        """비교 분석용: 루트 데이터셋이 2개 이상이면 전체 반환."""
-        datasets = self.get_all_root_datasets()
-        return datasets if len(datasets) >= 2 else []
+    def selected_root_datasets(self) -> List[str]:
+        """트리에서 선택된 루트 데이터셋 이름 (트리 순서). 시트·결과 그룹은 제외."""
+        out = []
+        for i in range(self.dataset_tree.topLevelItemCount()):
+            item = self.dataset_tree.topLevelItem(i)
+            if item.data(0, _ROLE_KIND) == "root" and item.isSelected():
+                out.append(item.data(0, _ROLE_DATA))
+        return out
+
+    def _on_context_menu(self, pos):
+        from PyQt6.QtWidgets import QMenu
+        names = self.selected_root_datasets()
+        menu = QMenu(self)
+        action = menu.addAction(f"Compare selected ({len(names)})…" if len(names) >= 2
+                                else "Compare selected… (Ctrl/Shift+click 2 or more)")
+        action.setEnabled(len(names) >= 2)
+        action.triggered.connect(lambda: self.compare_requested.emit(names))
+        menu.exec(self.dataset_tree.viewport().mapToGlobal(pos))
+
+    def _make_current(self, item: QTreeWidgetItem):
+        """탭 동기화: 이미 선택된 항목이면 여러 개 선택을 유지한 채 현재 항목만 옮긴다."""
+        if item.isSelected() and len(self.dataset_tree.selectedItems()) > 1:
+            self.dataset_tree.setCurrentItem(item, 0,
+                                             QItemSelectionModel.SelectionFlag.NoUpdate)
+        else:
+            self.dataset_tree.setCurrentItem(item)
 
     def get_dataset_metadata(self, dataset_name: str) -> Dict:
         """데이터셋 메타데이터를 반환한다."""
@@ -438,12 +466,12 @@ class DatasetTreePanel(QWidget):
             for i in range(self.dataset_tree.topLevelItemCount()):
                 root = self.dataset_tree.topLevelItem(i)
                 if root.data(0, _ROLE_WHOLE_TAB) == tab_index:
-                    self.dataset_tree.setCurrentItem(root)
+                    self._make_current(root)
                     return
             # child 노드 체크
             child = self._find_child_by_tab(tab_index)
             if child is not None:
-                self.dataset_tree.setCurrentItem(child)
+                self._make_current(child)
         finally:
             self._syncing = False
 
@@ -519,6 +547,11 @@ class DatasetTreePanel(QWidget):
 
     def _on_item_clicked(self, item: QTreeWidgetItem, _column: int):
         if self._syncing:
+            return
+        # Ctrl/Shift+클릭은 여러 개 고르기 — 탭을 옮기지 않는다
+        from PyQt6.QtWidgets import QApplication
+        mods = QApplication.keyboardModifiers()
+        if mods & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
             return
         kind = item.data(0, _ROLE_KIND)
         if kind == "group":

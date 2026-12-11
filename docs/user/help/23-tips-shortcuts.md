@@ -161,7 +161,9 @@
 
 - **Clipboard:** Ctrl+C/V support for Excel-like workflow
 
-- **Comparison Panel:** Dedicated panel for dataset comparisons with clear options
+- **Compare Datasets dialog:** Datasets, type and options for a comparison in one
+ dialog (Analysis → Compare Datasets, ▶ Compare…, or Ctrl/Shift+click datasets in
+ the Datasets tree → right-click **Compare selected**)
 
 ## 23.4 Performance Tips
 

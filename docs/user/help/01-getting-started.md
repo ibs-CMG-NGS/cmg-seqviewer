@@ -65,7 +65,7 @@ The interface consists of four main areas:
 
  - Filter Panel - Apply gene list or statistical filters
 
- - Comparison Panel - Compare multiple datasets
+ - **▶ Compare…** - Opens the Compare Datasets dialog (Section 11)
 
 - **Center:** Data View - Tabbed display of datasets and results
 

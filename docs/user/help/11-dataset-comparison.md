@@ -2,7 +2,7 @@
 
 There are two different tools for looking across datasets:
 
-| | **Compare** (Comparison Panel) | **Meta-analysis** (Analysis menu) |
+| | **Compare** (Analysis menu / **▶ Compare…**) | **Meta-analysis** (Analysis menu) |
 |---|---|---|
 | Purpose | Put any selected datasets side by side | Combine evidence across **different experiments** |
 | Result | One merged table: each dataset's log2FC / padj (or FE / FDR), Status, Found_in | The merged table **plus** combined statistics (`meta_*` columns) |
@@ -13,54 +13,60 @@ Compare never computes combined p-values, so it is always safe to use. Use
 Meta-analysis only when the datasets come from different experiments
 (Section 11.7).
 
-## 11.1 Comparison Panel
+## 11.1 Opening Compare
 
-Located in the left panel below the Filter Panel:
+Every way of starting a comparison opens the same **Compare Datasets** dialog,
+where you choose the datasets, the comparison type and its options:
 
-- **Select Datasets:** Choose 2 or more datasets to compare
+- **Analysis → Compare Datasets...**
+- the **▶ Compare…** button under the Filter panel (next to *Apply Filter*)
+- the **Datasets** tree (Ctrl+1): **Ctrl+click** or **Shift+click** several
+ datasets, then right-click → **Compare selected (N)…**. Ctrl/Shift+click only
+ selects; a plain click still switches to that dataset's tab.
 
-- **Selection helpers:** "Select All" and "Clear Selection" buttons
+Datasets you selected in the tree are ticked in advance; otherwise the
+current dataset is.
 
-- **Comparison Type:**
+## 11.2 The Compare Datasets dialog
 
- - **Gene List Filtering:** Compare gene lists only
+1. **Comparison type** — the dataset list shows only the datasets that fit:
 
- - **Statistics Filtering:** Merge each dataset's log2FC and padj into one
- table (no combined statistics — see the table above)
+ - **Statistics** (DE): genes passing **|log2FC| ≥** and **padj ≤** (filled
+ in from the Filter panel, editable here) are merged into one table with
+ each dataset's log2FC and padj. Choose **Genes passing in any dataset
+ (union)** (default) or **in every dataset (intersection)**. Tick
+ **Cross-species harmonization** to match mouse / rat / macaque / marmoset
+ genes to human orthologs — the dialog warns when the ticked datasets come
+ from different species.
 
- - **GO Term Comparison:** Merge GO/KEGG results by term (Section 7)
+ - **Gene list** (DE): each dataset's values for the genes you enter (one per
+ line, or separated by commas / spaces; filled in from the Filter panel's
+ gene list if it has one).
 
-- **Options (mutually exclusive):**
+ - **GO/KEGG terms** (GO/KEGG results): terms side by side (Section 7).
+ Enter term IDs, or leave the box empty to compare every term.
 
- - **Show common genes only (intersection):** Genes in ALL datasets
+2. Tick **2 or more** datasets (**Select All** / **Clear** help). The status
+ line says what is missing; **Compare** is enabled once the choice is
+ complete.
 
- - **Include unique genes (union):** Genes in ANY dataset (default)
+3. Click **Compare** — the result opens in a new tab.
 
-## 11.2 Running Comparisons
-
-1. Load 2 or more datasets
-
-2. Select datasets in the Comparison Panel
-
-3. Choose comparison type
-
-4. Select intersection or union option
-
-5. Click **Start Comparison**
-
-6. Results appear in a new tab:
+The settings are saved with the sheet, so a project reopens it with the same
+datasets, thresholds and options (Section 17). The union / intersection and
+cross-species choices are remembered for the next comparison in the session.
 
 ## 11.3 Comparison Results
 
 The Statistics tab includes:
 
-7. **gene_id, symbol:** Gene identifiers
+- **gene_id, symbol:** Gene identifiers
 
-8. **Status:** Common, Unique_Dataset1, etc.
+- **Status:** Common, Unique_Dataset1, etc.
 
-9. **Found_in:** Comma-separated list of datasets
+- **Found_in:** Comma-separated list of datasets
 
-10. **Dataset columns:** For each dataset:
+- **Dataset columns:** For each dataset:
 
  - Dataset_log2FC - fold change values
 
@@ -88,7 +94,7 @@ Visualize overlap between 2-3 datasets:
 
 ### From Comparison Sheet:
 
-1. Run **Analysis →Compare Datasets**
+1. Run **Analysis → Compare Datasets** with the *Statistics* type
 
 2. Switch to "Comparison: Statistics" tab
 

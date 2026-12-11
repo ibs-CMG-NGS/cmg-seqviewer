@@ -28,8 +28,11 @@ What is saved in the `.seqproj` file:
 
 4. **Filtered sheets** — filter parameters (replayed on restore)
 
-5. **Comparison sheets** — the source dataset names and comparison type
- (gene-list / statistics / GO-term), replayed on restore. **Meta-analysis
+5. **Comparison sheets** — the source dataset names, comparison type
+ (gene-list / statistics / GO-term) and the Compare dialog's settings
+ (thresholds, union / intersection, cross-species, genes or term IDs),
+ replayed on restore. Comparison sheets saved before the dialog existed use
+ the current Filter-panel thresholds and the default options. **Meta-analysis
  sheets** also store their dialog settings and are replayed with them.
  Statistics / GO-term sheets saved by versions before the Compare /
  Meta-analysis split contained meta columns; they are restored as
