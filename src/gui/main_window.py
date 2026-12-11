@@ -26,7 +26,6 @@ from core.logger import QtLogHandler, LogBuffer, get_audit_logger
 from gui.filter_panel import FilterPanel
 from gui.ui_theme import CAPTION_PT, PANEL_TITLE_PT, ACTIVITY_BAR_ICON_PX
 from gui.dataset_tree_panel import DatasetTreePanel
-from gui.comparison_panel import ComparisonPanel
 from gui.visualization_dialog import VolcanoPlotWidget, VolcanoPlotDialog, HeatmapWidget, HeatmapDialog, PadjHistogramDialog, DotPlotDialog
 from utils.figure_bundle_export import export_fig_atlas_bundle, FIG_ATLAS_PLOT_TYPES
 from gui.pca_dialog import PCADialog
@@ -34,7 +33,6 @@ from gui.venn_dialog import VennDiagramDialog
 from gui.venn_dialog_comparison import VennDiagramFromComparisonDialog
 from gui.upset_plot_dialog import UpsetPlotDialog
 from gui.help_dialog import HelpDialog
-from gui.multi_omics_panel import MultiOmicsPanel
 from gui.pandas_table_model import DataFrameTableModel
 from models.data_models import FilterMode, DatasetType
 from presenters.main_presenter import MainPresenter
@@ -97,6 +95,11 @@ class _CursorMenuAnchorFilter(QObject):
             except Exception:
                 pass
         return False
+
+
+# 저장된 패널 폭(QSplitter 상태) 키. v2: Filter 패널이 좁아져(최소 360px → 약 280px)
+# 예전에 저장된 넓은 폭 대신 새 기본 폭이 한 번 적용되도록 키를 바꿨다.
+_SPLITTER_KEY = "mainSplitterV2"
 
 
 class MainWindow(QMainWindow):
@@ -254,13 +257,18 @@ class MainWindow(QMainWindow):
         self.dataset_manager.rename_requested.connect(self._on_dataset_renamed)
         self.dataset_manager.sheet_rename_requested.connect(self._on_sheet_renamed)
         self.dataset_manager.file_dropped.connect(self._on_file_dropped)
+        # 트리의 ⇄ Compare… 버튼 / 오른쪽 클릭 'Compare selected…' — 2개 이상 골랐으면 그것을,
+        # 아니면 현재 데이터셋을 미리 체크한다
+        self.dataset_manager.compare_requested.connect(
+            lambda names: self._on_compare_datasets(
+                preselect=list(names) if len(names) >= 2 else None))
         self.dataset_manager.sheet_selected.connect(self._on_tree_sheet_selected)
         self.dataset_manager.dataset_added.connect(self._on_dataset_tree_root_added)
         tree_container_layout.addWidget(self.dataset_manager)
         self.tree_container = tree_container
         self.main_splitter.addWidget(tree_container)
 
-        # ── 패널 1: 기능 패널 (필터 + 비교) ───────────────────────────
+        # ── 패널 1: 기능 패널 (현재 시트 필터) ─────────────────────────
         func_container = QWidget()
         func_container.setMinimumWidth(200)
         func_container.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
@@ -273,7 +281,7 @@ class MainWindow(QMainWindow):
         func_header.setStyleSheet("background:#f5f5f5; border-bottom:1px solid #ddd;")
         func_header_layout = QHBoxLayout(func_header)
         func_header_layout.setContentsMargins(6, 3, 3, 3)
-        func_title = QLabel("Filter / Compare")
+        func_title = QLabel("Filter")
         func_title.setStyleSheet(f"font-weight:bold; font-size:{PANEL_TITLE_PT}pt;")
         func_header_layout.addWidget(func_title)
         func_container_layout.addWidget(func_header)
@@ -288,25 +296,8 @@ class MainWindow(QMainWindow):
         self.filter_panel.analysis_requested.connect(self._on_analysis_requested)
         left_layout.addWidget(self.filter_panel)
 
-        self.comparison_panel = ComparisonPanel()
-        self.comparison_panel.compare_requested.connect(self._on_comparison_requested)
-        left_layout.addWidget(self.comparison_panel)
-
-        self.multi_omics_panel = MultiOmicsPanel()
-        self.multi_omics_panel.integrate_requested.connect(self._on_integrate_requested)
-        self.filter_panel.add_multi_omics_tab(self.multi_omics_panel)
-
-        # 버튼 행을 QWidget으로 감싸서 show/hide 가능하게 함
-        self.action_buttons_widget = QWidget()
-        button_layout = QHBoxLayout(self.action_buttons_widget)
-        button_layout.setContentsMargins(0, 0, 0, 0)
-        button_layout.setSpacing(5)
-        button_layout.addWidget(self.filter_panel.apply_filter_btn)
-        button_layout.addWidget(self.comparison_panel.compare_btn)
-        left_layout.addWidget(self.action_buttons_widget)
-
-        # RNA+ATAC 탭 전환 시 ComparisonPanel / 버튼 행 자동 show/hide
-        self.filter_panel.filter_tabs.currentChanged.connect(self._on_filter_tab_changed)
+        # Apply Filter 버튼은 FilterPanel의 각 탭 안에 있다. Compare는 데이터셋 간 작업이라
+        # Datasets 트리 상단(⇄ Compare…)에, RNA+ATAC 통합은 Analysis 메뉴의 대화상자로 옮겼다.
 
         func_container_layout.addWidget(left_widget)
         self.func_container = func_container
@@ -363,12 +354,12 @@ class MainWindow(QMainWindow):
 
         # 패널 크기 저장용 (숨기기/복원)
         self._tree_panel_width: int = 200
-        self._func_panel_width: int = 260
+        self._func_panel_width: int = 280
         self._split_view_active: bool = False
 
         # 초기 상태: 트리 숨김, 필터 표시
         self.tree_container.setVisible(False)
-        self.main_splitter.setSizes([0, 260, 940])
+        self.main_splitter.setSizes([0, 280, 920])
 
         # 초기 탭 생성
         self._create_data_tab("Whole Dataset")
@@ -549,7 +540,8 @@ class MainWindow(QMainWindow):
         analysis_menu.addSeparator()
         
         self.compare_action = QAction("Compare Datasets...", self)
-        self.compare_action.triggered.connect(self._on_compare_datasets)
+        # triggered(bool checked) 인자가 preselect 로 들어가지 않도록 람다로 감싼다
+        self.compare_action.triggered.connect(lambda _checked=False: self._on_compare_datasets())
         # 항상 활성화
         analysis_menu.addAction(self.compare_action)
 
@@ -591,7 +583,7 @@ class MainWindow(QMainWindow):
 
         # Multi-Omics 통합 분석
         self.integrate_action = QAction("🔗 Integrate RNA + ATAC...", self)
-        self.integrate_action.triggered.connect(self._on_show_multi_omics_panel)
+        self.integrate_action.triggered.connect(lambda _checked=False: self._on_integrate_rna_atac())
         analysis_menu.addAction(self.integrate_action)
 
         # View 메뉴
@@ -606,7 +598,7 @@ class MainWindow(QMainWindow):
         self._menu_datasets_action.triggered.connect(self._on_menu_datasets_toggled)
         panels_menu.addAction(self._menu_datasets_action)
 
-        self._menu_filter_action = QAction("Filter / Compare", self, checkable=True)
+        self._menu_filter_action = QAction("Filter", self, checkable=True)
         self._menu_filter_action.setChecked(True)
         self._menu_filter_action.setShortcut("Ctrl+2")
         self._menu_filter_action.triggered.connect(self._on_menu_filter_toggled)
@@ -1487,9 +1479,6 @@ class MainWindow(QMainWindow):
                     new_tab_name = tab_name.replace(f"Filtered: {old_name}", f"Filtered: {new_name}")
                     self.data_tabs.setTabText(i, new_tab_name)
             
-            # Comparison Panel의 dataset 리스트 업데이트
-            all_datasets = self.dataset_manager.get_all_datasets()
-            self.comparison_panel.update_dataset_list(all_datasets)
 
             # ── 이름을 '키'로 참조하는 모든 곳을 연쇄 갱신 ──
             # (이걸 빼면 자식 시트가 옛 이름을 부모로 가리켜 고아가 되고, 저장 시 phantom
@@ -1854,19 +1843,6 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Filter Error", f"Failed to filter current tab:\n{str(e)}")
 
     
-    def _on_comparison_requested(self, dataset_names: List[str], comparison_type: str):
-        """
-        데이터셋 비교 요청
-        
-        Args:
-            dataset_names: 비교할 데이터셋 이름 리스트
-            comparison_type: 비교 타입 ("gene_list", "statistics", "venn", "scatter", "heatmap", "correlation")
-        """
-        self.logger.info(f"Comparison requested: {comparison_type} for {len(dataset_names)} datasets")
-
-        # 직접 비교 수행 (Presenter는 단일 데이터셋 처리만 담당)
-        self._perform_basic_comparison(dataset_names, comparison_type)
-
     def _replay_comparison(self, dataset_names, comparison_type, recipe=None):
         """프로젝트 복원 시 저장된 레시피로 비교/meta 시트를 재생성."""
         names = list(dataset_names)
@@ -1877,12 +1853,13 @@ class MainWindow(QMainWindow):
         if comparison_type == 'link':
             self._run_link(dict(recipe.get('link_params') or {}), quiet=True)
             return
+        compare_params = recipe.get('compare_params')
         if comparison_type in ('statistics', 'go_term') and recipe and 'meta_stats' not in recipe:
             # 예전 프로젝트: Statistics/GO Term 비교가 meta 컬럼을 함께 만들던 시절의 시트.
             # 내용이 바뀌지 않도록 meta 분석으로 복원한다 (현재 필터 값 사용 — 예전과 동일).
             self._run_meta_analysis(names, self._legacy_meta_params(comparison_type))
             return
-        self._perform_basic_comparison(names, comparison_type)
+        self._perform_basic_comparison(names, comparison_type, compare_params)
 
     def _legacy_meta_params(self, comparison_type):
         from services.meta_analysis_service import MetaAnalysisService
@@ -1892,12 +1869,14 @@ class MainWindow(QMainWindow):
             return {'level': 'terms', 'include_truncated': True,
                     'term_ids': MetaAnalysisService.resolve_term_ids(
                         criteria.term_id_list, criteria.gene_list)}
-        cross = getattr(self.comparison_panel, 'cross_species_check', None)
+        # the Compare options these sheets were made with were not saved; use the
+        # Compare defaults (union, no cross-species) with the current thresholds
+        from gui.compare_dialog import DEFAULTS
         return {'level': 'genes', 'log2fc_min': criteria.log2fc_min,
                 'adj_pvalue_max': criteria.adj_pvalue_max,
-                'common_only': self.comparison_panel.common_genes_only.isChecked(),
-                'include_unique': self.comparison_panel.include_unique.isChecked(),
-                'cross_species': bool(cross is not None and cross.isChecked())}
+                'common_only': DEFAULTS['common_only'],
+                'include_unique': DEFAULTS['include_unique'],
+                'cross_species': DEFAULTS['cross_species']}
 
     def _on_meta_analysis(self):
         """Analysis → Meta-analysis: 설정 대화상자 → 실험 간 meta 분석 시트."""
@@ -2142,13 +2121,15 @@ class MainWindow(QMainWindow):
                 except Exception as e:
                     self.logger.warning(f"Failed to restore plot '{label_str}': {e}")
     
-    def _perform_basic_comparison(self, dataset_names: List[str], comparison_type: str):
+    def _perform_basic_comparison(self, dataset_names: List[str], comparison_type: str,
+                                  params: Optional[Dict] = None):
         """
-        기본 비교 구현 (Presenter에 메서드가 없을 때)
-        
+        Compare 실행 (Compare Datasets 대화상자 / 프로젝트 복원).
+
         Args:
             dataset_names: 비교할 데이터셋 이름 리스트
-            comparison_type: 비교 타입
+            comparison_type: 'gene_list' | 'statistics' | 'go_term'
+            params: CompareDialog.params() — 없으면(예전 프로젝트) Filter 패널 값 + 기본 옵션
         """
         try:
             # 데이터셋 가져오기
@@ -2173,14 +2154,16 @@ class MainWindow(QMainWindow):
                 # 같이 만들던 예전 프로젝트 → _replay_comparison 이 meta 분석으로 복원.
                 'meta_stats': False,
             }
+            if params:
+                self._pending_sheet_recipe['compare_params'] = dict(params)
             try:
                 # 비교 타입별 처리
                 if comparison_type == "gene_list":
-                    self._compare_gene_list(datasets)
+                    self._compare_gene_list(datasets, params)
                 elif comparison_type == "statistics":
-                    self._compare_statistics(datasets)
+                    self._compare_statistics(datasets, params)
                 elif comparison_type == "go_term":
-                    self._compare_go_terms(datasets)
+                    self._compare_go_terms(datasets, params)
                 else:
                     QMessageBox.information(self, "Feature Moved",
                                           "Visualization features (Venn, Scatter, Heatmap, Correlation) "
@@ -2192,14 +2175,15 @@ class MainWindow(QMainWindow):
             self.logger.error(f"Comparison failed: {e}")
             QMessageBox.critical(self, "Comparison Error", f"Failed to compare datasets:\n{str(e)}")
     
-    def _compare_gene_list(self, datasets):
-        """Gene List 필터링 비교 - Wide format"""
-        criteria = self.filter_panel.get_filter_criteria()
-        gene_list = criteria.gene_list  # FilterCriteria 객체의 속성 사용
-        
+    def _compare_gene_list(self, datasets, params: Optional[Dict] = None):
+        """Gene List 비교 - Wide format. 유전자는 대화상자 값(없으면 Filter 패널 목록)."""
+        gene_list = list((params or {}).get('gene_list') or [])
         if not gene_list:
-            QMessageBox.information(self, "Gene List Required", 
-                                  "Please enter a gene list in the filter panel first.")
+            gene_list = self.filter_panel.get_filter_criteria().gene_list
+
+        if not gene_list:
+            QMessageBox.information(self, "Gene List Required",
+                                  "Enter the genes to compare in the Compare dialog.")
             return
         
         self.logger.info(f"Comparing {len(datasets)} datasets with {len(gene_list)} genes")
@@ -2394,12 +2378,16 @@ class MainWindow(QMainWindow):
                "critical": QMessageBox.critical}.get(level, QMessageBox.warning)
         box(self, title, text)
 
-    def _compare_go_terms(self, datasets):
+    def _compare_go_terms(self, datasets, params: Optional[Dict] = None):
         """GO Term Comparison — Union 병합 (meta 통계 없음; meta 는 Analysis → Meta-analysis)."""
         from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
 
-        criteria = self.filter_panel.get_filter_criteria()
-        term_ids = MetaAnalysisService.resolve_term_ids(criteria.term_id_list, criteria.gene_list)
+        if params is not None:
+            term_ids = MetaAnalysisService.resolve_term_ids(params.get('term_ids') or None)
+        else:   # 예전 프로젝트: Filter 패널의 term 목록
+            criteria = self.filter_panel.get_filter_criteria()
+            term_ids = MetaAnalysisService.resolve_term_ids(criteria.term_id_list,
+                                                            criteria.gene_list)
         try:
             result = MetaAnalysisService(logger=self.logger).term_meta(
                 datasets, term_ids, meta_stats=False)
@@ -2418,20 +2406,27 @@ class MainWindow(QMainWindow):
         if new_tab_index >= 0:
             self.data_tabs.setCurrentIndex(new_tab_index)
 
-    def _compare_statistics(self, datasets):
-        """Statistics 필터링 비교 — Common/Unique 병합 (meta 통계 없음; meta 는 Analysis → Meta-analysis)."""
+    def _compare_statistics(self, datasets, params: Optional[Dict] = None):
+        """Statistics 비교 — Common/Unique 병합 (meta 통계 없음; meta 는 Analysis → Meta-analysis).
+
+        params: CompareDialog.params(). 없으면(예전 프로젝트) Filter 패널 기준값 + 기본 옵션.
+        """
+        from gui.compare_dialog import DEFAULTS
         from services.meta_analysis_service import MetaAnalysisError, MetaAnalysisService
 
-        criteria = self.filter_panel.get_filter_criteria()
-        cross = getattr(self.comparison_panel, 'cross_species_check', None)
+        if params is None:
+            criteria = self.filter_panel.get_filter_criteria()
+            params = {**DEFAULTS, 'log2fc_min': criteria.log2fc_min,
+                      'adj_pvalue_max': criteria.adj_pvalue_max}
+        p = {**DEFAULTS, **params}
         try:
             result = MetaAnalysisService(logger=self.logger).gene_meta(
                 datasets,
-                log2fc_min=criteria.log2fc_min,
-                adj_pvalue_max=criteria.adj_pvalue_max,
-                common_only=self.comparison_panel.common_genes_only.isChecked(),
-                include_unique=self.comparison_panel.include_unique.isChecked(),
-                cross_species=bool(cross is not None and cross.isChecked()),
+                log2fc_min=float(p['log2fc_min']),
+                adj_pvalue_max=float(p['adj_pvalue_max']),
+                common_only=bool(p['common_only']),
+                include_unique=bool(p['include_unique']),
+                cross_species=bool(p['cross_species']),
                 meta_stats=False,
             )
         except MetaAnalysisError as e:
@@ -2444,12 +2439,10 @@ class MainWindow(QMainWindow):
         self.populate_table(table, result.table)
 
     def _update_comparison_panel_datasets(self):
-        """비교 패널의 데이터셋 리스트 업데이트, Multi-Omics 패널 콤보박스도 갱신"""
-        dataset_names = self.dataset_manager.get_all_datasets()
-        self.comparison_panel.update_dataset_list(dataset_names)
-        # Multi-Omics 패널이 표시 중이면 콤보박스도 갱신
-        if hasattr(self, 'multi_omics_panel') and self.multi_omics_panel.isVisible():
-            self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
+        """데이터셋 목록이 바뀔 때 presenter가 부르는 훅.
+
+        Compare / Integrate RNA + ATAC 는 대화상자를 열 때마다 현재 데이터셋을 읽으므로
+        지금은 갱신할 패널 목록이 없다 (호출부 호환을 위해 남겨 둔다)."""
 
 
     
@@ -2474,14 +2467,41 @@ class MainWindow(QMainWindow):
         
         self.presenter.run_analysis(analysis_type, gene_list, adj_pvalue_cutoff, log2fc_cutoff)
     
-    def _on_compare_datasets(self):
-        """데이터셋 비교"""
-        selected_datasets = self.dataset_manager.get_selected_datasets()
-        if len(selected_datasets) < 2:
-            QMessageBox.warning(self, "Warning", "Please select at least 2 datasets to compare.")
+    def _compare_preselect(self) -> List[str]:
+        """Compare 대화상자에 미리 체크할 데이터셋: 트리에서 고른 것, 없으면 현재 데이터셋."""
+        chosen = self.dataset_manager.selected_root_datasets()
+        if len(chosen) >= 2:
+            return chosen
+        current = getattr(self.presenter.current_dataset, "name", None)
+        return [current] if current else chosen
+
+    def _compare_dialog_defaults(self) -> Dict:
+        """기준값·유전자/term 목록은 Filter 패널 값으로 채우고, 옵션은 마지막 사용값."""
+        criteria = self.filter_panel.get_filter_criteria()
+        last = dict(getattr(self, '_last_compare_params', None) or {})
+        out = {k: last[k] for k in ('common_only', 'include_unique', 'cross_species')
+               if k in last}
+        out['log2fc_min'] = criteria.log2fc_min
+        out['adj_pvalue_max'] = criteria.adj_pvalue_max
+        out['gene_list'] = list(criteria.gene_list or last.get('gene_list') or [])
+        out['term_ids'] = list(criteria.term_id_list or last.get('term_ids') or [])
+        return out
+
+    def _on_compare_datasets(self, preselect: Optional[List[str]] = None):
+        """Analysis → Compare Datasets / ▶ Compare… / 트리 'Compare selected…':
+        대화상자에서 데이터셋·종류·옵션을 고른 뒤 'Comparison: …' 시트를 만든다."""
+        from gui.compare_dialog import CompareDialog
+        if not isinstance(preselect, (list, tuple)):   # e.g. a signal's bool argument
+            preselect = None
+        dialog = CompareDialog(self.presenter.datasets, self,
+                               preselect=preselect if preselect is not None
+                               else self._compare_preselect(),
+                               defaults=self._compare_dialog_defaults())
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        
-        self.presenter.compare_datasets(selected_datasets)
+        params = dialog.params()
+        self._last_compare_params = params
+        self._perform_basic_comparison(params['dataset_names'], params['comparison_type'], params)
     
     def _on_export_data(self):
         """데이터 내보내기"""
@@ -2770,6 +2790,7 @@ class MainWindow(QMainWindow):
         if not hasattr(self, 'export_action'):
             return
         
+        self._update_filter_target(index)
         if index >= 0:
             self._update_menu_states(self.presenter.fsm.current_state)
             
@@ -2788,6 +2809,18 @@ class MainWindow(QMainWindow):
 
             # ── Plot Settings Dock 업데이트 ────────────────────────────
             self._update_plot_settings_dock(index)
+
+    def _update_filter_target(self, index: int):
+        """Filter 패널의 'Applies to: 데이터셋 › 시트' 줄을 현재 탭으로 맞춘다."""
+        if not hasattr(self, 'filter_panel'):
+            return
+        if index < 0:
+            self.filter_panel.set_target(None)
+            return
+        sheet = self.data_tabs.tabText(index)
+        dataset = (self.tab_data.get(index) or {}).get('dataset')
+        name = getattr(dataset, 'name', None)
+        self.filter_panel.set_target(f"{name} › {sheet}" if name and name != sheet else sheet)
 
     def _update_plot_settings_dock(self, index: int):
         """현재 탭이 plot 탭이면 우측 Settings Dock에 해당 위젯의 설정 패널을 표시"""
@@ -2860,7 +2893,7 @@ class MainWindow(QMainWindow):
 
         self._act_filter_btn = QToolButton()
         self._act_filter_btn.setText("⊟")
-        self._act_filter_btn.setToolTip("Filter / Compare")
+        self._act_filter_btn.setToolTip("Filter")
         self._act_filter_btn.setFixedSize(40, 40)
         self._act_filter_btn.setCheckable(True)
         self._act_filter_btn.setChecked(True)
@@ -2895,7 +2928,7 @@ class MainWindow(QMainWindow):
         self._menu_datasets_action.setChecked(checked)
 
     def _on_act_filter_clicked(self, checked: bool):
-        """Filter/Compare 패널 토글 (비분할 모드에서는 Datasets와 상호 배타)"""
+        """Filter 패널 토글 (비분할 모드에서는 Datasets와 상호 배타)"""
         if checked and not self._split_view_active:
             self._set_panel_visible(self.tree_container, False, is_func=False)
             self._act_dataset_btn.setChecked(False)
@@ -2928,7 +2961,7 @@ class MainWindow(QMainWindow):
         self._on_act_dataset_clicked(checked)
 
     def _on_menu_filter_toggled(self, checked: bool):
-        """View > Panels > Filter/Compare 메뉴 → activity bar로 위임"""
+        """View > Panels > Filter 메뉴 → activity bar로 위임"""
         self._act_filter_btn.setChecked(checked)
         self._on_act_filter_clicked(checked)
 
@@ -2944,7 +2977,7 @@ class MainWindow(QMainWindow):
         if visible:
             sizes = self.main_splitter.sizes()
             panel.setVisible(True)
-            width = (self._func_panel_width if is_func else self._tree_panel_width) or (260 if is_func else 200)
+            width = (self._func_panel_width if is_func else self._tree_panel_width) or (280 if is_func else 200)
             idx = 1 if is_func else 0
             new_sizes = list(sizes)
             new_sizes[idx] = width
@@ -3017,6 +3050,8 @@ class MainWindow(QMainWindow):
         # FilterPanel 갱신 (dataset type에 따라 섹션 동적 표시/숨김)
         if hasattr(self.filter_panel, 'update_for_dataset'):
             self.filter_panel.update_for_dataset(dataset)
+        # 'Applies to:' — 데이터셋을 열거나 바꿔도 탭 자체는 그대로일 수 있어 여기서도 갱신
+        self._update_filter_target(tab_index)
 
         # ATAC 전용 Visualization 메뉴 활성화
         if hasattr(self, 'genomic_dist_action'):
@@ -5185,18 +5220,26 @@ class MainWindow(QMainWindow):
     #  Multi-Omics handlers
     # ------------------------------------------------------------------ #
 
-    def _on_filter_tab_changed(self, index: int):
-        """FilterPanel 탭 전환 시 ComparisonPanel / 버튼 행 show/hide"""
-        is_multi_omics = self.filter_panel.is_multi_omics_tab_active()
-        self.comparison_panel.setVisible(not is_multi_omics)
-        self.action_buttons_widget.setVisible(not is_multi_omics)
-        if is_multi_omics:
-            self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
-
-    def _on_show_multi_omics_panel(self):
-        """Analysis > Integrate RNA + ATAC 메뉴 클릭 — RNA+ATAC 탭으로 전환"""
-        self.filter_panel.switch_to_multi_omics_tab()
-        self.multi_omics_panel.refresh_dataset_list(self.presenter.datasets)
+    def _on_integrate_rna_atac(self):
+        """Analysis > Integrate RNA + ATAC... — 데이터셋·방식을 고르는 설정 창, 이어서 워크벤치."""
+        from gui.multi_omics_setup_dialog import MultiOmicsSetupDialog
+        last = dict(getattr(self, '_last_integration_params', None) or {})
+        preselect = list(self.dataset_manager.selected_root_datasets())
+        current = getattr(self.presenter.current_dataset, "name", None)
+        if current:
+            preselect.append(current)
+        preselect += [last.get('rna_name'), last.get('atac_name')]
+        dialog = MultiOmicsSetupDialog(
+            self.presenter.datasets, self, preselect=[p for p in preselect if p],
+            method=last.get('method', 'nearest_gene'),
+            tss_window=last.get('tss_window', 2000))
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        p = dialog.params()
+        self._on_integrate_requested(
+            p['rna_name'], p['atac_name'], p['method'], p['tss_window'],
+            last.get('rna_padj', 0.05), last.get('rna_lfc', 1.0),
+            last.get('atac_padj', 0.05), last.get('atac_lfc', 1.0))
 
     def _on_integrate_requested(
         self,
@@ -5209,7 +5252,7 @@ class MainWindow(QMainWindow):
         atac_padj: float,
         atac_lfc: float,
     ):
-        """MultiOmicsPanel의 integrate_requested 시그널 처리 — 워크벤치 다이얼로그를 연다.
+        """설정 창(MultiOmicsSetupDialog) 다음 단계 — 워크벤치 다이얼로그를 연다.
         실제 통합/탭 생성은 다이얼로그의 Apply 클릭 시에만 일어난다."""
         self.logger.info(
             f"Integration requested: RNA='{rna_name}' ATAC='{atac_name}' "
@@ -5235,6 +5278,11 @@ class MainWindow(QMainWindow):
                 rna_padj=rna_padj_, rna_lfc=rna_lfc_, atac_padj=atac_padj_, atac_lfc=atac_lfc_,
             )
             self.status_label.setText(f"Integrated: {rna_name_} + {atac_name_}")
+            # 다음에 열 때 같은 데이터셋·방식·cutoff로 시작 (세션 동안)
+            self._last_integration_params = {
+                'rna_name': rna_name_, 'atac_name': atac_name_, 'method': method_,
+                'tss_window': tss_window_, 'rna_padj': rna_padj_, 'rna_lfc': rna_lfc_,
+                'atac_padj': atac_padj_, 'atac_lfc': atac_lfc_}
 
         dialog.integration_apply_requested.connect(_on_apply)
         dialog.exec()
@@ -5513,7 +5561,7 @@ class MainWindow(QMainWindow):
             self.settings.setValue("windowState", self.saveState())
             
             # Splitter 상태
-            self.settings.setValue("mainSplitter", self.main_splitter.saveState())
+            self.settings.setValue(_SPLITTER_KEY, self.main_splitter.saveState())
             
             # 테이블 컬럼 너비 저장 (현재 활성 탭)
             current_index = self.data_tabs.currentIndex()
@@ -5550,7 +5598,7 @@ class MainWindow(QMainWindow):
 
             # Splitter 상태 (창 크기가 위에서 이미 현재 화면에 맞게 보정된 뒤 복원 —
             # QSplitter가 stretch factor에 따라 알아서 재분배함)
-            splitter_state = self.settings.value("mainSplitter")
+            splitter_state = self.settings.value(_SPLITTER_KEY)
             if splitter_state:
                 self.main_splitter.restoreState(splitter_state)
 

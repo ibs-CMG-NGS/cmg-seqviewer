@@ -27,14 +27,6 @@ import gui.main_window as mw  # noqa: E402
 
 
 
-class _Check:
-    def __init__(self, checked: bool):
-        self._checked = checked
-
-    def isChecked(self):
-        return self._checked
-
-
 class _FakeWindow:
     """Minimal stand-in for MainWindow: the attributes the compare methods touch."""
 
@@ -43,13 +35,8 @@ class _FakeWindow:
     _compare_go_terms = mw.MainWindow._compare_go_terms
     _run_meta_analysis = mw.MainWindow._run_meta_analysis
 
-    def __init__(self, criteria, *, common_only=False, include_unique=True, cross_species=False):
+    def __init__(self, criteria):
         self.filter_panel = SimpleNamespace(get_filter_criteria=lambda: criteria)
-        self.comparison_panel = SimpleNamespace(
-            common_genes_only=_Check(common_only),
-            include_unique=_Check(include_unique),
-            cross_species_check=_Check(cross_species),
-        )
         self.logger = logging.getLogger("meta-baseline")
         self.tabs, self.tables = [], []
         self.data_tabs = SimpleNamespace(indexOf=lambda _t: -1, setCurrentIndex=lambda _i: None)
@@ -95,10 +82,14 @@ def messages(monkeypatch):
     return seen
 
 
-def _run_stats(names, criteria, **opts):
+def _run_stats(names, criteria, *, common_only=False, include_unique=True, cross_species=False):
+    """Compare → Statistics with the Compare dialog's parameters."""
     ds = de_datasets()
-    win = _FakeWindow(criteria, **opts)
-    win._compare_statistics([ds[n] for n in names])
+    win = _FakeWindow(criteria)
+    params = {"log2fc_min": criteria.log2fc_min, "adj_pvalue_max": criteria.adj_pvalue_max,
+              "common_only": common_only, "include_unique": include_unique,
+              "cross_species": cross_species}
+    win._compare_statistics([ds[n] for n in names], params)
     assert len(win.tables) == 1
     return win
 
@@ -209,8 +200,9 @@ class _ReplayWindow(_FakeWindow):
     _replay_comparison = mw.MainWindow._replay_comparison
     _legacy_meta_params = mw.MainWindow._legacy_meta_params
 
-    def _perform_basic_comparison(self, names, ctype):
+    def _perform_basic_comparison(self, names, ctype, params=None):
         self.tabs.append(f"compare:{ctype}")
+        self.compare_params = params
 
 
 def test_replay_routes_new_legacy_and_meta_recipes(messages):

@@ -23,7 +23,7 @@ Filter Panel provides specialized options:
 
 - **Gene Set:** UP/DOWN/TOTAL (indicates which DEG group was analyzed)
 
-*Note: "Gene Set" is different from "Regulation" - it shows which DEG group was used for GO analysis.*
+*Note: "Gene Set" is different from the DE filter's "Direction" - it shows which DEG group was used for GO analysis.*
 
 ## 5.4 GO Term Clustering
 

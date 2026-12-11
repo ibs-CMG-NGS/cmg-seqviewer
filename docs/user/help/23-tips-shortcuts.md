@@ -42,7 +42,7 @@
  | Toggle Datasets (tree) panel
 
  | **Ctrl+2**
- | Toggle Filter / Compare panel
+ | Toggle Filter panel
 
  | **Ctrl+\\**
  | Toggle Split View
@@ -161,7 +161,9 @@
 
 - **Clipboard:** Ctrl+C/V support for Excel-like workflow
 
-- **Comparison Panel:** Dedicated panel for dataset comparisons with clear options
+- **Compare Datasets dialog:** Datasets, type and options for a comparison in one
+ dialog (Analysis → Compare Datasets, or in the Datasets tree: Ctrl/Shift+click
+ datasets, then **▶ Compare (N)…** under the tree or right-click **Compare selected**)
 
 ## 23.4 Performance Tips
 

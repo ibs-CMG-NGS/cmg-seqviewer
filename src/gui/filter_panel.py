@@ -7,7 +7,8 @@ Filter Panel Widget
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGroupBox,
                             QLabel, QLineEdit, QTextEdit, QPushButton,
                             QDoubleSpinBox, QSpinBox, QCheckBox, QComboBox, QRadioButton,
-                            QButtonGroup, QFileDialog, QTabWidget, QFormLayout)
+                            QButtonGroup, QFileDialog, QTabWidget, QFormLayout,
+                            QSizePolicy)
 from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 from models.data_models import FilterCriteria, FilterMode
@@ -15,7 +16,10 @@ from typing import List
 from pathlib import Path
 import logging
 from utils.export_paths import remembered_save_path
-from gui.ui_theme import ACTION_BUTTON_PT
+from gui.ui_theme import ACTION_BUTTON_PT, CAPTION_PT
+
+# 폼 입력칸 폭 (DE / GO·KEGG / ATAC 공통) — 같은 폭으로 라벨 오른쪽에 한 열로 정렬
+_FIELD_W = 100
 
 
 class FilterPanel(QWidget):
@@ -43,8 +47,16 @@ class FilterPanel(QWidget):
     def _init_ui(self):
         """UI 초기화"""
         layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-        
+        layout.setContentsMargins(4, 4, 4, 4)   # 좁은 패널: 바깥 여백 최소화
+        layout.setSpacing(6)
+
+        # 필터가 적용될 시트 (현재 데이터 탭) — main_window가 탭 전환 시 set_target() 호출
+        self.target_label = QLabel()
+        self.target_label.setWordWrap(True)
+        self.target_label.setStyleSheet(f"color:#555; font-size:{CAPTION_PT}pt; padding:0 2px;")
+        layout.addWidget(self.target_label)
+        self.set_target(None)
+
         # === Tab Widget 생성 ===
         self.filter_tabs = QTabWidget()
         self.filter_tabs.setStyleSheet("""
@@ -53,7 +65,7 @@ class FilterPanel(QWidget):
                 border-radius: 5px;
             }
             QTabBar::tab {
-                padding: 8px 16px;
+                padding: 7px 12px;
                 margin: 2px;
             }
             QTabBar::tab:selected {
@@ -69,13 +81,17 @@ class FilterPanel(QWidget):
         # === Tab 1: Gene List Filter ===
         gene_tab = QWidget()
         gene_layout = QVBoxLayout(gene_tab)
-        gene_layout.setContentsMargins(10, 10, 10, 10)
+        gene_layout.setContentsMargins(8, 8, 8, 8)
         
         # === GO Term ID 모드 토글 (GO_ANALYSIS dataset일 때만 표시) ===
         self.go_mode_widget = QWidget()
-        go_mode_layout = QHBoxLayout(self.go_mode_widget)
-        go_mode_layout.setContentsMargins(0, 0, 0, 4)
-        go_mode_layout.addWidget(QLabel("Filter by:"))
+        go_mode_outer = QVBoxLayout(self.go_mode_widget)
+        go_mode_outer.setContentsMargins(0, 0, 0, 4)
+        go_mode_outer.setSpacing(2)
+        go_mode_outer.addWidget(QLabel("Filter GO terms by:"))
+        go_mode_layout = QHBoxLayout()
+        go_mode_layout.setContentsMargins(8, 0, 0, 0)
+        go_mode_outer.addLayout(go_mode_layout)
 
         self.gene_list_mode_btn = QButtonGroup(self)
         self.gene_symbol_radio = QRadioButton("Gene Symbol")
@@ -105,8 +121,7 @@ class FilterPanel(QWidget):
         # 유전자 리스트 텍스트 입력
         self._input_label = QLabel("Gene List:")
         gene_layout.addWidget(self._input_label)
-        self.gene_input = QTextEdit()
-        self.gene_input.setMaximumHeight(200)
+        self.gene_input = QTextEdit()   # 남는 높이를 채운다 (긴 목록 붙여넣기)
         self.gene_input.textChanged.connect(self._update_gene_count)
         
         # 키 이벤트 핸들러 연결 (Ctrl+V 자동 포맷팅용)
@@ -117,7 +132,7 @@ class FilterPanel(QWidget):
         self.gene_input.dragEnterEvent = self._gene_drag_enter
         self.gene_input.dropEvent = self._gene_drop
         
-        gene_layout.addWidget(self.gene_input)
+        gene_layout.addWidget(self.gene_input, stretch=1)
         
         # 입력 개수 라벨
         self.gene_count_label = QLabel("Genes: 0")
@@ -127,27 +142,34 @@ class FilterPanel(QWidget):
         self._update_gene_input_placeholder()
         
         # 파일에서 로드 버튼
+        # 좁은 패널에서도 한 줄에 들어가도록 짧은 이름 + 같은 폭 (자세한 설명은 툴팁)
         load_file_layout = QHBoxLayout()
-        self.load_file_btn = QPushButton("📁 Load from File...")
+        load_file_layout.setSpacing(4)
+        self.load_file_btn = QPushButton("📁 Load…")
+        self.load_file_btn.setToolTip("Load a gene list from a file (txt / csv / xlsx)")
         self.load_file_btn.clicked.connect(self._on_load_file)
-        load_file_layout.addWidget(self.load_file_btn)
-        
-        self.save_file_btn = QPushButton("💾 Save to File...")
+
+        self.save_file_btn = QPushButton("💾 Save…")
+        self.save_file_btn.setToolTip("Save the gene list to a file")
         self.save_file_btn.clicked.connect(self._on_save_file)
-        load_file_layout.addWidget(self.save_file_btn)
-        
+
         self.clear_gene_btn = QPushButton("🗑️ Clear")
+        self.clear_gene_btn.setToolTip("Clear the gene list")
         self.clear_gene_btn.clicked.connect(lambda: self.gene_input.clear())
-        load_file_layout.addWidget(self.clear_gene_btn)
+        for btn in (self.load_file_btn, self.save_file_btn, self.clear_gene_btn):
+            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            load_file_layout.addWidget(btn, stretch=1)
         gene_layout.addLayout(load_file_layout)
-        
-        gene_layout.addStretch()
+
+        # Apply 버튼은 각 탭 안, 입력 바로 아래 — 보이는 탭의 필터가 적용됨을 드러낸다
+        self.apply_gene_btn = self._make_apply_button()
+        gene_layout.addWidget(self.apply_gene_btn)
         self.filter_tabs.addTab(gene_tab, "🧬 Gene List")
         
         # === Tab 2: Statistical Filter ===
         stats_tab = QWidget()
         stats_layout = QVBoxLayout(stats_tab)
-        stats_layout.setContentsMargins(10, 10, 10, 10)
+        stats_layout.setContentsMargins(8, 8, 8, 8)
 
         # === DE/DA Analysis Filtering Section (동적 표시) ===
         self.de_filter_widget = QWidget()
@@ -158,35 +180,32 @@ class FilterPanel(QWidget):
         self.de_label = QLabel("<b>DE Analysis Filtering:</b>")
         de_inner.addWidget(self.de_label)
 
-        # Adj p-value와 log2FC를 한 줄로 배열
-        de_thresholds_layout = QHBoxLayout()
+        # 한 줄에 하나씩 (GO/KEGG·ATAC 섹션과 같은 폼) — 좁은 패널에서도 잘리지 않는다
+        de_form = self._make_form()
 
-        de_thresholds_layout.addWidget(QLabel("Adj. p-value ≤"))
         self.adj_pvalue_input = QDoubleSpinBox()
         self.adj_pvalue_input.setRange(0.0, 1.0)
         self.adj_pvalue_input.setSingleStep(0.01)
         self.adj_pvalue_input.setDecimals(3)
         self.adj_pvalue_input.setValue(0.05)
-        self.adj_pvalue_input.setMaximumWidth(80)
-        de_thresholds_layout.addWidget(self.adj_pvalue_input)
+        self.adj_pvalue_input.setFixedWidth(_FIELD_W)
+        self.adj_pvalue_input.setToolTip("Maximum adjusted p-value")
+        de_form.addRow("padj ≤", self.adj_pvalue_input)
 
-        de_thresholds_layout.addSpacing(20)
-
-        de_thresholds_layout.addWidget(QLabel("|log₂FC| ≥"))
         self.log2fc_input = QDoubleSpinBox()
         self.log2fc_input.setRange(0.0, 10.0)
         self.log2fc_input.setSingleStep(0.1)
         self.log2fc_input.setDecimals(4)
         self.log2fc_input.setValue(1.0)
-        self.log2fc_input.setMaximumWidth(95)
-        de_thresholds_layout.addWidget(self.log2fc_input)
-
-        de_thresholds_layout.addStretch()
-        de_inner.addLayout(de_thresholds_layout)
+        self.log2fc_input.setFixedWidth(_FIELD_W)
+        self.log2fc_input.setToolTip("Minimum absolute log2 fold change")
+        de_form.addRow("|log₂FC| ≥", self.log2fc_input)
 
         # Regulation Direction for DE/DA
-        de_direction_layout = QHBoxLayout()
-        de_direction_layout.addWidget(QLabel("Regulation:"))
+        de_direction = QWidget()
+        de_direction_layout = QHBoxLayout(de_direction)
+        de_direction_layout.setContentsMargins(0, 0, 0, 0)
+        de_direction_layout.setSpacing(8)
         self.regulation_group = QButtonGroup()
 
         self.both_radio = QRadioButton("Both")
@@ -204,9 +223,10 @@ class FilterPanel(QWidget):
         self.down_radio.setToolTip("Show only down-regulated genes (log2FC < 0)")
         self.regulation_group.addButton(self.down_radio, 2)
         de_direction_layout.addWidget(self.down_radio)
-
         de_direction_layout.addStretch()
-        de_inner.addLayout(de_direction_layout)
+        de_form.addRow("Direction", de_direction)
+
+        de_inner.addLayout(de_form)
 
         stats_layout.addWidget(self.de_filter_widget)
 
@@ -228,17 +248,12 @@ class FilterPanel(QWidget):
         self.go_filter_label = go_label
 
         # GO/KEGG 필터 컨트롤 — 한 줄에 하나씩 배치해 라벨을 정렬하고 여백을 확보한다
-        go_form = QFormLayout()
-        go_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        go_form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        go_form.setHorizontalSpacing(10)
-        go_form.setVerticalSpacing(8)
-        go_form.setContentsMargins(4, 6, 4, 4)
+        go_form = self._make_form()
 
         # FDR cutoff (자유 입력, scientific notation 지원)
         self.go_fdr_input = QLineEdit()
         self.go_fdr_input.setText("0.05")
-        self.go_fdr_input.setMaximumWidth(130)
+        self.go_fdr_input.setFixedWidth(_FIELD_W)
         self.go_fdr_input.setPlaceholderText("e.g., 1e-5")
         self.go_fdr_input.setToolTip("Enter FDR threshold (supports scientific notation like 1e-5)")
 
@@ -253,14 +268,14 @@ class FilterPanel(QWidget):
         self.go_fe_input.setSingleStep(0.5)
         self.go_fe_input.setDecimals(1)
         self.go_fe_input.setValue(0.0)
-        self.go_fe_input.setMaximumWidth(130)
+        self.go_fe_input.setFixedWidth(_FIELD_W)
         self.go_fe_input.setToolTip("Minimum fold enrichment (gene_ratio / bg_ratio). 0 = no filter")
         go_form.addRow("FE ≥", self.go_fe_input)
 
         self.go_min_count_input = QSpinBox()
         self.go_min_count_input.setRange(0, 10000)
         self.go_min_count_input.setValue(3)
-        self.go_min_count_input.setMaximumWidth(130)
+        self.go_min_count_input.setFixedWidth(_FIELD_W)
         self.go_min_count_input.setToolTip(
             "이 term에 걸린 내 유전자 개수(Count)의 최소값.\n"
             "1~2개는 우연히 유의해질 수 있어 보통 3 이상을 씁니다. 0 = 필터 안 함")
@@ -268,13 +283,13 @@ class FilterPanel(QWidget):
 
         self.ontology_combo = QComboBox()
         self.ontology_combo.addItems(["All", "BP", "MF", "CC", "KEGG"])
-        self.ontology_combo.setMaximumWidth(130)
+        self.ontology_combo.setFixedWidth(_FIELD_W)
         self.ontology_combo.setToolTip("Biological Process / Molecular Function / Cellular Component / KEGG")
         go_form.addRow("Ontology", self.ontology_combo)
 
         self.go_direction_combo = QComboBox()
         self.go_direction_combo.addItems(["All", "UP", "DOWN", "TOTAL"])
-        self.go_direction_combo.setMaximumWidth(130)
+        self.go_direction_combo.setFixedWidth(_FIELD_W)
         self.go_direction_combo.setToolTip(
             "GO/KEGG 분석에 쓰인 유전자 집합(gene_set)으로 필터.\n"
             "데이터에 따라 UP/DOWN/TOTAL 또는 Cluster01… 등이 나타납니다.")
@@ -306,65 +321,85 @@ class FilterPanel(QWidget):
         atac_label = QLabel("<b>ATAC-seq Filtering:</b>")
         atac_outer_layout.addWidget(atac_label)
 
-        # Annotation + Distance to TSS 한 줄 배치
-        atac_row1_layout = QHBoxLayout()
-        atac_row1_layout.setSpacing(6)
+        # 한 줄에 하나씩 (DE·GO/KEGG 섹션과 같은 폼)
+        atac_form = self._make_form()
 
-        atac_row1_layout.addWidget(QLabel("Annot:"))
         self.atac_annotation_combo = QComboBox()
         self.atac_annotation_combo.addItem("All")
         self.atac_annotation_combo.setToolTip(
             "Filter peaks by genomic annotation category.\n"
             "Categories are populated from the loaded dataset."
         )
-        self.atac_annotation_combo.setFixedWidth(100)
-        atac_row1_layout.addWidget(self.atac_annotation_combo)
+        self.atac_annotation_combo.setMinimumWidth(_FIELD_W)   # 긴 범주 이름은 조금 더 넓게
+        self.atac_annotation_combo.setMaximumWidth(_FIELD_W + 40)
+        atac_form.addRow("Annotation", self.atac_annotation_combo)
 
-        atac_row1_layout.addSpacing(8)
-        atac_row1_layout.addWidget(QLabel("|TSS| ≤"))
         self.atac_distance_input = QLineEdit()
-        self.atac_distance_input.setPlaceholderText("bp")
+        self.atac_distance_input.setPlaceholderText("any")
         self.atac_distance_input.setFixedWidth(70)
         self.atac_distance_input.setToolTip(
             "Filter peaks by absolute distance to TSS (bp).\n"
             "Leave blank to disable this filter."
         )
-        atac_row1_layout.addWidget(self.atac_distance_input)
-        atac_row1_layout.addWidget(QLabel("bp"))
-        atac_row1_layout.addStretch()
-        atac_outer_layout.addLayout(atac_row1_layout)
+        atac_form.addRow("|TSS| ≤", self._with_unit(self.atac_distance_input))
 
-        # Peak Width 필터
-        atac_width_layout = QHBoxLayout()
-        atac_width_layout.addWidget(QLabel("Peak Width:"))
         self.atac_width_min_input = QLineEdit()
-        self.atac_width_min_input.setPlaceholderText("min bp")
-        self.atac_width_min_input.setFixedWidth(70)
+        self.atac_width_min_input.setPlaceholderText("min")
+        self.atac_width_min_input.setFixedWidth(56)
         self.atac_width_min_input.setToolTip("Minimum peak width in bp (blank = no limit)")
-        atac_width_layout.addWidget(self.atac_width_min_input)
-        atac_width_layout.addWidget(QLabel("–"))
         self.atac_width_max_input = QLineEdit()
-        self.atac_width_max_input.setPlaceholderText("max bp")
-        self.atac_width_max_input.setFixedWidth(70)
+        self.atac_width_max_input.setPlaceholderText("max")
+        self.atac_width_max_input.setFixedWidth(56)
         self.atac_width_max_input.setToolTip("Maximum peak width in bp (blank = no limit)")
-        atac_width_layout.addWidget(self.atac_width_max_input)
-        atac_width_layout.addWidget(QLabel("bp"))
-        atac_width_layout.addStretch()
-        atac_outer_layout.addLayout(atac_width_layout)
+        atac_form.addRow("Peak width", self._with_unit(
+            self.atac_width_min_input, QLabel("–"), self.atac_width_max_input))
+
+        atac_outer_layout.addLayout(atac_form)
 
         stats_layout.addWidget(self.atac_filter_widget)
         self.atac_filter_widget.setVisible(False)  # 기본 숨김; update_for_dataset에서 제어
 
+        self.apply_stats_btn = self._make_apply_button()
+        stats_layout.addWidget(self.apply_stats_btn)
         stats_layout.addStretch()
         self.filter_tabs.addTab(stats_tab, "📊 Statistical")
         
-        # Tab Widget 추가
-        layout.addWidget(self.filter_tabs)
-        
-        # === Apply Filter 버튼 (나중에 main_window에서 비교 버튼과 함께 배치됨) ===
-        # 버튼만 생성하고 layout에 추가하지 않음 (main_window에서 처리)
-        self.apply_filter_btn = QPushButton("🔍 Apply Filter")
-        self.apply_filter_btn.setStyleSheet("""
+        # Tab Widget 추가 — 패널 높이를 채운다 (Gene List 입력칸이 늘어남)
+        layout.addWidget(self.filter_tabs, stretch=1)
+
+        # 최소 폭은 고정값 대신 내용(폼·버튼)의 최소 크기로 정해진다 — 모든 섹션을
+        # 한 줄에 하나씩 배치해 좁은 패널(약 260px)에서도 잘리지 않는다.
+
+    @staticmethod
+    def _make_form() -> QFormLayout:
+        """DE / GO·KEGG / ATAC 섹션 공통 폼: 오른쪽 정렬 라벨 + 한 줄에 컨트롤 하나."""
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+        form.setHorizontalSpacing(10)
+        form.setVerticalSpacing(6)
+        form.setContentsMargins(4, 4, 4, 4)
+        return form
+
+    @staticmethod
+    def _with_unit(*widgets) -> QWidget:
+        """입력칸(들) 뒤에 'bp' 단위를 붙인 한 줄 위젯."""
+        box = QWidget()
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        for w in widgets:
+            row.addWidget(w)
+        row.addWidget(QLabel("bp"))
+        row.addStretch()
+        return box
+
+    def _make_apply_button(self) -> QPushButton:
+        btn = QPushButton("🔍 Apply Filter")
+        btn.setToolTip("Filter the current sheet with this tab's settings "
+                       "(the result opens as a new 'Filtered' sheet)")
+        btn.setStyleSheet("""
             QPushButton {
                 background-color: #4CAF50;
                 color: white;
@@ -377,14 +412,14 @@ class FilterPanel(QWidget):
                 background-color: #45a049;
             }
         """ % ACTION_BUTTON_PT)
-        self.apply_filter_btn.clicked.connect(self.filter_requested.emit)
-        
-        # 좌측 패널 최소 너비: 입력 위젯들이 잘리지 않도록 고정
-        # FDR(80) + 간격(16) + "FE ≥"라벨 + FE spinbox(70) + 마진 여유 = 약 360px
-        self.setMinimumWidth(360)
+        btn.clicked.connect(self.filter_requested.emit)
+        return btn
 
-        # Stretch
-        layout.addStretch()
+    def set_target(self, text) -> None:
+        """'Applies to: …' — the sheet Apply Filter works on (None: nothing open)."""
+        self.target_label.setText(f"Applies to: {text}" if text
+                                  else "Applies to: (open a dataset first)")
+        self.target_label.setToolTip(text or "")
     
     def _update_gene_input_placeholder(self):
         """모드에 따라 gene_input의 placeholder 텍스트 업데이트"""
@@ -772,30 +807,6 @@ class FilterPanel(QWidget):
         has_dist = (dataset.dataframe is not None and
                     'distance_to_tss' in dataset.dataframe.columns)
         self.atac_distance_input.setEnabled(has_dist)
-
-    # ------------------------------------------------------------------ #
-    #  Multi-Omics 탭 공개 API
-    # ------------------------------------------------------------------ #
-
-    def add_multi_omics_tab(self, widget: QWidget) -> int:
-        """MultiOmicsPanel을 세 번째 탭으로 추가합니다.
-
-        Returns:
-            추가된 탭의 인덱스
-        """
-        self._multi_omics_tab_index = self.filter_tabs.addTab(widget, "🔗 RNA+ATAC")
-        return self._multi_omics_tab_index
-
-    def switch_to_multi_omics_tab(self):
-        """RNA+ATAC 탭으로 전환합니다."""
-        idx = getattr(self, '_multi_omics_tab_index', -1)
-        if idx >= 0:
-            self.filter_tabs.setCurrentIndex(idx)
-
-    def is_multi_omics_tab_active(self) -> bool:
-        """현재 RNA+ATAC 탭이 활성화돼 있는지 반환합니다."""
-        idx = getattr(self, '_multi_omics_tab_index', -1)
-        return idx >= 0 and self.filter_tabs.currentIndex() == idx
 
     def _gene_drag_enter(self, event: QDragEnterEvent):
         """Gene input 드래그 진입 이벤트"""

@@ -1,11 +1,11 @@
 """
 RNA + ATAC Integration Workbench
 
-MultiOmicsPanel에서 "Integrate RNA + ATAC"를 누르면 열리는 다이얼로그.
+Analysis → Integrate RNA + ATAC... 의 설정 단계(MultiOmicsSetupDialog) 다음에 열리는 다이얼로그.
 JOIN(비싼 연산)은 한 번만 수행하고, 4개 유의성 cutoff는 라이브로 조절하면서
 Quadrant Plot 미리보기로 즉시 확인할 수 있다. Apply를 눌러야 실제 데이터셋
-탭에 커밋되며, 적용과 동시에 다이얼로그가 닫힌다. 다시 조절하려면 Multi-Omics
-패널에서 워크벤치를 다시 연다.
+탭에 커밋되며, 적용과 동시에 다이얼로그가 닫힌다. 다시 조절하려면
+Analysis → Integrate RNA + ATAC... 로 워크벤치를 다시 연다.
 
 GOClusteringDialog(fit 한 번 + threshold 변경 시 즉시 cut)와 동일한 패턴이지만,
 RNA-ATAC JOIN은 hierarchical clustering보다 훨씬 가벼운 연산이라 백그라운드
@@ -34,11 +34,25 @@ from gui.ui_theme import CAPTION_PT
 from gui.widgets.quadrant_hover import QuadrantHoverTooltip
 
 
+def setup_padj_spin(spin: QDoubleSpinBox, default: float) -> None:
+    spin.setRange(0.0001, 1.0)
+    spin.setDecimals(4)
+    spin.setSingleStep(0.01)
+    spin.setValue(default)
+
+
+def setup_lfc_spin(spin: QDoubleSpinBox, default: float) -> None:
+    spin.setRange(0.0, 10.0)
+    spin.setDecimals(4)
+    spin.setSingleStep(0.5)
+    spin.setValue(default)
+
+
 class MultiOmicsWorkbenchDialog(QDialog):
     """RNA + ATAC 통합 cutoff를 라이브로 조절하는 다이얼로그.
 
-    Apply 시 MultiOmicsPanel.integrate_requested와 동일한 8-value 순서로
-    integration_apply_requested를 emit한다 — main_window는 이를 그대로
+    Apply 시 (rna, atac, method, tss_window, rna_padj, rna_lfc, atac_padj, atac_lfc)
+    8-value 순서로 integration_apply_requested를 emit한다 — main_window는 이를 그대로
     presenter.integrate_datasets(...)에 넘겨 기존 탭/트리/재현 레시피 로직을
     100% 재사용한다.
     """
@@ -111,25 +125,23 @@ class MultiOmicsWorkbenchDialog(QDialog):
         # ── 좌측: cutoff + 표시 설정 ────────────────────────────────────
         left = QVBoxLayout()
 
-        from gui.multi_omics_panel import MultiOmicsPanel
-
         thresh_group = QGroupBox("Significance Thresholds")
         thresh_form = QFormLayout(thresh_group)
 
         self.rna_padj_spin = QDoubleSpinBox()
-        MultiOmicsPanel._setup_padj_spin(self.rna_padj_spin, rna_padj)
+        setup_padj_spin(self.rna_padj_spin, rna_padj)
         thresh_form.addRow("RNA padj ≤", self.rna_padj_spin)
 
         self.rna_lfc_spin = QDoubleSpinBox()
-        MultiOmicsPanel._setup_lfc_spin(self.rna_lfc_spin, rna_lfc)
+        setup_lfc_spin(self.rna_lfc_spin, rna_lfc)
         thresh_form.addRow("RNA |log2FC| ≥", self.rna_lfc_spin)
 
         self.atac_padj_spin = QDoubleSpinBox()
-        MultiOmicsPanel._setup_padj_spin(self.atac_padj_spin, atac_padj)
+        setup_padj_spin(self.atac_padj_spin, atac_padj)
         thresh_form.addRow("ATAC padj ≤", self.atac_padj_spin)
 
         self.atac_lfc_spin = QDoubleSpinBox()
-        MultiOmicsPanel._setup_lfc_spin(self.atac_lfc_spin, atac_lfc)
+        setup_lfc_spin(self.atac_lfc_spin, atac_lfc)
         thresh_form.addRow("ATAC |log2FC| ≥", self.atac_lfc_spin)
 
         self.show_thresholds_cb = QCheckBox("Show threshold lines")

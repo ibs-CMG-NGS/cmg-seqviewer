@@ -22,18 +22,15 @@ Multi-Omics Integration combines **RNA-seq DE** results and
 
 3. Open **Analysis → 🔗 Integrate RNA + ATAC…**
 
-4. In the **Multi-Omics Panel** that appears on the left:
+4. In the **Integrate RNA + ATAC** dialog:
 
- - Select the RNA dataset from the drop-down
+ - Select the RNA-seq (DE) dataset and the ATAC-seq dataset. The current
+ dataset (or the datasets selected in the Datasets tree) is chosen in advance;
+ if no dataset is typed ATAC-seq, the ATAC list shows the other datasets.
 
- - Select the ATAC dataset from the drop-down
+ - Choose an **Integration Method** (and the TSS window for *Promoter Only*)
 
- - Choose an **Integration Method**
-
- - Set initial significance thresholds for RNA and ATAC (these are just
- starting values — see below)
-
-5. Click **🔗 Integrate RNA + ATAC** — this opens the
+5. Click **Open Workbench…** — this opens the
  **RNA + ATAC Integration Workbench** dialog (it does **not**
  create the result tab yet)
 
@@ -50,8 +47,9 @@ Multi-Omics Integration combines **RNA-seq DE** results and
  *“Multi-Omics: [RNA name] × [ATAC name]”* and closes
  the dialog. Click **Close** instead to discard without creating a tab.
 
-To re-tune cutoffs later, reopen the Multi-Omics panel and click
- **Integrate** again — the Workbench reopens (a fresh join is computed each time).
+To re-tune cutoffs later, open **Analysis → Integrate RNA + ATAC…** again — the
+ datasets, method and the cutoffs you last applied are filled in, and the
+ Workbench reopens (a fresh join is computed each time).
 
 ## 14.4 Integration Methods
 

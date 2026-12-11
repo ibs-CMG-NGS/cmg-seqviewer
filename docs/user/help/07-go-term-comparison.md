@@ -27,10 +27,11 @@ GO:0007049
 GO:0008150
 ```
 
-3. Open the **Comparison Panel** (left panel, below Filter Panel).
-4. Select the GO datasets to compare.
-5. Set **Comparison Type** to **GO Term Comparison**.
-6. Click **Apply** — a new tab **"Comparison: GO Terms"** appears.
+3. Open **Analysis → Compare Datasets** (or **▶ Compare…** under the Datasets
+   tree) and choose **GO/KEGG terms** as the comparison type.
+4. Tick the GO datasets to compare. Paste the term IDs into the dialog's
+   *Term IDs* box, or leave it empty to compare every term.
+5. Click **Compare** — a new tab **"Comparison: GO Terms"** appears.
 
 > **Workflow example**: compare an imported pipeline result with an in-app
 > enrichment result on the same DEG background — because both share the standard
