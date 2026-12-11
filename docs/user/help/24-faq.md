@@ -94,5 +94,22 @@ or HPC node. It reuses the same loading/filtering logic as the desktop app,
 and a YAML **recipe** file lets you replay a confirmed filtering procedure
 across many files at once (`batch`). See **19. Command Line Interface**.
 
+## 24.13 An "Unexpected error" dialog appeared — what now?
+
+An action hit an error the app did not expect (a bug, or input it could not
+handle). Instead of closing, the app shows this dialog and keeps running, so
+your open datasets and sheets are still there:
+
+- The action that failed may not have finished — check its result, and try it
+  again or another way.
+- If anything looks wrong afterwards, **save your project** (File → Save
+  Project) and restart the app.
+- The full error is written to the log file shown in the dialog (a `logs`
+  folder, one file per session) and to the Log panel. **Show Details** shows the
+  same text — select it and copy it (Ctrl+A, Ctrl+C) when you report the problem.
+
+If the same error keeps happening (for example on every redraw), the dialog is
+shown once and further repeats only go to the log.
+
 ---
 **See also**: [User Guide](../user-guide.md)

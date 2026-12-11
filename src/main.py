@@ -237,6 +237,11 @@ def main():
     
     app = QApplication(sys.argv)
     logger.info(f"Qt platform plugin: {app.platformName()}")
+
+    # 처리되지 않은 예외: PyQt6 기본 동작은 앱 전체 종료(Aborted). 로그에 남기고
+    # "Unexpected error" 대화상자를 띄운 뒤 계속 실행한다 (gui/error_handler.py).
+    from gui.error_handler import install_error_handler
+    install_error_handler(app)
     app.setApplicationName("RNA-Seq Data Analyzer")
     app.setOrganizationName("RNA-Seq Analysis Team")
 
