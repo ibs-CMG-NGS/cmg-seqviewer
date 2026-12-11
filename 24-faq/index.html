@@ -1087,6 +1087,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#2413-an-unexpected-error-dialog-appeared-what-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        24.13 An "Unexpected error" dialog appeared — what now?
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1185,6 +1196,21 @@ without ever creating a GUI/<code>QApplication</code>, so it runs headless on a 
 or HPC node. It reuses the same loading/filtering logic as the desktop app,
 and a YAML <strong>recipe</strong> file lets you replay a confirmed filtering procedure
 across many files at once (<code>batch</code>). See <strong>19. Command Line Interface</strong>.</p>
+<h2 id="2413-an-unexpected-error-dialog-appeared-what-now">24.13 An "Unexpected error" dialog appeared — what now?<a class="headerlink" href="#2413-an-unexpected-error-dialog-appeared-what-now" title="Permanent link">&para;</a></h2>
+<p>An action hit an error the app did not expect (a bug, or input it could not
+handle). Instead of closing, the app shows this dialog and keeps running, so
+your open datasets and sheets are still there:</p>
+<ul>
+<li>The action that failed may not have finished — check its result, and try it
+  again or another way.</li>
+<li>If anything looks wrong afterwards, <strong>save your project</strong> (File → Save
+  Project) and restart the app.</li>
+<li>The full error is written to the log file shown in the dialog (a <code>logs</code>
+  folder, one file per session) and to the Log panel. <strong>Show Details</strong> shows the
+  same text — select it and copy it (Ctrl+A, Ctrl+C) when you report the problem.</li>
+</ul>
+<p>If the same error keeps happening (for example on every redraw), the dialog is
+shown once and further repeats only go to the log.</p>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a></p>
 

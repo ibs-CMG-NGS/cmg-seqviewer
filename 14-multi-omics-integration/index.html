@@ -1134,23 +1134,18 @@
 <p>Open <strong>Analysis → 🔗 Integrate RNA + ATAC…</strong></p>
 </li>
 <li>
-<p>In the <strong>Multi-Omics Panel</strong> that appears on the left:</p>
+<p>In the <strong>Integrate RNA + ATAC</strong> dialog:</p>
 </li>
 <li>
-<p>Select the RNA dataset from the drop-down</p>
+<p>Select the RNA-seq (DE) dataset and the ATAC-seq dataset. The current
+ dataset (or the datasets selected in the Datasets tree) is chosen in advance;
+ if no dataset is typed ATAC-seq, the ATAC list shows the other datasets.</p>
 </li>
 <li>
-<p>Select the ATAC dataset from the drop-down</p>
+<p>Choose an <strong>Integration Method</strong> (and the TSS window for <em>Promoter Only</em>)</p>
 </li>
 <li>
-<p>Choose an <strong>Integration Method</strong></p>
-</li>
-<li>
-<p>Set initial significance thresholds for RNA and ATAC (these are just
- starting values — see below)</p>
-</li>
-<li>
-<p>Click <strong>🔗 Integrate RNA + ATAC</strong> — this opens the
+<p>Click <strong>Open Workbench…</strong> — this opens the
  <strong>RNA + ATAC Integration Workbench</strong> dialog (it does <strong>not</strong>
  create the result tab yet)</p>
 </li>
@@ -1170,8 +1165,9 @@
  the dialog. Click <strong>Close</strong> instead to discard without creating a tab.</p>
 </li>
 </ol>
-<p>To re-tune cutoffs later, reopen the Multi-Omics panel and click
- <strong>Integrate</strong> again — the Workbench reopens (a fresh join is computed each time).</p>
+<p>To re-tune cutoffs later, open <strong>Analysis → Integrate RNA + ATAC…</strong> again — the
+ datasets, method and the cutoffs you last applied are filled in, and the
+ Workbench reopens (a fresh join is computed each time).</p>
 <h2 id="144-integration-methods">14.4 Integration Methods<a class="headerlink" href="#144-integration-methods" title="Permanent link">&para;</a></h2>
 <p>| Method| Description</p>
 <p>| <strong>Nearest Gene</strong>

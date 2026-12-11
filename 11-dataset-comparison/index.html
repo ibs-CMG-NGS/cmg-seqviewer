@@ -580,10 +580,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#111-comparison-panel" class="md-nav__link">
+  <a href="#111-opening-compare" class="md-nav__link">
     <span class="md-ellipsis">
       
-        11.1 Comparison Panel
+        11.1 Opening Compare
       
     </span>
   </a>
@@ -591,10 +591,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#112-running-comparisons" class="md-nav__link">
+  <a href="#112-the-compare-datasets-dialog" class="md-nav__link">
     <span class="md-ellipsis">
       
-        11.2 Running Comparisons
+        11.2 The Compare Datasets dialog
       
     </span>
   </a>
@@ -1135,7 +1135,7 @@
 <thead>
 <tr>
 <th></th>
-<th><strong>Compare</strong> (Comparison Panel)</th>
+<th><strong>Compare</strong> (Analysis menu / Datasets tree <strong>▶ Compare…</strong>)</th>
 <th><strong>Meta-analysis</strong> (Analysis menu)</th>
 </tr>
 </thead>
@@ -1165,62 +1165,56 @@
 <p>Compare never computes combined p-values, so it is always safe to use. Use
 Meta-analysis only when the datasets come from different experiments
 (Section 11.7).</p>
-<h2 id="111-comparison-panel">11.1 Comparison Panel<a class="headerlink" href="#111-comparison-panel" title="Permanent link">&para;</a></h2>
-<p>Located in the left panel below the Filter Panel:</p>
+<h2 id="111-opening-compare">11.1 Opening Compare<a class="headerlink" href="#111-opening-compare" title="Permanent link">&para;</a></h2>
+<p>Every way of starting a comparison opens the same <strong>Compare Datasets</strong> dialog,
+where you choose the datasets, the comparison type and its options:</p>
 <ul>
-<li>
-<p><strong>Select Datasets:</strong> Choose 2 or more datasets to compare</p>
-</li>
-<li>
-<p><strong>Selection helpers:</strong> "Select All" and "Clear Selection" buttons</p>
-</li>
-<li>
-<p><strong>Comparison Type:</strong></p>
-</li>
-<li>
-<p><strong>Gene List Filtering:</strong> Compare gene lists only</p>
-</li>
-<li>
-<p><strong>Statistics Filtering:</strong> Merge each dataset's log2FC and padj into one
- table (no combined statistics — see the table above)</p>
-</li>
-<li>
-<p><strong>GO Term Comparison:</strong> Merge GO/KEGG results by term (Section 7)</p>
-</li>
-<li>
-<p><strong>Options (mutually exclusive):</strong></p>
-</li>
-<li>
-<p><strong>Show common genes only (intersection):</strong> Genes in ALL datasets</p>
-</li>
-<li>
-<p><strong>Include unique genes (union):</strong> Genes in ANY dataset (default)</p>
-</li>
+<li><strong>Analysis → Compare Datasets...</strong></li>
+<li>the <strong>Datasets</strong> panel (Ctrl+1): <strong>Ctrl+click</strong> or <strong>Shift+click</strong> several
+ datasets, then click <strong>▶ Compare (N)…</strong> under the tree, or right-click →
+ <strong>Compare selected (N)…</strong>. Ctrl/Shift+click only selects; a plain click still
+ switches to that dataset's tab.</li>
 </ul>
-<h2 id="112-running-comparisons">11.2 Running Comparisons<a class="headerlink" href="#112-running-comparisons" title="Permanent link">&para;</a></h2>
+<p>Datasets you selected in the tree are ticked in advance; otherwise the
+current dataset is.</p>
+<h2 id="112-the-compare-datasets-dialog">11.2 The Compare Datasets dialog<a class="headerlink" href="#112-the-compare-datasets-dialog" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p>Load 2 or more datasets</p>
+<p><strong>Comparison type</strong> — the dataset list shows only the datasets that fit:</p>
 </li>
 <li>
-<p>Select datasets in the Comparison Panel</p>
+<p><strong>Statistics</strong> (DE): genes passing <strong>|log2FC| ≥</strong> and <strong>padj ≤</strong> (filled
+ in from the Filter panel, editable here) are merged into one table with
+ each dataset's log2FC and padj. Choose <strong>Genes passing in any dataset
+ (union)</strong> (default) or <strong>in every dataset (intersection)</strong>. Tick
+ <strong>Cross-species harmonization</strong> to match mouse / rat / macaque / marmoset
+ genes to human orthologs — the dialog warns when the ticked datasets come
+ from different species.</p>
 </li>
 <li>
-<p>Choose comparison type</p>
+<p><strong>Gene list</strong> (DE): each dataset's values for the genes you enter (one per
+ line, or separated by commas / spaces; filled in from the Filter panel's
+ gene list if it has one).</p>
 </li>
 <li>
-<p>Select intersection or union option</p>
+<p><strong>GO/KEGG terms</strong> (GO/KEGG results): terms side by side (Section 7).
+ Enter term IDs, or leave the box empty to compare every term.</p>
 </li>
 <li>
-<p>Click <strong>Start Comparison</strong></p>
+<p>Tick <strong>2 or more</strong> datasets (<strong>Select All</strong> / <strong>Clear</strong> help). The status
+ line says what is missing; <strong>Compare</strong> is enabled once the choice is
+ complete.</p>
 </li>
 <li>
-<p>Results appear in a new tab:</p>
+<p>Click <strong>Compare</strong> — the result opens in a new tab.</p>
 </li>
 </ol>
+<p>The settings are saved with the sheet, so a project reopens it with the same
+datasets, thresholds and options (Section 17). The union / intersection and
+cross-species choices are remembered for the next comparison in the session.</p>
 <h2 id="113-comparison-results">11.3 Comparison Results<a class="headerlink" href="#113-comparison-results" title="Permanent link">&para;</a></h2>
 <p>The Statistics tab includes:</p>
-<ol>
+<ul>
 <li>
 <p><strong>gene_id, symbol:</strong> Gene identifiers</p>
 </li>
@@ -1239,7 +1233,7 @@ Meta-analysis only when the datasets come from different experiments
 <li>
 <p>Dataset_padj - adjusted p-values</p>
 </li>
-</ol>
+</ul>
 <h2 id="114-venn-diagram">11.4 Venn Diagram<a class="headerlink" href="#114-venn-diagram" title="Permanent link">&para;</a></h2>
 <p>Visualize overlap between 2-3 datasets:</p>
 <h3 id="from-loaded-datasets">From Loaded Datasets:<a class="headerlink" href="#from-loaded-datasets" title="Permanent link">&para;</a></h3>
@@ -1269,7 +1263,7 @@ Meta-analysis only when the datasets come from different experiments
 <h3 id="from-comparison-sheet">From Comparison Sheet:<a class="headerlink" href="#from-comparison-sheet" title="Permanent link">&para;</a></h3>
 <ol>
 <li>
-<p>Run <strong>Analysis →Compare Datasets</strong></p>
+<p>Run <strong>Analysis → Compare Datasets</strong> with the <em>Statistics</em> type</p>
 </li>
 <li>
 <p>Switch to "Comparison: Statistics" tab</p>

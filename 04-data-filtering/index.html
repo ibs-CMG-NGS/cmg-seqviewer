@@ -1059,7 +1059,9 @@
 
 <h1 id="4-data-filtering">4. Data Filtering<a class="headerlink" href="#4-data-filtering" title="Permanent link">&para;</a></h1>
 <h2 id="41-filter-panel">4.1 Filter Panel<a class="headerlink" href="#41-filter-panel" title="Permanent link">&para;</a></h2>
-<p>The left Filter Panel provides two filtering modes:</p>
+<p>The <strong>Filter</strong> panel (Ctrl+2) filters the current sheet — the line
+<strong>Applies to: dataset › sheet</strong> at the top shows which one. It has two tabs,
+and <strong>Apply Filter</strong> in a tab uses that tab's settings only:</p>
 <h3 id="1-gene-list-filtering">1. Gene List Filtering<a class="headerlink" href="#1-gene-list-filtering" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
@@ -1069,28 +1071,29 @@
 <p>Paste from clipboard using <strong>Ctrl+V</strong></p>
 </li>
 <li>
-<p>Load from file using <strong>File →Open Gene List</strong></p>
+<p>Load from file with <strong>📁 Load…</strong> under the list (or <strong>File →Open Gene List</strong>);
+ <strong>💾 Save…</strong> writes the list to a file and <strong>🗑️ Clear</strong> empties it</p>
 </li>
 <li>
-<p>Click <strong>Apply Filter</strong> to filter the active tab</p>
+<p>Click <strong>Apply Filter</strong> (under the list) to filter the active sheet</p>
 </li>
 </ul>
 <h3 id="2-statistical-filtering">2. Statistical Filtering<a class="headerlink" href="#2-statistical-filtering" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
-<p>Set thresholds for:</p>
+<p>Set thresholds (one per line):</p>
 </li>
 <li>
-<p><strong>log2FC:</strong> Minimum absolute fold change</p>
+<p><strong>padj ≤</strong> Maximum adjusted p-value</p>
 </li>
 <li>
-<p><strong>Padj:</strong> Maximum adjusted p-value</p>
+<p><strong>|log₂FC| ≥</strong> Minimum absolute fold change</p>
 </li>
 <li>
-<p>Select up-regulated, down-regulated, or both</p>
+<p><strong>Direction:</strong> up-regulated, down-regulated, or both</p>
 </li>
 <li>
-<p>Click <strong>Apply Filter</strong></p>
+<p>Click <strong>Apply Filter</strong> (right under the thresholds)</p>
 </li>
 </ul>
 <h2 id="42-active-tab-filtering">4.2 Active Tab Filtering<a class="headerlink" href="#42-active-tab-filtering" title="Permanent link">&para;</a></h2>
