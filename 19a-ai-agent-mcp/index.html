@@ -1277,6 +1277,16 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 <td><code>run_enrichment_meta</code></td>
 <td><code>allow_network</code> + <code>aggregate</code></td>
 </tr>
+<tr>
+<td>"List the modules of this co-expression result and their patterns"</td>
+<td><code>list_modules</code></td>
+<td>counts: default; sizes/patterns: <code>aggregate</code>; top genes: <code>preview</code></td>
+</tr>
+<tr>
+<td>"Which GO terms is each module enriched for?" (or: the genes changing over time)</td>
+<td><code>run_enrichment_modules</code> (<code>mode="modules"</code> or <code>"significant"</code>; background = the dataset's genes)</td>
+<td><code>allow_network</code> + <code>aggregate</code></td>
+</tr>
 </tbody>
 </table>
 <p><strong>Visualize and save</strong></p>
@@ -1456,6 +1466,11 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
   level (<code>meta_terms</code>), with the same numbers as the GUI's <strong>Analysis → Meta-analysis</strong></li>
 <li>Result linking (<code>link_results</code>): a meta result next to Multi-Group
   (time-series / module) and DE results by gene, same as <strong>Analysis → Link Results</strong></li>
+<li>Module list (<code>list_modules</code>) and per-module / padj-gene enrichment
+  (<code>run_enrichment_modules</code>) of a Multi-Group result, same as the GUI's
+  <strong>Multi-Group: Modules</strong> enrichment tab</li>
+<li>Saved meta-analysis results load like any database entry; at <code>schema_only</code>
+  their recipe shows only counts (no input dataset names)</li>
 <li>GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)</li>
 <li>Gene search (always) and gene x cell-type expression values

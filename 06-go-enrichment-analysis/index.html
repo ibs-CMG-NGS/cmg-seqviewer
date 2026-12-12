@@ -488,6 +488,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#65-module-and-time-series-enrichment-multi-group-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.5 Module and time-series enrichment (Multi-Group: Modules)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1030,13 +1041,14 @@
 
 
 <h1 id="6-gokegg-enrichment-analysis">6. GO/KEGG Enrichment Analysis<a class="headerlink" href="#6-gokegg-enrichment-analysis" title="Permanent link">&para;</a></h1>
-<p>Extracts DEGs from a loaded DE dataset (or a pasted gene list, or a
-Meta-analysis: Genes sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
-pathway enrichment.</p>
+<p>Extracts DEGs from a loaded DE dataset (or a pasted gene list, a
+Meta-analysis: Genes sheet, or the modules of a Multi-Group result) and runs
+on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.</p>
 <ol>
 <li>Prepare a DE dataset (or the current Meta-analysis: Genes sheet), then select
  <strong>Analysis → GO/KEGG Enrichment Analysis...</strong></li>
-<li>Choose the input source tab (Current DE / Paste / Meta-analysis), thresholds,
+<li>Choose the input source tab (Current DE / Paste / Meta-analysis /
+ Multi-Group), thresholds,
  species (Human/Mouse), libraries, and engine mode</li>
 <li>On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations</li>
@@ -1174,6 +1186,49 @@ by default (more conservative). The pipeline/clusterProfiler convention is
 matches pipeline statistics — local GO)”</strong> in the analysis dialog
 (<code>enrich_ora(..., one_sided=True)</code>). The used statistic is recorded in metadata
 <code>stat_test</code> (<code>fisher_one_sided</code> / <code>fisher_two_sided</code>).</p>
+<h2 id="65-module-and-time-series-enrichment-multi-group-modules">6.5 Module and time-series enrichment (Multi-Group: Modules)<a class="headerlink" href="#65-module-and-time-series-enrichment-multi-group-modules" title="Permanent link">&para;</a></h2>
+<p>For a <strong>Multi-Group</strong> result from a co-expression, clustering or time-series
+pipeline — a table with a module / cluster column (<code>cluster_id</code>, <code>module</code>,
+<code>module_id</code>, <code>moduleColor</code> …) and/or a <code>padj</code> column (LRT, maSigPro).</p>
+<ol>
+<li>Open the Multi-Group dataset and select <strong>Analysis → GO/KEGG Enrichment
+ Analysis...</strong>. The dialog starts on the <strong>Multi-Group: Modules</strong> tab.</li>
+<li>Choose the input:</li>
+<li><strong>Each module</strong> — one enrichment per ticked module. The table lists each
+ module's size, its <strong>pattern</strong> (the sample group where the module's genes
+ are, on average, highest and lowest) and the genes that follow that pattern
+ most closely. The unassigned module (<code>grey</code> / <code>0</code>) and modules with fewer
+ than 5 genes start unticked.</li>
+<li><strong>Significant genes</strong> — the genes with <code>padj</code> (or <code>p_value</code> when there is
+ no padj) at or below the cutoff, e.g. the genes that change over time.</li>
+<li>
+<p><strong>Background</strong>: <em>All genes in this dataset</em> (default) tests each module
+ against the other genes of the same analysis — the right comparison for "what
+ is special about this module". It uses the local GO engine (GOATOOLS), so
+ KEGG (online only) is skipped. Choose <em>As in Common Options</em> to use a
+ background file or the engine's default instead.
+<img alt="Multi-Group: Modules tab" src="../assets/06-multi-group-tab.png" />
+<em>Multi-Group: Modules tab — one enrichment per ticked module, background = all
+genes of the dataset (synthetic example).</em></p>
+</li>
+<li>
+<p><strong>Run Analysis</strong>. One result is registered, <strong>Module Enrichment: …</strong> (or
+ <strong>Significant Enrichment: …</strong>): each module's terms carry <code>module</code> and
+ <code>gene_set</code> = <code>Module N</code>. Use the Filter panel's <strong>Gene Set</strong> list to look at
+ one module, then the usual Dot / Bar / Network plots.</p>
+</li>
+</ol>
+<p>Terms that a module has <em>fewer</em> of than the background (fold enrichment ≤ 1)
+are left out: a module is described by what it is enriched for. The summary
+line reports, per module, how many terms pass FDR ≤ 0.05, and any module that
+was skipped.</p>
+<p><strong>Open Module List as Sheet</strong> opens the module table (size, pattern, top
+genes, mean z-score per sample group, median padj) as a <em>Modules: …</em> sheet you
+can sort, export or save with the project. The pattern is computed from the
+sample columns (log2(count+1), then a z-score per gene, averaged within each
+sample group); a dataset without sample columns lists sizes only.</p>
+<p>Command line: <code>modules</code> and <code>enrichment --mode modules|significant</code>
+(Section 19); MCP: <code>list_modules</code>, <code>run_enrichment_modules</code> (Section 19a).</p>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 

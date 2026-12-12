@@ -513,6 +513,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#310-pipeline-output-convention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.10 Pipeline Output Convention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#311-data-folder-location" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -559,6 +570,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#314-saved-meta-analysis-results-recompute-from-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.14 Saved Meta-analysis Results (Recompute from Recipe)
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1231,7 +1253,9 @@
 <p>Right-click any row (selecting it first if it wasn't already selected) for a
  quick menu with the same actions as the buttons below:
  <strong>📂 Load Selected Dataset(s)</strong>, <strong>✏️ Edit Metadata</strong> / <strong>Bulk Edit</strong>,
- <strong>📤 Export Selected</strong>, <strong>🗑️ Delete Selected</strong>.</p>
+ <strong>📤 Export Selected</strong>, <strong>🗑️ Delete Selected</strong>.
+ On a saved meta-analysis result (type <code>meta_analysis</code>) the menu also has
+ <strong>🔁 Recompute from Recipe…</strong> (Section 3.14).</p>
 <h2 id="34-editing-metadata-single-vs-bulk">3.4 Editing Metadata — Single vs. Bulk<a class="headerlink" href="#34-editing-metadata-single-vs-bulk" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -1281,6 +1305,10 @@
 </li>
 </ol>
 <p><strong>Tip:</strong> Once imported, the original Excel file is no longer needed.</p>
+<p><strong>On a Meta-analysis sheet</strong>, Ctrl+I saves that meta-analysis result together
+with the settings that produced it (Section 3.14). On other cross-dataset
+sheets (Compare, Linked, Modules) Ctrl+I does nothing but explain that the
+sheet is not a dataset — switch to a dataset's sheet to import it.</p>
 <h2 id="36-export-all-export-selected-sharing-datasets">3.6 Export All / Export Selected — Sharing Datasets<a class="headerlink" href="#36-export-all-export-selected-sharing-datasets" title="Permanent link">&para;</a></h2>
 <p>Use these to hand off part or all of your local database to a colleague
  (e.g. via a shared network drive or a synced cloud folder):</p>
@@ -1397,34 +1425,28 @@ python merge_db.py run1/ --target D:/my_db/
 
 # Preview without writing any files
 python merge_db.py run1/ --dry-run
-
-## 3.10 Pipeline Output Convention
-
-For the smoothest workflow, have your R/Python pipeline write output in this
-layout:
-
 </code></pre>
-<p>pipeline_run_2026-03-12/
+<h2 id="310-pipeline-output-convention">3.10 Pipeline Output Convention<a class="headerlink" href="#310-pipeline-output-convention" title="Permanent link">&para;</a></h2>
+<p>For the smoothest workflow, have your R/Python pipeline write output in this
+layout:</p>
+<pre><code>pipeline_run_2026-03-12/
 ├── seqviewer_manifest.json
 └── datasets/
     ├── CtrlvsKO_de_xxxx.parquet
-    └── CtrlvsKO_go_xxxx.parquet</p>
-<pre><code>
-`seqviewer_manifest.json` uses the same `datasets[]` shape as `metadata.json`
+    └── CtrlvsKO_go_xxxx.parquet
+</code></pre>
+<p><code>seqviewer_manifest.json</code> uses the same <code>datasets[]</code> shape as <code>metadata.json</code>
 and adds support for Composition and Expression Summary. Expression Summary
-companions (`pct`, `gene_index`, `cell_type_summary`) are referenced from
-`expression_schema.companion_files` — see sections **20** and **21**.
-
-The `metadata.json` format:
-
-```json
-{
+companions (<code>pct</code>, <code>gene_index</code>, <code>cell_type_summary</code>) are referenced from
+<code>expression_schema.companion_files</code> — see sections <strong>20</strong> and <strong>21</strong>.</p>
+<p>The <code>metadata.json</code> format:</p>
+<pre><code class="language-json">{
   &quot;version&quot;: &quot;1.0&quot;,
   &quot;datasets&quot;: [
     {
       &quot;dataset_id&quot;: &quot;...&quot;,
       &quot;alias&quot;: &quot;Ctrl vs KO — DE&quot;,
-      &quot;dataset_type&quot;: &quot;DE&quot;,
+      &quot;dataset_type&quot;: &quot;differential_expression&quot;,
       &quot;file_path&quot;: &quot;CtrlvsKO_de_xxxx.parquet&quot;,
       &quot;organism&quot;: &quot;Mus musculus&quot;,
       &quot;cell_type&quot;: &quot;MEF&quot;,
@@ -1504,6 +1526,41 @@ names.</p>
 - <strong>Bulk Edit</strong>: tick <strong>Project</strong> and type it — Experiment ID is filled with the
  same value (edit it if the project holds more than one experiment).
 - <strong>Command line</strong>: <code>cmg-seqviewer-cli datasets annotate</code> (Section 19).</p>
+<h2 id="314-saved-meta-analysis-results-recompute-from-recipe">3.14 Saved Meta-analysis Results (Recompute from Recipe)<a class="headerlink" href="#314-saved-meta-analysis-results-recompute-from-recipe" title="Permanent link">&para;</a></h2>
+<p>A <em>Meta-analysis: Genes</em> or <em>Meta-analysis: GO Terms</em> sheet (Section 11.7) can
+be kept in the database like any dataset:</p>
+<ol>
+<li>Open the sheet and press <strong>Ctrl+I</strong> (File → 📚 Database → Import Current
+ Dataset to Database...).</li>
+<li>Give it an alias (the sheet title is filled in) and click <strong>Import</strong>.</li>
+</ol>
+<p>The database stores the table <strong>and its recipe</strong>: the meta-analysis settings
+(thresholds, cross-species, which comparison represented each experiment), the
+input datasets (their database IDs, names and the Experiment ID each had at the
+time), the app version and the date. Its type is shown as <code>meta_analysis</code>, and
+<strong>Sig. Genes</strong> counts the rows with Stouffer FDR &lt; 0.05.</p>
+<ul>
+<li><strong>Opening it again</strong>: load it from the Database Browser. A GO Terms result
+ opens as a GO term comparison table, so the GO comparison plots work as they
+ did on the original sheet.</li>
+<li><strong>Recompute from Recipe…</strong> (right-click the row): reloads the inputs from the
+ database, runs the meta-analysis again with the stored settings and compares
+ the new table with the stored one cell by cell. The message says
+ <strong>Identical</strong> or lists what differs. Use this to check a result before you
+ report it, or after the inputs were re-imported.</li>
+<li>If an input's Experiment ID was changed after the result was saved, the
+ recomputation uses the recorded one (so the experiment grouping is the same)
+ and says so.</li>
+<li><strong>Inputs opened from files</strong> (not from the database) are recorded by name
+ only, so such a result cannot be recomputed. You are asked before saving —
+ import the inputs to the database first to make the result reproducible.</li>
+<li><strong>Older app versions</strong> still open the database normally and show a saved
+ result as an <code>unknown</code>-type table. A copy of the recipe is kept inside the
+ result file, so this version restores it even after an older version has
+ rewritten the database's metadata file.</li>
+<li>Command line: <code>meta genes|terms … --save-db &lt;alias&gt;</code> and
+ <code>meta recompute &lt;dataset_id&gt;</code> (Section 19).</li>
+</ul>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../20-cell-type-composition/">Cell-Type Composition</a> · <a href="../21-expression-distribution/">Expression Distribution</a> · <a href="../22-expression-summary/">Expression Summary</a></p>
 
