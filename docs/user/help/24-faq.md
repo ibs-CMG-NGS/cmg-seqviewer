@@ -111,5 +111,14 @@ your open datasets and sheets are still there:
 If the same error keeps happening (for example on every redraw), the dialog is
 shown once and further repeats only go to the log.
 
+## 24.14 Can I keep a meta-analysis result and check it later?
+
+Yes. Press **Ctrl+I** on the *Meta-analysis* sheet to save it to the database
+together with its settings and the database IDs of its inputs. Later,
+right-click it in the Database Browser → **Recompute from Recipe…** runs it
+again and tells you whether the new table is identical to the stored one
+(Section 3.14). Inputs must come from the database for this to work — results
+made from files opened directly are saved, but cannot be recomputed.
+
 ---
 **See also**: [User Guide](../user-guide.md)

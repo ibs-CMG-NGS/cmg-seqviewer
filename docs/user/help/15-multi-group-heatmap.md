@@ -21,6 +21,9 @@ group-level patterns.
 - A Multi-Group result's `padj` (LRT / time-series) and module label
   (`cluster_id`, or a `module` column) can be lined up with a meta-analysis
   result gene by gene: **Analysis → Link Results** (Section 11.8).
+- Module list (size, pattern) and GO/KEGG enrichment per module or of the
+  padj-passing genes: **Analysis → GO/KEGG Enrichment Analysis... →
+  Multi-Group: Modules** (Section 6.5).
 
 > A plain expression matrix (genes × samples) with neither `padj` nor
 > `cluster_id` is not auto-detected. Load it explicitly with

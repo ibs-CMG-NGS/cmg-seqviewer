@@ -42,6 +42,8 @@ Right-click any row (selecting it first if it wasn't already selected) for a
  quick menu with the same actions as the buttons below:
  **📂 Load Selected Dataset(s)**, **✏️ Edit Metadata** / **Bulk Edit**,
  **📤 Export Selected**, **🗑️ Delete Selected**.
+ On a saved meta-analysis result (type `meta_analysis`) the menu also has
+ **🔁 Recompute from Recipe…** (Section 3.14).
 
 ## 3.4 Editing Metadata — Single vs. Bulk
 
@@ -81,6 +83,11 @@ Go to **File → 📚 Database → Import Current Dataset to Database...**
 4. Click **Import** — the file is converted to Parquet and registered
 
 **Tip:** Once imported, the original Excel file is no longer needed.
+
+**On a Meta-analysis sheet**, Ctrl+I saves that meta-analysis result together
+with the settings that produced it (Section 3.14). On other cross-dataset
+sheets (Compare, Linked, Modules) Ctrl+I does nothing but explain that the
+sheet is not a dataset — switch to a dataset's sheet to import it.
 
 ## 3.6 Export All / Export Selected — Sharing Datasets
 
@@ -192,6 +199,7 @@ python merge_db.py run1/ --target D:/my_db/
 
 # Preview without writing any files
 python merge_db.py run1/ --dry-run
+```
 
 ## 3.10 Pipeline Output Convention
 
@@ -220,7 +228,7 @@ The `metadata.json` format:
     {
       "dataset_id": "...",
       "alias": "Ctrl vs KO — DE",
-      "dataset_type": "DE",
+      "dataset_type": "differential_expression",
       "file_path": "CtrlvsKO_de_xxxx.parquet",
       "organism": "Mus musculus",
       "cell_type": "MEF",
@@ -289,6 +297,42 @@ names.
 - **Bulk Edit**: tick **Project** and type it — Experiment ID is filled with the
  same value (edit it if the project holds more than one experiment).
 - **Command line**: `cmg-seqviewer-cli datasets annotate` (Section 19).
+
+## 3.14 Saved Meta-analysis Results (Recompute from Recipe)
+
+A *Meta-analysis: Genes* or *Meta-analysis: GO Terms* sheet (Section 11.7) can
+be kept in the database like any dataset:
+
+1. Open the sheet and press **Ctrl+I** (File → 📚 Database → Import Current
+ Dataset to Database...).
+2. Give it an alias (the sheet title is filled in) and click **Import**.
+
+The database stores the table **and its recipe**: the meta-analysis settings
+(thresholds, cross-species, which comparison represented each experiment), the
+input datasets (their database IDs, names and the Experiment ID each had at the
+time), the app version and the date. Its type is shown as `meta_analysis`, and
+**Sig. Genes** counts the rows with Stouffer FDR < 0.05.
+
+- **Opening it again**: load it from the Database Browser. A GO Terms result
+ opens as a GO term comparison table, so the GO comparison plots work as they
+ did on the original sheet.
+- **Recompute from Recipe…** (right-click the row): reloads the inputs from the
+ database, runs the meta-analysis again with the stored settings and compares
+ the new table with the stored one cell by cell. The message says
+ **Identical** or lists what differs. Use this to check a result before you
+ report it, or after the inputs were re-imported.
+- If an input's Experiment ID was changed after the result was saved, the
+ recomputation uses the recorded one (so the experiment grouping is the same)
+ and says so.
+- **Inputs opened from files** (not from the database) are recorded by name
+ only, so such a result cannot be recomputed. You are asked before saving —
+ import the inputs to the database first to make the result reproducible.
+- **Older app versions** still open the database normally and show a saved
+ result as an `unknown`-type table. A copy of the recipe is kept inside the
+ result file, so this version restores it even after an older version has
+ rewritten the database's metadata file.
+- Command line: `meta genes|terms … --save-db <alias>` and
+ `meta recompute <dataset_id>` (Section 19).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [Cell-Type Composition](20-cell-type-composition.md) · [Expression Distribution](21-expression-distribution.md) · [Expression Summary](22-expression-summary.md)

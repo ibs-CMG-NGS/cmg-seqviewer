@@ -475,6 +475,47 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
 - 남은 일(P5b): meta 결과를 recipe와 함께 DB에 저장·재계산, module 목록·module별 enrichment(배경 = 그 데이터셋
   전체 유전자), 실제 module 결과로 연구자 검토.
 
+**P5b 구현 (2026-12-11)**
+- meta 결과 저장(`services/meta_recipe.py`, Qt 없음): 새 유형 `DatasetType.META_ANALYSIS` +
+  `PreloadedDatasetMetadata.analysis_recipe`. recipe = level(gene/term)·파라미터·입력(DB id, 이름, 당시
+  experiment_id, 유형)·대표 비교·safe_names·앱 버전·계산 일시. `recompute(recipe, load)`가 입력을 id로 다시 읽고
+  이름·experiment_id를 기록값으로 되돌려 재실행(바뀐 experiment_id는 안내), `compare_tables`가 칸 단위 비교
+  (숫자 rtol 1e-9, **atol 0** — 1e-30 대 1e-29 p-value를 같다고 보지 않음).
+  - 예전 버전 호환: 디스크에는 `unknown` + `analysis_recipe.kind = meta_analysis`로 쓴다(예전 버전은 모르는
+    dataset_type 하나 때문에 metadata.json 전체를 못 읽고, 그 상태에서 저장하면 DB를 덮어씀). recipe 사본을
+    parquet schema metadata에도 넣어, 예전 버전이 metadata.json을 다시 쓰며 recipe를 지워도 복원한다. 이 버전이
+    모르는 유형 문자열은 UNKNOWN으로 읽되 저장할 때 원래 문자열을 되돌린다.
+  - Sig. Genes = Stouffer(없으면 RE, Fisher) FDR < 0.05 행 수. term 결과는 앱에서 GO 비교 표(`is_go_comparison`)로 연다.
+  - GUI: meta 시트에서 Ctrl+I → recipe와 함께 저장(파일 입력이 있으면 재계산 불가 안내 후 확인). Database Browser
+    우클릭 **Recompute from Recipe…**. CLI `meta genes|terms --save-db`, `meta recompute`(exit 0 같음/1 다름/2 불가).
+    MCP는 DB 읽기만; `schema_only`에서 recipe의 입력 이름을 개수로 줄인다(열 이름은 schema라 그대로).
+  - 덤으로 고친 버그: meta 시트에서 Ctrl+I가 직전 데이터셋을 저장하던 문제. Compare·Linked·Modules 시트에서는
+    안내만 한다.
+- module 기능(`services/module_service.py`, Qt 없음): `module_column`(P5a 공유), `module_gene_sets`(자연 순서,
+  숫자 라벨 "1.0"→"1"), `module_summary`(크기·미할당 grey/0·패턴 = 샘플 그룹별 평균 z가 가장 높은/낮은 그룹·
+  module 평균 프로파일을 가장 잘 따르는 유전자 3개·그룹별 평균 z·median padj; log2(x+1) 후 유전자별 z, VST/로그
+  값은 그대로), `significant_genes`(padj, 없으면 p_value), `run_set_enrichment`(기존 `EnrichmentService.run_paste`를
+  module마다, `module`·`gene_set = "Module N"` 표시, fold ≤ 1 고갈 term 제외·개수 기록, 5개 미만 module 건너뜀).
+  - GUI: Enrichment 대화상자 4번째 탭 **Multi-Group: Modules**(Multi-Group 데이터셋에서 열면 이 탭으로 시작),
+    module 표(체크, 미할당·작은 module은 해제), padj 통과 유전자 모드, 배경 = 데이터셋 전체 유전자(기본, 로컬 GO;
+    KEGG 제외)/Common Options. **Open Module List as Sheet** → *Modules: …* 시트(프로젝트 저장 시 recipe
+    `module_list`로 재생성). 결과는 *Module Enrichment: …* 하나 — Filter 패널 Gene Set 목록으로 module을 고른다.
+  - CLI `modules`, `enrichment --mode modules|significant`(`--modules`, `--module-column`, `--sig-max`,
+    `--engine-background`, `--db-id`). MCP `list_modules`(크기·패턴 aggregate, top genes preview),
+    `run_enrichment_modules`.
+  - 덤으로 고친 버그: GOATOOLS gene2go 읽기가 `prt`와 무관하게 stdout에 "HMS … READ:" 줄을 찍어
+    `enrichment --engine local --json` 출력을 깨던 문제(로컬 GO가 도는 모든 CLI JSON 경로).
+
+**P5b 검증 결과**
+- 재현: 합성 DE 4개(같은 experiment_id 2개 + cross-species) gene meta, 합성 GO 3개 term meta를 DB에 저장 → recipe로
+  재계산한 표 = 저장된 표(모든 칸, 최대 차이 0). experiment_id를 바꾼 뒤에도 기록값으로 같은 표 + 안내. 저장 표의
+  셀 하나를 바꾸면 CLI가 exit 1과 다른 칸을 보고.
+- 예전 버전 호환: metadata.json에 새 유형 문자열 없음; recipe를 지운 metadata.json에서도 parquet 사본으로 복원.
+- module enrichment: 합성 Multi-Group(3 module × 40 + grey 8, 그룹별 패턴 심음)에서 module 패턴(high_in)이 심은
+  그룹과 일치. 합성 gene2go(로컬 GOATOOLS, 네트워크 없음)에서 module 2 유전자 25/40에 심은 GO term이 module 2의
+  1위(FDR < 0.01)이고 다른 module에는 유의하게 나오지 않음(고갈 term은 제외). GUI·CLI·MCP 같은 경로.
+- 남은 일: 실데이터 module 1개 연구자 검토(GUI에서 Multi-Group 탭으로 실행), 필요하면 module × term 비교 점도표.
+
 ## P6. 유전자 중심 조회 (Gene atlas)
 
 **목표.** "Gene X는 우리 DB 전체에서 어떻게 움직이나"에 한 번에 답한다.

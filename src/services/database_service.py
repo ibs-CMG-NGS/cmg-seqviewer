@@ -59,7 +59,8 @@ class DatabaseService:
         dataset = self.db.load_dataset(dataset_id)
         if dataset is None:
             raise ValueError(f"Dataset could not be loaded: {dataset_id}")
-        return dataset
+        from services.meta_recipe import stored_view
+        return stored_view(dataset)
 
     def describe(self, dataset_id: str, include_schema: bool = True) -> Dict[str, Any]:
         from services.dataset_service import DatasetService

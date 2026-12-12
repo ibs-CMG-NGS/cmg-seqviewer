@@ -15,6 +15,7 @@ EnrichmentAnalyzer — GO/KEGG enrichment 엔진 API (plan §6.2~6.9, G3/G8/G12/
 - G14: 매핑 0건·입력 0개·전체 실패 → EnrichmentError(kind, msg) — 조용한 fallback 금지.
 """
 
+import contextlib
 import io
 import logging
 import re
@@ -479,7 +480,10 @@ class EnrichmentAnalyzer:
         g2g_path = self._plain_gene2go(organism)   # 실측: Gene2GoReader는 .gz 비지원 (PoC도 tsv 사용)
         dag = self._get_godag(obo_path)
 
-        reader = Gene2GoReader(filename=str(g2g_path), taxids=[taxid], prt=io.StringIO())
+        # GOATOOLS prints its "HMS … READ:" line to stdout regardless of prt — it would
+        # corrupt CLI --json output, so swallow it
+        with contextlib.redirect_stdout(io.StringIO()):
+            reader = Gene2GoReader(filename=str(g2g_path), taxids=[taxid], prt=io.StringIO())
         ns2assoc = reader.get_ns2assc()
 
         if population_entrez:
@@ -725,7 +729,9 @@ class EnrichmentAnalyzer:
         try:
             from goatools.anno.genetogo_reader import Gene2GoReader
             g2g = self._plain_gene2go(organism)   # Gene2GoReader는 gzip 미지원
-            reader = Gene2GoReader(filename=str(g2g), taxids=[TAXID[organism]], prt=io.StringIO())
+            with contextlib.redirect_stdout(io.StringIO()):   # see _goatools_call
+                reader = Gene2GoReader(filename=str(g2g), taxids=[TAXID[organism]],
+                                       prt=io.StringIO())
             sizes: Dict[str, int] = {}
             for ns_assoc in reader.get_ns2assc().values():
                 for gid, go_ids in ns_assoc.items():

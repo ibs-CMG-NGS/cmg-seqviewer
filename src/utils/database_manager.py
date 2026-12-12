@@ -517,6 +517,7 @@ class DatabaseManager:
             if self.metadata_file.exists():
                 self._load_metadata_from_file(self.metadata_file, self.datasets_dir)
                 self.logger.info(f"Loaded {len(self.metadata_list)} datasets from {self.database_dir}")
+                self._recover_recipes_from_parquet()
             return
 
         # 외부 데이터 먼저 로드 (우선순위 높음)
@@ -540,11 +541,48 @@ class DatabaseManager:
         
         self.logger.info(f"Total loaded: {len(self.metadata_list)} dataset(s)")
 
+        # 예전 버전이 metadata.json을 다시 쓰며 analysis_recipe를 지웠어도 parquet 안의
+        # 사본으로 meta-analysis 결과를 되살린다
+        self._recover_recipes_from_parquet()
+
         # ── Sig. Genes 기준 마이그레이션 ─────────────────────────────────
         # 구버전(padj < 0.05 only)으로 저장된 significant_genes를
         # 새 기준(padj < 0.05 AND |log2FC| > 1)으로 소급 재계산
         self._migrate_significant_genes()
     
+    # parquet schema metadata 키 — analysis_recipe 사본 (metadata.json이 예전 버전에 의해
+    # 다시 쓰여 recipe 칸이 빠져도 결과 파일과 함께 남는다)
+    RECIPE_PARQUET_KEY = b"cmg_analysis_recipe"
+
+    def _read_parquet_recipe(self, file_path: Path) -> Dict[str, Any]:
+        try:
+            import pyarrow.parquet as pq
+            meta = pq.read_schema(file_path).metadata or {}
+            raw = meta.get(self.RECIPE_PARQUET_KEY)
+            return json.loads(raw.decode("utf-8")) if raw else {}
+        except Exception as e:   # unreadable/missing file: nothing to recover
+            self.logger.debug(f"No recipe in {file_path}: {e}")
+            return {}
+
+    def _recover_recipes_from_parquet(self) -> int:
+        """UNKNOWN 유형 + recipe 없음 → parquet 안의 recipe로 meta_analysis 결과를 복원."""
+        from models.data_models import META_RECIPE_KIND
+        recovered = 0
+        for meta in self.metadata_list:
+            if meta.dataset_type != DatasetType.UNKNOWN or meta.analysis_recipe:
+                continue
+            path = self._find_dataset_file(meta.file_path)
+            if not path:
+                continue
+            recipe = self._read_parquet_recipe(path)
+            if recipe.get("kind") == META_RECIPE_KIND:
+                meta.analysis_recipe = recipe
+                meta.dataset_type = DatasetType.META_ANALYSIS
+                recovered += 1
+        if recovered:
+            self.logger.info(f"Recovered {recovered} meta-analysis recipe(s) from parquet files")
+        return recovered
+
     def _load_metadata_from_file(self, metadata_file: Path, datasets_dir: Path, 
                                  skip_duplicates: bool = False):
         """
@@ -977,7 +1015,7 @@ class DatabaseManager:
             data = {
                 'version': '1.0',
                 'last_updated': datetime.now().isoformat(),
-                'datasets': [meta.to_dict() for meta in self.metadata_list]
+                'datasets': [meta.to_disk_dict() for meta in self.metadata_list]
             }
             with open(self.metadata_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
@@ -1076,7 +1114,7 @@ class DatabaseManager:
                 data = {
                     'version': '1.0',
                     'last_updated': datetime.now().isoformat(),
-                    'datasets': [m.to_dict() for m in metas_for_dir]
+                    'datasets': [m.to_disk_dict() for m in metas_for_dir]
                 }
                 with open(meta_file, 'w', encoding='utf-8') as f:
                     json.dump(data, f, indent=2, ensure_ascii=False)
@@ -1323,6 +1361,14 @@ class DatabaseManager:
                             metadata.significant_genes = int(padj_ok.sum())
                     except Exception:
                         metadata.significant_genes = 0
+            elif DatasetType.META_ANALYSIS in (dataset.dataset_type, metadata.dataset_type):
+                # meta 결과: combined FDR < 0.05 인 유전자/term 수 (Stouffer → RE → Fisher 순)
+                df = dataset.dataframe
+                for col in ("meta_fdr_stouffer", "meta_fdr_re", "meta_fdr_fisher"):
+                    if df is not None and col in df.columns:
+                        metadata.significant_genes = int(
+                            (pd.to_numeric(df[col], errors='coerce') < 0.05).sum())
+                        break
             elif dataset.dataset_type == DatasetType.MULTI_GROUP:
                 # Multi-Group은 log2fc가 없으므로 padj만으로 유의미 유전자 판정
                 df = dataset.dataframe
@@ -1356,7 +1402,23 @@ class DatabaseManager:
 
                 df_to_save['_gene_set'] = df_to_save['_gene_set'].apply(convert_set_to_str)
             
-            df_to_save.to_parquet(file_path, engine='pyarrow', compression='snappy')
+            recipe = dict(metadata.analysis_recipe or {})
+            if metadata.dataset_type == DatasetType.META_ANALYSIS:
+                from models.data_models import META_RECIPE_KIND
+                recipe['kind'] = META_RECIPE_KIND
+                metadata.analysis_recipe = recipe
+            if recipe:
+                # recipe 사본을 parquet 안에도 넣는다 (_recover_recipes_from_parquet)
+                import pyarrow as pa
+                import pyarrow.parquet as pq
+                table = pa.Table.from_pandas(df_to_save)
+                schema_meta = dict(table.schema.metadata or {})
+                schema_meta[self.RECIPE_PARQUET_KEY] = json.dumps(
+                    recipe, ensure_ascii=False, default=str).encode("utf-8")
+                pq.write_table(table.replace_schema_metadata(schema_meta), file_path,
+                               compression='snappy')
+            else:
+                df_to_save.to_parquet(file_path, engine='pyarrow', compression='snappy')
             
             # 메타데이터 추가 및 저장
             # 기존 데이터셋 ID가 있으면 업데이트, 없으면 추가
@@ -1399,6 +1461,8 @@ class DatabaseManager:
                 'contrast_control': metadata.contrast_control,
                 'original_filename': metadata.original_filename,
             })
+            if metadata.analysis_recipe:
+                dataset.metadata['analysis_recipe'] = dict(metadata.analysis_recipe)
         return dataset
 
     def _load_dataset_impl(self, dataset_id: str) -> Optional[Dataset]:
@@ -1879,7 +1943,7 @@ class DatabaseManager:
                     existing = json.load(f)
                 existing_ids = {d['dataset_id'] for d in existing.get('datasets', [])}
                 if metadata.dataset_id not in existing_ids:
-                    existing.setdefault('datasets', []).append(metadata.to_dict())
+                    existing.setdefault('datasets', []).append(metadata.to_disk_dict())
                     data = existing
                 else:
                     self.logger.info(f"Dataset already in target metadata.json: {metadata.alias}")
@@ -1888,7 +1952,7 @@ class DatabaseManager:
                 data = {
                     'version': '1.0',
                     'last_updated': datetime.now().isoformat(),
-                    'datasets': [metadata.to_dict()]
+                    'datasets': [metadata.to_disk_dict()]
                 }
 
             with open(meta_file, 'w', encoding='utf-8') as f:

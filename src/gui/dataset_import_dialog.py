@@ -190,11 +190,19 @@ class DatasetImportDialog(QDialog):
             if tags_text:
                 tags = [tag.strip() for tag in tags_text.split(',') if tag.strip()]
             
+            # 저장된 분석 결과(meta-analysis)는 재계산 recipe를 함께 저장한다 (P5b).
+            # DB에서 연 term 수준 결과는 GO 표로 열려 있으므로 유형을 되돌린다.
+            from models.data_models import DatasetType, META_RECIPE_KIND
+            recipe = dict((self.dataset.metadata or {}).get('analysis_recipe') or {})
+            dataset_type = self.dataset.dataset_type
+            if recipe.get('kind') == META_RECIPE_KIND:
+                dataset_type = DatasetType.META_ANALYSIS
             metadata = PreloadedDatasetMetadata(
                 dataset_id="",  # DatabaseManager에서 자동 생성
                 alias=alias,
                 original_filename=self.filename_input.text().strip() or (self.dataset.name + ".xlsx"),
-                dataset_type=self.dataset.dataset_type,
+                dataset_type=dataset_type,
+                analysis_recipe=recipe,
                 experiment_condition=self.condition_input.text().strip(),
                 cell_type=self.cell_type_input.text().strip(),
                 organism=self.organism_combo.currentText().strip(),

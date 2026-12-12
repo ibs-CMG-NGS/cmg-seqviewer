@@ -400,6 +400,8 @@ def _meta_report(args: argparse.Namespace, result, logger: logging.Logger) -> in
         from services.dataset_service import DatasetService
         DatasetService(logger).export(result.table, Path(args.out))
         payload["artifact"] = str(args.out)
+    if getattr(args, "saved_dataset_id", None):
+        payload["saved_dataset_id"] = args.saved_dataset_id
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
         return 0
@@ -423,14 +425,40 @@ def _meta_report(args: argparse.Namespace, result, logger: logging.Logger) -> in
     return 0
 
 
+def _meta_save_db(args: argparse.Namespace, result, datasets) -> None:
+    """--save-db ALIAS: store the result with its recipe (GUI: Ctrl+I on the sheet)."""
+    if not getattr(args, "save_db", None):
+        return
+    from models.data_models import DatasetType, PreloadedDatasetMetadata
+    from services.meta_recipe import inputs_not_in_database, meta_dataset
+    dataset = meta_dataset(result, datasets, name=args.save_db)
+    recipe = dataset.metadata["analysis_recipe"]
+    not_in_db = inputs_not_in_database(recipe)
+    if not_in_db:
+        print("warning: inputs not from the database (the saved result cannot be "
+              "recomputed): " + ", ".join(not_in_db), file=sys.stderr)
+    meta = PreloadedDatasetMetadata(
+        dataset_id="", alias=args.save_db, original_filename=f"{args.save_db}.parquet",
+        dataset_type=DatasetType.META_ANALYSIS,
+        organism=str(dataset.metadata.get("organism") or ""),
+        notes="Saved by cmg-seqviewer meta " + result.kind + "s (CLI)",
+        analysis_recipe=recipe)
+    if not _database_service(args).db.import_dataset(dataset, meta):
+        raise ValueError("saving the result to the database failed")
+    args.saved_dataset_id = meta.dataset_id
+    print(f"saved to database: {args.save_db} (id {meta.dataset_id})", file=sys.stderr)
+
+
 def cmd_meta_genes(args: argparse.Namespace) -> int:
     logger = logging.getLogger("cmg_cli.meta")
     from services.meta_analysis_service import MetaAnalysisService
+    datasets = _meta_datasets(args, logger)
     result = MetaAnalysisService(logger).gene_meta(
-        _meta_datasets(args, logger), log2fc_min=args.log2fc_min,
+        datasets, log2fc_min=args.log2fc_min,
         adj_pvalue_max=args.adj_pvalue_max, common_only=args.common_only,
         include_unique=not args.no_unique, cross_species=args.cross_species,
         representatives=args.representatives)
+    _meta_save_db(args, result, datasets)
     return _meta_report(args, result, logger)
 
 
@@ -504,7 +532,50 @@ def cmd_meta_terms(args: argparse.Namespace) -> int:
     result = MetaAnalysisService(logger).term_meta(
         datasets, ids, representatives=args.representatives,
         include_truncated=args.include_truncated)
+    _meta_save_db(args, result, datasets)
     return _meta_report(args, result, logger)
+
+
+def cmd_meta_recompute(args: argparse.Namespace) -> int:
+    """Recompute a stored meta-analysis result from its recipe and compare (P5b).
+    Exit 0 = identical, 1 = differs, 2 = cannot recompute."""
+    logger = logging.getLogger("cmg_cli.meta")
+    from services.meta_analysis_service import MetaAnalysisService
+    from services.meta_recipe import (MetaRecipeError, compare_tables, describe_comparison,
+                                      describe_recipe, recompute)
+    db = _database_service(args).db
+    meta = db.get_metadata(args.dataset_id)
+    if meta is None:
+        print(f"error: dataset not found: {args.dataset_id}", file=sys.stderr)
+        return 2
+    recipe = meta.analysis_recipe or {}
+    try:
+        stored = db.load_dataset(args.dataset_id)
+        if stored is None or stored.dataframe is None:
+            raise MetaRecipeError("the stored result could not be read")
+        result, notes = recompute(recipe, db.load_dataset, MetaAnalysisService(logger))
+    except Exception as exc:  # noqa: BLE001
+        print(f"error: cannot recompute '{meta.alias}': {exc}", file=sys.stderr)
+        return 2
+    report = compare_tables(stored.dataframe, result.table)
+    if args.out:
+        from services.dataset_service import DatasetService
+        DatasetService(logger).export(result.table, Path(args.out))
+    if args.json:
+        payload = {"dataset_id": args.dataset_id, "alias": meta.alias,
+                   "level": recipe.get("level"), "n_inputs": len(recipe.get("inputs") or []),
+                   "notes": notes, **report}
+        if args.out:
+            payload["artifact"] = str(args.out)
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(describe_recipe(recipe))
+        print(describe_comparison(report))
+        for note in notes:
+            print(f"note: {note}")
+        if args.out:
+            print(f"wrote: {args.out} ({len(result.table)} rows)")
+    return 0 if report["identical"] else 1
 
 
 def cmd_enrichment(args: argparse.Namespace) -> int:
@@ -517,6 +588,8 @@ def cmd_enrichment(args: argparse.Namespace) -> int:
     libraries = list(args.libraries or [])
     service = EnrichmentService(logger=logger)
 
+    if args.mode in ("modules", "significant"):
+        return _cmd_set_enrichment(args, service, background, libraries, logger)
     if args.mode == "paste":
         genes = _read_gene_list(args.gene_list_file)
         if not genes:
@@ -583,6 +656,109 @@ def cmd_enrichment(args: argparse.Namespace) -> int:
         print(f"wrote: {args.out}")
     if args.include_table and not df.empty:
         print(df.head(limit).to_string(index=False))
+    return 0
+
+
+def _multi_group_input(args: argparse.Namespace, logger: logging.Logger):
+    """A Multi-Group dataset from the input file or --db-id."""
+    if getattr(args, "db_id", None):
+        return _database_service(args).load(args.db_id)
+    if not args.file:
+        raise ValueError("needs an input file or --db-id")
+    return _load(Path(args.file), args.type or "multi_group", logger)
+
+
+def _cmd_set_enrichment(args, service, background, libraries, logger) -> int:
+    """enrichment --mode modules|significant (GUI: Enrichment → Multi-Group tab)."""
+    from services import module_service as ms
+    dataset = _multi_group_input(args, logger)
+    if args.mode == "modules":
+        column = args.module_column or ms.module_column(dataset.dataframe)
+        sets = ms.module_gene_sets(dataset, column)
+        if not sets:
+            print("error: no module / cluster column in the input "
+                  "(use --mode significant or --module-column).", file=sys.stderr)
+            return 2
+        wanted = [str(m) for m in (args.modules or [])]
+        unknown = [m for m in wanted if m not in sets]
+        if unknown:
+            print(f"error: unknown module(s): {', '.join(unknown)} "
+                  f"(available: {', '.join(sets)})", file=sys.stderr)
+            return 2
+        gene_sets = ({m: sets[m] for m in wanted} if wanted else
+                     {m: g for m, g in sets.items() if not ms.is_unassigned(m)})
+        label, info = "Module", {"input": "modules", "module_column": column}
+    else:
+        column = ms.significance_column(dataset.dataframe)
+        genes = ms.significant_genes(dataset, args.sig_max, column)
+        if not genes:
+            print(f"error: no gene has {column} <= {args.sig_max:g}.", file=sys.stderr)
+            return 2
+        gene_sets = {f"{column} ≤ {args.sig_max:g}": genes}
+        label, info = "Significant", {"input": "significant", "significance_column": column,
+                                      "cutoff": args.sig_max}
+    if background is None and not args.engine_background:
+        background = ms.dataset_genes(dataset)
+        info["background_source"] = "dataset"
+    try:
+        result = ms.run_set_enrichment(
+            gene_sets, dataset_name=dataset.name, organism=args.organism,
+            libraries=libraries or None, engine=args.engine, background=background,
+            one_sided=args.one_sided, label=label, service=service,
+            extra_metadata={"source_dataset": dataset.name, **info})
+    except ms.SetEnrichmentError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    df = result.dataframe
+    sets_info = result.metadata["set_enrichment"]["sets"]
+    payload = {"dataset_name": result.dataset_name, "engine_used": result.engine_used,
+               "n_terms": int(len(df)), "sets": sets_info,
+               "warnings": list(result.warnings), "metadata": result.metadata}
+    if args.out:
+        _write_table(df, Path(args.out))
+        payload["artifact"] = str(args.out)
+    if args.include_table:
+        payload["table"] = json.loads(df.head(max(0, int(args.table_limit))).to_json(
+            orient="records"))
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        return 0
+    print(f"terms: {payload['n_terms']}  engine_used: {payload['engine_used']}")
+    for run in sets_info:
+        if run["skipped"]:
+            print(f"{label} {run['name']}: skipped ({run['skipped']})")
+        else:
+            print(f"{label} {run['name']}: {run['n_genes']} genes, {run['n_terms']} terms, "
+                  f"{run['n_significant']} FDR <= 0.05")
+    for w in payload["warnings"]:
+        print(f"warning: {w}")
+    if args.out:
+        print(f"wrote: {args.out}")
+    return 0
+
+
+def cmd_modules(args: argparse.Namespace) -> int:
+    """Module list of a Multi-Group result (GUI: Enrichment → Multi-Group → Open Module List)."""
+    logger = logging.getLogger("cmg_cli.modules")
+    from services import module_service as ms
+    dataset = _multi_group_input(args, logger)
+    column = args.module_column or ms.module_column(dataset.dataframe)
+    table = ms.module_summary(dataset, column)
+    if column is None or table.empty:
+        print("error: no module / cluster column in the input.", file=sys.stderr)
+        return 2
+    if args.out:
+        _write_table(table, Path(args.out))
+    if args.json:
+        print(json.dumps({"module_column": column, "n_modules": int(len(table)),
+                          "modules": json.loads(table.to_json(orient="records")),
+                          **({"artifact": str(args.out)} if args.out else {})},
+                         ensure_ascii=False, indent=2))
+        return 0
+    print(f"module column: {column}  modules: {len(table)}")
+    print(table.to_string(index=False))
+    if args.out:
+        print(f"wrote: {args.out}")
     return 0
 
 
@@ -1039,6 +1215,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--representative", action="append", default=None,
                        help="같은 experiment_id 데이터셋 중 결합에 쓸 비교 (이름/파일/--db-id, "
                             "반복 가능; 기본: 처음 입력한 것)")
+        p.add_argument("--save-db", default=None, metavar="ALIAS",
+                       help="결과를 recipe와 함께 database에 저장 (이 이름으로; "
+                            "--db-id 입력만 나중에 meta recompute 가능)")
 
     p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
     _meta_common(p_mg)
@@ -1067,6 +1246,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_mt.add_argument("--max-terms", type=int, default=500,
                       help="자동 선택 term 최대 수 (default: 500)")
     p_mt.set_defaults(func=cmd_meta_terms)
+
+    p_mr = msub.add_parser(
+        "recompute", help="database에 저장된 meta 결과를 recipe로 다시 계산해 저장된 표와 비교 "
+                          "(GUI Database Browser → Recompute from Recipe와 동일; "
+                          "exit 0 같음, 1 다름, 2 계산 불가)")
+    p_mr.add_argument("dataset_id", help="저장된 meta 결과의 dataset_id")
+    p_mr.add_argument("--database-dir", default=None,
+                      help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_mr.add_argument("--out", default=None, help="다시 계산한 표 저장")
+    p_mr.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_mr.set_defaults(func=cmd_meta_recompute)
 
     p_ml = msub.add_parser(
         "link", help="결과 연결: meta 결과 × Multi-Group(LRT/time-series/module) × DE "
@@ -1097,13 +1287,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_ml.set_defaults(func=cmd_meta_link)
 
     p_enrich = sub.add_parser(
-        "enrichment", help="GO/KEGG enrichment (dataset/paste/meta source)")
+        "enrichment", help="GO/KEGG enrichment (dataset/paste/meta/modules/significant source)")
     p_enrich.add_argument("file", nargs="?", default=None,
                           help="DE 또는 meta-signature 입력 파일 (--mode paste에서는 생략)")
     p_enrich.add_argument("--type", choices=_TYPE_CHOICES, default=None,
                           help="명시적 데이터셋 타입 힌트")
-    p_enrich.add_argument("--mode", choices=["dataset", "paste", "meta"], default="dataset",
-                          help="enrichment source (default: dataset)")
+    p_enrich.add_argument("--mode", choices=["dataset", "paste", "meta", "modules", "significant"],
+                          default="dataset",
+                          help="enrichment source (default: dataset). modules = Multi-Group 결과의 "
+                               "module마다 한 번씩, significant = padj 통과 유전자 (배경 기본: "
+                               "그 데이터셋 전체 유전자)")
+    p_enrich.add_argument("--db-id", default=None,
+                          help="modules/significant 모드: 입력 대신 database dataset_id")
+    p_enrich.add_argument("--database-dir", default=None,
+                          help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_enrich.add_argument("--modules", nargs="+", default=None,
+                          help="modules 모드: 분석할 module (기본: 전체, 미할당 grey/0 제외)")
+    p_enrich.add_argument("--module-column", default=None,
+                          help="modules 모드: module 컬럼 (기본: 자동 — cluster_id, module …)")
+    p_enrich.add_argument("--sig-max", type=float, default=0.05,
+                          help="significant 모드: padj(없으면 p-value) 상한 (default: 0.05)")
+    p_enrich.add_argument("--engine-background", action="store_true",
+                          help="modules/significant 모드: 배경을 데이터셋 유전자 대신 엔진 기본으로")
     p_enrich.add_argument("--direction", choices=["UP", "DOWN", "TOTAL"], default="TOTAL",
                           help="dataset 모드: 방향 (default: TOTAL)")
     p_enrich.add_argument("--fc-min", type=float, default=1.0,
@@ -1137,6 +1342,20 @@ def build_parser() -> argparse.ArgumentParser:
                           help="JSON/텍스트 테이블 최대 행 (default: 50)")
     p_enrich.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_enrich.set_defaults(func=cmd_enrichment)
+
+    p_mod = sub.add_parser(
+        "modules", help="Multi-Group 결과의 module 목록 (크기, 대표 패턴, 대표 유전자)")
+    p_mod.add_argument("file", nargs="?", default=None, help="Multi-Group 입력 파일")
+    p_mod.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                       help="명시적 데이터셋 타입 힌트 (기본: multi_group)")
+    p_mod.add_argument("--db-id", default=None, help="입력 대신 database dataset_id")
+    p_mod.add_argument("--database-dir", default=None,
+                       help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_mod.add_argument("--module-column", default=None,
+                       help="module 컬럼 (기본: 자동 — cluster_id, module …)")
+    p_mod.add_argument("--out", default=None, help="module 목록 저장")
+    p_mod.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_mod.set_defaults(func=cmd_modules)
 
     p_expr = sub.add_parser(
         "expression", help="Expression Summary(gene x cell-type) 검색/조회")
