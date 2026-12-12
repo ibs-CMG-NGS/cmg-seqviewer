@@ -2,6 +2,9 @@
 
 > **Status (2026-10-23)**: Open external-pipeline coordination.
 > Viewer-side defensive handling is implemented; the remaining items require pipeline-side packaging changes.
+>
+> **현재 납품 규약은 [pipeline-integration.md §10](../developer/pipeline-integration.md#10-cmg-파이프라인-납품-규약)과
+> `scripts/check_manifest.py`입니다(2026-12-13).** 이 문서는 2026-10 요구사항 기록이며, 둘이 다르면 §10을 따릅니다.
 
 ## 배경
 

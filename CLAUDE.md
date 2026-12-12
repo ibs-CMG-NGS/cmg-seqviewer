@@ -2,6 +2,37 @@
 
 Project-specific instructions for Claude Code when working in this repository.
 
+## Two directions every change must serve
+
+CMG-SeqViewer has two goals. Check new features, import changes and metadata
+fields against both.
+
+1. **Generalization.** Anyone's RNA-seq / ATAC-seq results that match the
+   import formats (`docs/developer/pipeline-integration.md` §1–9, or a file
+   mapped with the Column Mapper) can be used, and once a dataset is in the app
+   every feature works on it, however it came in.
+   - Missing metadata warns and never blocks an import. The user can fill it
+     in inside the app (Edit, Bulk Edit, Suggest Experiments).
+   - Any field an analysis uses must be enterable in the app (and in the CLI
+     where one exists). A manifest only pre-fills it. Don't build a feature
+     that works only for data that arrived with a CMG manifest.
+2. **CMG pipeline results come in more easily.** Results of the CMG pipelines
+   arrive with `seqviewer_manifest.json` and follow the run-folder naming rule,
+   so they import with their metadata already filled in. The delivery rules
+   are `docs/developer/pipeline-integration.md` §10 and
+   `scripts/check_manifest.py` (the pipelines run a copy of it).
+   - CMG naming conventions (run folder names, file-name prefixes) are only
+     fallbacks: they fill empty values, never override the manifest or the
+     user, never touch datasets other than the ones being imported, and a
+     name that doesn't follow the rule gives nothing.
+   - When the accepted dataset types or required fields change, change
+     `scripts/check_manifest.py` and §10 together
+     (`test/test_check_manifest.py` compares the script's types with the app),
+     and send the pipeline team the new copy.
+
+Known gaps against direction 1 are listed in `docs/planning/README.md`
+("Principles").
+
 ## In-app help (F1) must stay in sync with GUI changes
 
 The F1 help dialog (`src/gui/help_dialog.py`) is the only documentation most
