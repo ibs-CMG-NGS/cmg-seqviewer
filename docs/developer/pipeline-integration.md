@@ -603,7 +603,7 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 | `dataset_id` | string | 선택 | 없으면 uuid5 자동 생성 |
 | `experiment_condition` | string | 권장 | 비교 조건 |
 | `cell_type` | string | 선택 | 세포 타입 |
-| `organism` | string | 권장 | 예: `Homo sapiens` |
+| `organism` | string | 권장 | 파일의 유전자 ID가 어느 종 기준인지. 소문자 일반명 권장: `mouse`, `human`, `rat`, `macaque` (`Homo sapiens` 같은 학명도 읽음) |
 | `tissue` | string | 선택 | 조직 |
 | `timepoint` | string | 선택 | 시간점 |
 | `row_count` | int | 선택 | 전체 행 수 |
@@ -616,8 +616,15 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 | `notes` | string | 선택 | 자유 메모 |
 | `tags` | string[] | 선택 | 검색 태그 (문자열 배열) |
 | `researcher` | string 또는 string[] | 선택 | 이니셜. tags에도 자동 추가 |
-| `project_name` | string | 선택 | 프로젝트 식별자 |
+| `project_name` | string | 선택 | 프로젝트 식별자. 보통 실행 폴더명. 비어 있으면 폴더명에서 추론(§9.4) |
+| `experiment_id` | string | 선택 | 개체(동물·기증자)를 공유하는 결과 묶음. Meta-analysis의 독립 단위 |
+| `contrast_case` / `contrast_control` | string | 선택 | 비교의 case / control 라벨 (DE, GO/KEGG, ATAC) |
 | `analysis_date` | string | 선택 | `YYYY-MM-DD` |
+| `source` | string | 선택 | `lab` 또는 `public` |
+| `accession` | string | 선택 | 공개 데이터 번호 (GEO series 등). Database Browser 검색에 걸림 |
+| `samples_case` / `samples_control` | string[] | 선택 | 비교 양쪽의 시료(라이브러리) ID |
+| `subjects_case` / `subjects_control` | string[] | 선택 | 비교 양쪽의 개체(동물·기증자) ID |
+| `samples` / `subjects` | string[] | 선택 | Multi-Group·time-series·module 결과 전체의 시료 / 개체 ID |
 | `import_date` | string | 선택 | ISO 8601 |
 | `genome_build` | string | 선택 | 예: `hg38`, `mm10` |
 | `peak_caller` | string | 선택 | ATAC 전용 (예: `MACS2`) |
@@ -629,27 +636,35 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 (별칭: `differential_accessibility`→`atac_seq`, `time_series`/`coexpression_module`→`multi_group`,
 `pseudobulk`/`expression_pseudobulk`→`expression_distribution`)
 
-그 외 키(`schema_version`, `provenance`, `padj_cutoff`, `log2fc_cutoff` 등)는 현재
-저장되지 않고 무시됩니다. 파이프라인 provenance는 `notes`/`tags`로 표현하거나,
+`source`부터 `subjects`까지는 값이 있을 때만 저장되며, 아직 분석에는 쓰이지 않습니다.
+시료·개체 ID는 나중에 실험 ID가 다른데 개체가 겹치는 결과를 찾는 데 쓸 값입니다.
+
+그 외 키(`schema_version`, `provenance`, `padj_cutoff`, `log2fc_cutoff` 등)는 오류 없이
+무시되고 저장되지 않습니다. manifest의 `datasets[]` 밖에 둔 목록(예: `unsupported_datasets[]`)도
+읽지 않습니다. 파이프라인 provenance는 `notes`/`tags`로 표현하거나,
 추가가 필요하면 이슈로 요청해 주세요.
 
-### 9.4 폴더명에서 researcher/analysis_date 추론
+### 9.4 폴더명에서 project / researcher / analysis_date 추론
 
-`metadata.json`/`seqviewer_manifest.json`에 `researcher` 또는 `analysis_date`가
-비어 있으면 **Import Folder로 선택한 폴더의 이름**에서 추론합니다.
+`metadata.json`/`seqviewer_manifest.json`에 `project_name`, `researcher`, `analysis_date`가
+비어 있으면 **Import Folder로 선택한 폴더의 이름**에서 추론합니다. manifest에 값이 있으면
+폴더명은 쓰지 않으므로, 세 값은 manifest에 채우는 것이 가장 정확합니다.
 
 ```
-2026-ljh-human-de
-│    │   │     └─ type (마지막 2개는 organism/type으로 간주)
-│    │   └─────── organism
-│    └─────────── researcher (알파벳, 길이 ≤ 4)
-└──────────────── year
+2026-05-abc-mouse-rna
+│    │  │   │     └─ type
+│    │  │   └─────── organism (없어도 됨)
+│    │  └─────────── researcher 이니셜 (알파벳, 길이 ≤ 4, 여러 개 가능)
+│    └────────────── month (없어도 됨: 예전 실행 2026-abc-mouse-rna)
+└─────────────────── year
 ```
 
-- 첫 segment가 4자리 숫자이고 전체 segment가 3개 이상일 때만 동작
-- `analysis_date`는 `YYYY-01-01`로 채워짐
-- researcher 후보는 마지막 2개를 제외한 중간 segment 중 알파벳·길이 ≤4인 것
-- `tags`에도 researcher 이니셜이 자동 추가됨
+- `project_name`: 폴더명이 `YYYY-…`(segment 3개 이상) 또는 공개 데이터 규칙
+  `GSE<번호>-<설명>-<종>`을 따를 때 폴더명 그대로. 다른 이름(`results` 등)은 쓰지 않음
+- `researcher`: 연(·월) 다음부터 organism·assay 단어(`mouse`, `human`, `rna`, `atac` 등)
+  앞까지의 짧은 알파벳 segment. `tags`에도 자동 추가됨
+- `analysis_date`: 월이 있으면 `YYYY-MM-01`, 없으면 `YYYY-01-01` (근사값)
+- 공개 데이터 폴더에서는 researcher와 analysis_date를 추론하지 않음
 
 ### 9.5 CLI로 반입 전 검증
 

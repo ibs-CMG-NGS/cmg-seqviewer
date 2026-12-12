@@ -10,9 +10,10 @@ saved here: the GUI ("Suggest Experiments...") and the CLI
 Evidence, strongest first:
 
 1. ``experiment_id`` already set → kept.
-2. ``project_name`` (user-entered, or inferred from a pipeline folder / dataset
-   name following ``YYYY-initials-...``) → one experiment per project, split when
-   the project mixes assays (RNA / ATAC) or control labels.
+2. ``project_name`` (user-entered, or inferred from a pipeline run folder /
+   dataset name — ``YYYY-MM-initials-...``, ``YYYY-initials-...`` or
+   ``GSE<number>-...``) → one experiment per project, split when the project
+   mixes assays (RNA / ATAC) or control labels.
 3. No project: the import batch (same import day + organism) stands in for the
    project, and a project-like name of one batch member (e.g. a multi-group
    result ``2026-05-abc-rna Multi-Group``) names the batch.
@@ -59,8 +60,10 @@ _ORGANISM_SHORT = {
 _NAME_STOP = {
     "multi", "group", "time", "series", "ts", "module", "modules", "go", "kegg",
     "de", "result", "results", "cluster", "clusters", "final", "seqviewer",
+    "coexpression", "cross",
 }
 _PROJECT_RE = re.compile(r"^(19|20)\d{2}-[a-z0-9]")
+_PUBLIC_RE = re.compile(r"^gse\d+$")   # public data: GSE<number>-<description>-<species>
 
 
 def organism_short(organism: str) -> str:
@@ -68,28 +71,49 @@ def organism_short(organism: str) -> str:
     return _ORGANISM_SHORT.get(text.lower(), text.lower())
 
 
+def _as_project(parts: List[str]) -> str:
+    """Join lower-case name parts into a project name if they follow a run folder rule."""
+    if len(parts) >= 2 and _PUBLIC_RE.match(parts[0]):
+        return "-".join(["GSE" + parts[0][3:]] + parts[1:])
+    project = "-".join(parts)
+    # a lab run: year, then initials / assay — "2026-05-01" alone is a date, not a run
+    if (len(parts) >= 3 and _PROJECT_RE.match(project)
+            and any(c.isalpha() for c in "".join(parts[1:]))):
+        return project
+    return ""
+
+
 def project_from_name(name: str) -> str:
-    """Project name if ``name`` follows the pipeline rule ``YYYY-initials-...``.
+    """Project name if ``name`` starts with a pipeline run folder name.
+
+    Run folders are named ``YYYY-MM-initials-[organism-]type`` (older runs
+    ``YYYY-initials-organism-type``; public data ``GSE<number>-<description>-
+    <species>``). The pipeline writes pairwise results as ``<folder>_<rest>``
+    and the other results with every ``-`` turned into ``_``.
 
     ``"2026-05-abc-rna Multi-Group"`` → ``"2026-05-abc-rna"``;
+    ``"2026-05-abc-rna_6H_vs_Ctrl_DE.parquet"`` → ``"2026-05-abc-rna"``;
     ``"2026_05_abc_rna_Multi_Group.parquet"`` → ``"2026-05-abc-rna"``;
+    ``"GSE000001-demo-mouse_A_vs_B_DE.parquet"`` → ``"GSE000001-demo-mouse"``;
     ``"6H vs Ctrl DE"`` → ``""``.
     """
     text = str(name or "").strip()
     if not text:
         return ""
     text = re.sub(r"\.(parquet|csv|tsv|txt|xlsx?|json)$", "", text, flags=re.I)
-    text = text.split()[0]
-    parts = [p for p in re.split(r"[-_]", text.lower()) if p]
+    text = text.split()[0].lower()
+    # "<folder>_<rest>": the folder part before the first "_" is the whole project
+    if "_" in text:
+        project = _as_project([p for p in text.split("_", 1)[0].split("-") if p])
+        if project:
+            return project
+    # otherwise the project ends at the first result-type word
     kept: List[str] = []
-    for part in parts:
+    for part in (p for p in re.split(r"[-_]", text) if p):
         if part in _NAME_STOP:
             break
         kept.append(part)
-    project = "-".join(kept)
-    if len(kept) < 3 or not _PROJECT_RE.match(project):
-        return ""
-    return project
+    return _as_project(kept)
 
 
 def assay_of(meta: PreloadedDatasetMetadata) -> str:

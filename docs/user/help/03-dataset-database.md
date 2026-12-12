@@ -153,9 +153,19 @@ When your analysis pipeline produces a separate output folder
  fields Meta-analysis uses (organism, contrast, Experiment ID) — the import
  is never blocked; fill them in with **🧪 Suggest Experiments...** (3.13)
 
-When the selected folder follows the pipeline naming rule
-`YYYY-initials-organism-type` (e.g. `2026-ljh-mouse-rna`), its name becomes the
-**Project** of the imported datasets that have none.
+The app keeps the Project, Researcher and Analysis Date written in the
+manifest. When a dataset has none, the app takes them from the folder name if
+it follows a pipeline run name:
+
+- `YYYY-MM-initials-[organism-]type`, e.g. `2026-05-abc-mouse-rna` or
+ `2026-07-abc-rna-human`
+- the older `YYYY-initials-organism-type`, e.g. `2026-abc-mouse-rna`
+- `GSE<number>-<description>-<species>` for public data
+
+The folder name becomes the **Project**, the initials the **Researcher**, and
+the year and month the **Analysis Date** (the 1st of that month). Public-data
+folders give only the Project. Other folder names (such as `results`) are not
+used.
 
 ### When there is no manifest
 

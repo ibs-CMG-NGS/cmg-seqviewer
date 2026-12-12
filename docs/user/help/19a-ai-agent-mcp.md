@@ -186,8 +186,10 @@ not just the current project:
 {"allow_database": true}
 ```
 
-Analyst initials (`researcher`), free-text `notes`, `project_name` and
-`experiment_id` (often a project name) are hidden unless `data_policy` is `aggregate` or `preview`, same as everywhere
+Analyst initials (`researcher`), free-text `notes`, `project_name`,
+`experiment_id` (often a project name), the public-data `accession` and the
+sample / subject ID lists (`samples_case`, `subjects_case`, … `samples`,
+`subjects`) are hidden unless `data_policy` is `aggregate` or `preview`, same as everywhere
 else in this server. `load_from_database` is also the way to get full
 Expression Summary fidelity (`pct_expressing`/`n_cells` in
 `expression_lookup`) — it follows the same manifest-aware import path the
