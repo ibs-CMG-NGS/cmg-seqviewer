@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.5.4-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.6.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -32,7 +32,18 @@
 
 ---
 
-## Latest Update: v1.5.4 (Dec 2026)
+## Latest Update: v1.6.0 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.6.0.md)
+- [CHANGE] **Compare and Meta-analysis are separate tools**: Compare (Analysis → Compare Datasets, or ▶ Compare… under the Datasets tree) puts datasets side by side; Meta-analysis (Analysis → 🧮 Meta-analysis…) combines *different experiments*, with **Stouffer FDR** (direction-aware) as the default significance and one representative comparison per experiment. Re-run meta-analysis results from v1.5.4 or earlier before reporting them.
+- [NEW] **Projects and experiments**: Experiment ID / Contrast fields and Database Browser → 🧪 Suggest Experiments…
+- [NEW] **Link Results**: meta-analysis, time-series, module and DE results on one gene axis, filtered by a condition
+- [NEW] **Saved meta-analysis results**: Ctrl+I saves a result with its recipe; 🔁 Recompute from Recipe… reruns it and says why a result differs
+- [NEW] **Multi-Group modules**: module list sheet and per-module GO/KEGG enrichment
+- [NEW] **Compare Datasets dialog**, and an error dialog instead of a crash for unexpected errors
+- [NEW] CLI `meta genes|terms|link|recompute`, `modules`, `datasets annotate`; MCP `meta_genes`, `meta_terms`, `link_results`, `list_modules`, `run_enrichment_modules`
+
+### Previous: v1.5.4 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.5.4.md)
 - [FIX] **Local/offline GO enrichment no longer reports FDR = 1.0 for every term** when a pasted gene list or meta-signature is analyzed without a background file. The default background is now all GO-annotated genes of the organism (like clusterProfiler), and `bg_ratio` shows the counts actually tested. Re-run affected v1.5.3-and-earlier results.
@@ -768,7 +779,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.5.4}
+  version = {1.6.0}
 }
 ```
 
