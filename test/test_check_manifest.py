@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from models.data_models import DATASET_TYPE_ALIASES
+from models.data_models import DATASET_TYPE_ALIASES, DatasetType
 from utils.database_manager import DatabaseManager
 from utils.experiment_suggest import CONTRAST_TYPES, EXPERIMENT_TYPES, missing_fields
 
@@ -29,7 +29,9 @@ def _with_aliases(types):
 
 
 def test_types_match_the_app():
-    assert check_manifest.TYPES == _with_aliases(EXPERIMENT_TYPES)
+    importable = [t for t in DatasetType if t not in (DatasetType.UNKNOWN, DatasetType.META_ANALYSIS)]
+    assert check_manifest.TYPES == _with_aliases(importable)
+    assert check_manifest.EXPERIMENT == _with_aliases(EXPERIMENT_TYPES)
     assert check_manifest.CONTRAST == _with_aliases(CONTRAST_TYPES)
 
 
@@ -73,6 +75,13 @@ def test_a_passing_run_imports_without_missing_fields(tmp_path):
 def test_each_problem_is_reported(tmp_path, change, files, problem):
     run = _run(tmp_path, [_item("a.parquet", **change)], files)
     assert check_manifest.check(run)[0] == [problem]
+
+
+def test_results_outside_experiments_need_no_experiment_id(tmp_path):
+    # e.g. an ATAC delivery's chromVAR result sits in datasets[] next to its DA results
+    run = _run(tmp_path, [_item("da.parquet", "atac_seq"),
+                          _item("tf.parquet", "chromvar_diff_tf", experiment_id="")])
+    assert check_manifest.check(run) == ([], 2)
 
 
 def test_duplicates_and_a_leftover_metadata_json_are_reported(tmp_path):
