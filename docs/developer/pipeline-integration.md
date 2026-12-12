@@ -644,7 +644,9 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 `motif_enrichment`, `tf_footprint`, `chromvar_diff_tf`, `composition`,
 `expression_summary`, `expression_distribution`, `unknown`
 (별칭: `differential_accessibility`→`atac_seq`, `time_series`/`coexpression_module`→`multi_group`,
-`pseudobulk`/`expression_pseudobulk`→`expression_distribution`)
+`cell_composition`/`composition_analysis`→`composition`,
+`expression_atlas`/`cell_type_expression`→`expression_summary`,
+`pseudobulk`/`expression_pseudobulk`/`cell_type_distribution`→`expression_distribution`)
 
 `source`부터 `subjects`까지는 값이 있을 때만 저장되며, 아직 분석에는 쓰이지 않습니다.
 시료·개체 ID는 나중에 실험 ID가 다른데 개체가 겹치는 결과를 찾는 데 쓸 값입니다.
@@ -972,15 +974,16 @@ CMG 내부 파이프라인으로 분석해 DB에 넣는 모든 실행에 적용�
 
 | 구분 | 필드 |
 |------|------|
-| 필수 | `dataset_type`, `file_path`, `organism`, `project_name`, `experiment_id` |
-| 필수(DE, GO/KEGG, ATAC) | `contrast_case`, `contrast_control` — 비교 설정값 그대로 |
-| 권장 | `dataset_id`(§10.5), `alias`, `experiment_condition`, `researcher`, `analysis_date`, `genome_build` |
+| 필수 | `dataset_type`, `file_path`, `organism`, `project_name` |
+| 필수(실험 단위 결과: DE, GO/KEGG, ATAC DA, Multi-Group·time-series·module) | `experiment_id`(§10.3) |
+| 필수(DE, GO/KEGG, ATAC DA) | `contrast_case`, `contrast_control` — 비교 설정값 그대로 |
+| 권장 | `dataset_id`(§10.5), `alias`, `experiment_condition`, `researcher`, `analysis_date`, `genome_build`. 실험 단위 결과에서 나온 다른 결과(예: ATAC DA의 chromVAR)에는 출발한 결과와 같은 `experiment_id`·contrast |
 | 있으면 | `timepoint`, `cell_type`, `tissue`, `source`, `accession`, `samples_case`/`samples_control`, `subjects_case`/`subjects_control`, `samples`/`subjects` |
 
-필드 형식은 §9.3과 같습니다. `dataset_type`은 `differential_expression`, `go_analysis`,
-`atac_seq`, `multi_group`과 별칭 `differential_accessibility`, `time_series`,
-`coexpression_module`만 씁니다. 앱이 받지 않는 결과(예: `cross_condition_go`)는 `datasets[]`가
-아니라 `unsupported_datasets[]`에 둡니다. 앱은 `datasets[]`만 읽습니다.
+필드 형식은 §9.3과 같습니다. `dataset_type`은 앱이 반입하는 유형(§9.3 허용값과 별칭, 예:
+`chromvar_diff_tf`, `expression_summary`)만 씁니다. Meta-analysis의 단위가 되는 것은 위 실험 단위
+결과뿐이라 `experiment_id`는 여기에만 필수입니다. 앱이 받지 않는 결과(예: `cross_condition_go`)는
+`datasets[]`가 아니라 `unsupported_datasets[]`에 둡니다. 앱은 `datasets[]`만 읽습니다.
 
 ### 10.3 `experiment_id`: 개체 기준
 
@@ -995,6 +998,10 @@ Meta-analysis는 `experiment_id`가 다른 결과를 서로 독립인 증거로 
   않는다고 확인될 때만 `<project_name>/<기준 control>`로 나눕니다. 확인할 수 없으면 나누지 않습니다.
   독립인 실험을 합치면 결합할 실험 수만 줄지만, 같은 개체를 나누면 유의성이 부풀려집니다.
 - 같은 표본을 다시 분석한 실행은 처음 실행의 `experiment_id`를 씁니다.
+- **여러 하위 실험에 걸친 결과**(예: 하위 실험 둘의 동물을 모두 쓴 Multi-Group·module 결과)는
+  하위 실험을 다시 합치지 않고 `project_name`을 씁니다. Meta-analysis는 DE(유전자)와 GO/KEGG(term)만
+  결합하고 Multi-Group·time-series·module 결과는 입력으로 받지 않으므로, 이 결과가 독립 증거로 세어지지
+  않습니다. `<project_name>`이 `<project_name>/<기준 control>`들을 포괄한다는 관계는 이름에 남습니다.
 
 ### 10.4 `organism`
 
@@ -1023,7 +1030,7 @@ dataset_id = str(uuid.uuid5(NS, f"{project_name}/{file_path}"))
 python check_manifest.py 2026-05-abc-mouse-rna   # OK: N datasets (종료 코드 0)
 ```
 
-- 빈 필수 필드, 허용되지 않는 `dataset_type`, 빈 contrast, `datasets/`에 없는 파일, 중복된
+- 빈 필수 필드(실험 단위 결과의 빈 `experiment_id` 포함), 앱이 모르는 `dataset_type`, 빈 contrast, `datasets/`에 없는 파일, 중복된
   `dataset_id`·`file_path`, 남아 있는 `metadata.json`을 한 줄씩 출력하고 종료 코드 1을 냅니다.
 - GO/KEGG가 출발한 DE와 같은 `experiment_id`·contrast인지, 개체 기준이 지켜졌는지는 보지 않으므로
   눈으로 확인합니다.
@@ -1044,6 +1051,7 @@ python check_manifest.py 2026-05-abc-mouse-rna   # OK: N datasets (종료 코드
 |------|------|
 | 2026-12-12 | 규약 요청. RNA-seq DE/GO 파이프라인 적용 |
 | 2026-12-13 | `experiment_id` 개체 기준, `organism` 의미, `source`·`accession`·표본/개체 ID 필드, `unsupported_datasets[]`, `metadata.json` 검사 추가. 실행 폴더명은 바꾸지 않고 `project_name`을 기준으로 함 |
+| 2026-12-13 | 점검이 앱이 반입하는 모든 유형을 받음(ATAC의 `chromvar_diff_tf` 등). `experiment_id`는 실험 단위 결과에만 필수. 여러 하위 실험에 걸친 결과는 `project_name` |
 
 ---
 

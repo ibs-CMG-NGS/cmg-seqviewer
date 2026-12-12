@@ -16,10 +16,22 @@ import json
 import sys
 from pathlib import Path
 
-TYPES = {"differential_expression", "go_analysis", "atac_seq", "multi_group",
-         "differential_accessibility", "time_series", "coexpression_module"}
+# Every dataset_type the app imports (RNA-seq, ATAC-seq and scRNA-seq results),
+# with the aliases it maps. Anything else would come in as an unknown type.
+TYPES = {
+    "differential_expression", "go_analysis", "atac_seq", "multi_group",
+    "multi_omics", "motif_enrichment", "tf_footprint", "chromvar_diff_tf",
+    "composition", "expression_summary", "expression_distribution",
+    "differential_accessibility", "time_series", "coexpression_module",
+    "cell_composition", "composition_analysis", "expression_atlas",
+    "cell_type_expression", "pseudobulk", "expression_pseudobulk", "cell_type_distribution",
+}
+# Results that make up an experiment, the unit Meta-analysis combines: they need
+# an experiment_id. Pairwise ones also need their contrast.
+EXPERIMENT = {"differential_expression", "go_analysis", "atac_seq", "multi_group",
+              "differential_accessibility", "time_series", "coexpression_module"}
 CONTRAST = {"differential_expression", "go_analysis", "atac_seq", "differential_accessibility"}
-REQUIRED = ["dataset_type", "file_path", "organism", "project_name", "experiment_id"]
+REQUIRED = ["dataset_type", "file_path", "organism", "project_name"]
 
 
 def check(run):
@@ -37,6 +49,8 @@ def check(run):
         for key in REQUIRED:
             if not it.get(key):
                 errors.append(f"{name}: {key} is empty")
+        if it.get("dataset_type") in EXPERIMENT and not it.get("experiment_id"):
+            errors.append(f"{name}: experiment_id is empty")
         if it.get("dataset_type") and it["dataset_type"] not in TYPES:
             errors.append(f"{name}: unknown dataset_type {it['dataset_type']!r}")
         if it.get("dataset_type") in CONTRAST and not (it.get("contrast_case") and it.get("contrast_control")):
