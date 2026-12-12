@@ -4,6 +4,8 @@
 - the database stays readable by older app versions (no new dataset_type on disk,
   recipe copy inside the parquet survives an older version rewriting metadata.json)
 - CLI ``meta … --save-db`` / ``meta recompute``, MCP schema_only withholding, GUI save
+- the recipe records each input's database file (rows, SHA-256), so a recomputation
+  that differs says whether an input file changed or the calculation did
 """
 import json
 from types import SimpleNamespace
@@ -30,8 +32,9 @@ def _put(db_dir, ds, experiment_id=""):
     return meta.dataset_id
 
 
-def _save_meta(db_dir, result, inputs, alias="stored meta"):
-    ds = mr.meta_dataset(result, inputs, name=alias)
+def _save_meta(db_dir, result, inputs, alias="stored meta", record_files=True):
+    fingerprint = DatabaseManager(database_dir=db_dir).input_fingerprint if record_files else None
+    ds = mr.meta_dataset(result, inputs, name=alias, fingerprint=fingerprint)
     meta = PreloadedDatasetMetadata(
         dataset_id="", alias=alias, original_filename=f"{alias}.parquet",
         dataset_type=DatasetType.META_ANALYSIS,
@@ -113,6 +116,11 @@ def test_compare_tables_reports_differences(gene_db):
     assert report["missing_columns"] == ["meta_i2"]
     assert "Different." in mr.describe_comparison(report)
     assert not mr.compare_tables(a, a.iloc[:-1])["identical"]
+    # a long list is cut in the message (the report keeps every column)
+    many = {"identical": False, "rows": [3, 3], "missing_columns": [], "extra_columns": [],
+            "mismatched_columns": {f"c{i}": 1 for i in range(mr.MAX_LISTED_COLUMNS + 2)}}
+    text = mr.describe_comparison(many)
+    assert text.endswith(f"c{mr.MAX_LISTED_COLUMNS - 1} (1) and 2 more.")
 
 
 def test_recompute_uses_recorded_experiment_id_and_says_so(gene_db):
@@ -146,6 +154,91 @@ def test_recompute_refuses_missing_or_file_inputs(gene_db):
     files = list(de_datasets().values())[:2]
     r = MetaAnalysisService().gene_meta(files, log2fc_min=0.5)
     assert mr.inputs_not_in_database(mr.build_recipe(r, files)) == ["DE_A", "DE_B"]
+
+
+# ── input files: why a recomputation differs ─────────────────────────────────
+
+def _input_file(gene_db, name):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    return manager._find_dataset_file(manager.get_metadata(gene_db.ids[name]).file_path)
+
+
+def _tamper_stored_table(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    path = manager._find_dataset_file(manager.get_metadata(gene_db.stored_id).file_path)
+    df = pd.read_parquet(path)
+    df.loc[0, "meta_fdr_stouffer"] = 0.123456
+    df.to_parquet(path)
+
+
+def _recheck(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    recipe = manager.get_metadata(gene_db.stored_id).analysis_recipe
+    result, _ = mr.recompute(recipe, manager.load_dataset)
+    report = mr.compare_tables(manager.load_dataset(gene_db.stored_id).dataframe, result.table)
+    changes = mr.input_changes(recipe, manager.input_fingerprint)
+    return report, changes, mr.describe_comparison(report, changes, recipe)
+
+
+def test_recipe_records_each_input_file(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    recipe = manager.get_metadata(gene_db.stored_id).analysis_recipe
+    for inp, ds in zip(recipe["inputs"], gene_db.inputs):
+        assert inp["n_rows"] == len(ds.dataframe)
+        assert len(inp["file_sha256"]) == 64
+        assert manager.input_fingerprint(inp["dataset_id"])["file_sha256"] == inp["file_sha256"]
+    report, changes, text = _recheck(gene_db)
+    assert report["identical"] and {c["status"] for c in changes} == {"same"}
+    assert mr.difference_cause(report, changes) is None
+    assert text.startswith("Identical") and "changed" not in text
+    assert manager.input_fingerprint("no-such-id") is None
+
+
+def test_same_inputs_but_a_different_table_points_at_the_calculation(gene_db):
+    _tamper_stored_table(gene_db)
+    report, changes, text = _recheck(gene_db)
+    assert not report["identical"]
+    assert mr.difference_cause(report, changes) == "calculation"
+    assert "input files are the same as when the result was saved" in text
+
+
+def test_a_changed_input_file_is_named_as_the_cause(gene_db):
+    path = _input_file(gene_db, "DE_C")
+    df = pd.read_parquet(path)
+    df["log2fc"] = -df["log2fc"]                  # the file under that ID was replaced
+    df.iloc[:-5].to_parquet(path)
+    report, changes, text = _recheck(gene_db)
+    by_name = {c["name"]: c for c in changes}
+    assert by_name["DE_C"]["status"] == "changed"
+    assert by_name["DE_C"]["rows_then"] - by_name["DE_C"]["rows_now"] == 5
+    assert {by_name[n]["status"] for n in ("DE_A", "DE_B", "DE_M")} == {"same"}
+    assert not report["identical"]
+    assert mr.difference_cause(report, changes) == "inputs"
+    assert "Cause: input files changed since the result was saved: DE_C (rows " in text
+
+
+def test_a_rewritten_input_with_the_same_content_still_matches(gene_db):
+    path = _input_file(gene_db, "DE_A")
+    pd.read_parquet(path).to_parquet(path, compression="gzip")   # same rows, other bytes
+    report, changes, text = _recheck(gene_db)
+    assert report["identical"]
+    assert "DE_A changed since the result was saved, but the result is the same" in text
+
+
+def test_a_recipe_without_file_records_cannot_tell_the_cause(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    stored_id = _save_meta(gene_db.db, gene_db.result, gene_db.inputs, alias="no record",
+                           record_files=False)
+    recipe = DatabaseManager(database_dir=gene_db.db).get_metadata(stored_id).analysis_recipe
+    assert not any("file_sha256" in i for i in recipe["inputs"])
+    changes = mr.input_changes(recipe, manager.input_fingerprint)
+    assert {c["status"] for c in changes} == {"unrecorded"}
+    different = {"identical": False, "rows": [1, 2], "missing_columns": [],
+                 "extra_columns": [], "mismatched_columns": {}}
+    assert mr.difference_cause(different, changes) == "unknown"
+    assert "cannot tell" in mr.describe_comparison(different, changes, recipe)
+    # without changes the text is the plain comparison (callers that do not check)
+    assert mr.describe_comparison(different) == "Different. Row count differs: stored 1, recomputed 2."
 
 
 # ── older app versions ────────────────────────────────────────────────────────
@@ -202,6 +295,8 @@ def test_cli_saves_and_recomputes(gene_db, capsys):
     assert cli.main(["meta", "recompute", saved, "--database-dir", db, "--json"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["identical"] is True and rep["n_inputs"] == 2 and rep["level"] == "gene"
+    assert rep["cause"] is None
+    assert [c["status"] for c in rep["input_changes"]] == ["same", "same"]
 
     # a stored table that no longer matches → exit 1; a non-meta dataset → exit 2
     manager = DatabaseManager(database_dir=gene_db.db)
@@ -210,7 +305,11 @@ def test_cli_saves_and_recomputes(gene_db, capsys):
     df.loc[0, "meta_fdr_stouffer"] = 0.123456
     df.to_parquet(path)
     assert cli.main(["meta", "recompute", saved, "--database-dir", db]) == 1
-    assert "Cells that differ: meta_fdr_stouffer (1)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Cells that differ: meta_fdr_stouffer (1)" in out
+    assert "input files are the same" in out
+    assert cli.main(["meta", "recompute", saved, "--database-dir", db, "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["cause"] == "calculation"
     assert cli.main(["meta", "recompute", gene_db.ids["DE_A"], "--database-dir", db]) == 2
 
 
@@ -276,6 +375,7 @@ def test_ctrl_i_on_a_meta_sheet_saves_the_result_with_its_recipe(window, gene_db
                 if m.alias == "saved from sheet")
     assert meta.dataset_type == DatasetType.META_ANALYSIS
     assert meta.analysis_recipe["inputs"][0]["dataset_id"] == gene_db.ids["DE_B"]
+    assert all(len(i["file_sha256"]) == 64 for i in meta.analysis_recipe["inputs"])
     manager = DatabaseManager(database_dir=gene_db.db)
     result, _ = mr.recompute(meta.analysis_recipe, manager.load_dataset)
     assert mr.compare_tables(manager.load_dataset(meta.dataset_id).dataframe,

@@ -309,18 +309,28 @@ be kept in the database like any dataset:
 
 The database stores the table **and its recipe**: the meta-analysis settings
 (thresholds, cross-species, which comparison represented each experiment), the
-input datasets (their database IDs, names and the Experiment ID each had at the
-time), the app version and the date. Its type is shown as `meta_analysis`, and
+input datasets (their database IDs, names, the Experiment ID each had at the
+time, and a record of each input's database file: its row count and checksum),
+the app version and the date. Its type is shown as `meta_analysis`, and
 **Sig. Genes** counts the rows with Stouffer FDR < 0.05.
 
 - **Opening it again**: load it from the Database Browser. A GO Terms result
  opens as a GO term comparison table, so the GO comparison plots work as they
  did on the original sheet.
 - **Recompute from Recipe…** (right-click the row): reloads the inputs from the
- database, runs the meta-analysis again with the stored settings and compares
- the new table with the stored one cell by cell. The message says
- **Identical** or lists what differs. Use this to check a result before you
- report it, or after the inputs were re-imported.
+ database **by the same IDs**, runs the meta-analysis again with the stored
+ settings and compares the new table with the stored one cell by cell. The
+ message says **Identical** or lists what differs, and then why: *input files
+ changed* (the file stored under an input's ID is no longer the one the result
+ was made from; rows before → now are shown), or *the inputs did not cause the
+ difference* (every input file is the same, so the app version — shown — or an
+ updated library gave different numbers). Use it to check a result before you
+ report it, or after updating the app.
+- **What it does not check**: importing the same data again (Ctrl+I or Import
+ Folder) creates a new database entry, or is skipped as a duplicate — it does
+ not replace the input the result was made from. Recompute still reads the old
+ entry (or reports it missing if you deleted it). To see the effect of new
+ input data, run the meta-analysis again on the new datasets and save that.
 - If an input's Experiment ID was changed after the result was saved, the
  recomputation uses the recorded one (so the experiment grouping is the same)
  and says so.
@@ -331,6 +341,7 @@ time), the app version and the date. Its type is shown as `meta_analysis`, and
  result as an `unknown`-type table. A copy of the recipe is kept inside the
  result file, so this version restores it even after an older version has
  rewritten the database's metadata file.
+- Recompute only compares: the stored result is not changed.
 - Command line: `meta genes|terms … --save-db <alias>` and
  `meta recompute <dataset_id>` (Section 19).
 

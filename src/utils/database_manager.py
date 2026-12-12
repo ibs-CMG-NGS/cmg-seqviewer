@@ -5,6 +5,7 @@ Database Manager for Pre-loaded Datasets
 메타데이터와 함께 관리하는 시스템입니다.
 """
 
+import hashlib
 import json
 import logging
 import shutil
@@ -1464,6 +1465,27 @@ class DatabaseManager:
             if metadata.analysis_recipe:
                 dataset.metadata['analysis_recipe'] = dict(metadata.analysis_recipe)
         return dataset
+
+    def input_fingerprint(self, dataset_id: str) -> Optional[Dict[str, Any]]:
+        """저장 파일의 행 수와 SHA-256 (meta recipe의 입력 기록 — 다시 계산할 때 입력 파일이
+        저장 당시와 같은지 판정한다). 데이터셋이나 파일이 없으면 None."""
+        metadata = self.get_metadata(dataset_id)
+        if metadata is None:
+            return None
+        path = self._find_dataset_file(metadata.file_path)
+        if not path or not path.exists():
+            return None
+        digest = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                digest.update(chunk)
+        n_rows: Optional[int] = None
+        try:
+            import pyarrow.parquet as pq
+            n_rows = int(pq.ParquetFile(path).metadata.num_rows)
+        except Exception:  # noqa: BLE001 — not a parquet file: the checksum still decides
+            n_rows = None
+        return {"n_rows": n_rows, "file_sha256": digest.hexdigest()}
 
     def _load_dataset_impl(self, dataset_id: str) -> Optional[Dataset]:
         """

@@ -2067,11 +2067,13 @@ class MainWindow(QMainWindow):
         if idx >= 0:
             # File → Import Current Dataset to Database (Ctrl+I) saves this sheet with
             # its recipe (P5b). The recipe is taken now: inputs' DB IDs/experiment_id
-            # as they were when computed.
+            # and their database files (rows, checksum) as they were when computed.
             from services.meta_recipe import build_recipe
+            db = getattr(self, 'db_manager', None)
             if idx in self.tab_data:
                 self.tab_data[idx]['meta_result'] = result
-                self.tab_data[idx]['analysis_recipe'] = build_recipe(result, datasets)
+                self.tab_data[idx]['analysis_recipe'] = build_recipe(
+                    result, datasets, db.input_fingerprint if db is not None else None)
             self.data_tabs.setCurrentIndex(idx)
 
     def _replay_dataset_sheets(self, loaded_ds_name, sheets):

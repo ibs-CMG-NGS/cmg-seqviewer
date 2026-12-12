@@ -2,10 +2,12 @@
 
 A meta-analysis result saved to the database (``DatasetType.META_ANALYSIS``)
 carries an ``analysis_recipe``: the parameters, the input datasets (database
-IDs, names and the ``experiment_id`` each had at the time), the representative
+IDs, names, the ``experiment_id`` each had at the time and, when the inputs come
+from the database, their file's row count and SHA-256), the representative
 comparisons and the app version. :func:`recompute` loads the inputs by ID and
 reruns :class:`MetaAnalysisService`; :func:`compare_tables` checks the rerun
-against the stored table.
+against the stored table and :func:`input_changes` tells whether a difference
+comes from changed input files or from the calculation itself.
 
 Qt-free: used by the GUI (database browser), the CLI (``meta recompute``) and
 tests.
@@ -29,6 +31,10 @@ GENE_PARAMS = ("log2fc_min", "adj_pvalue_max", "common_only", "include_unique",
                "cross_species", "meta_stats")
 TERM_PARAMS = ("term_ids", "meta_stats", "include_truncated")
 
+#: ``fingerprint(dataset_id)`` → ``{"n_rows", "file_sha256"}`` or None
+#: (``DatabaseManager.input_fingerprint``)
+Fingerprint = Callable[[str], Optional[Dict[str, Any]]]
+
 
 class MetaRecipeError(Exception):
     """The recipe cannot be recomputed (missing inputs, unknown version…)."""
@@ -38,11 +44,23 @@ def is_meta_recipe(recipe: Optional[Dict[str, Any]]) -> bool:
     return bool(recipe) and recipe.get("kind") == META_RECIPE_KIND
 
 
-def build_recipe(result, datasets: Sequence[Dataset]) -> Dict[str, Any]:
+def _fingerprint_of(fingerprint: Optional[Fingerprint], dataset_id: str) -> Optional[Dict[str, Any]]:
+    if fingerprint is None or not dataset_id:
+        return None
+    try:
+        return fingerprint(dataset_id) or None
+    except Exception:  # noqa: BLE001 — an unreadable file is reported as "missing"
+        return None
+
+
+def build_recipe(result, datasets: Sequence[Dataset],
+                 fingerprint: Optional[Fingerprint] = None) -> Dict[str, Any]:
     """Recipe for ``result`` (a :class:`MetaResult`) computed from ``datasets``.
 
     ``datasets`` must be the inputs in the order they were passed to the
     service — column order and the default representative depend on it.
+    ``fingerprint`` (``DatabaseManager.input_fingerprint``) records each
+    database input's file (row count, SHA-256) for :func:`input_changes`.
     """
     src = dict(result.recipe or {})
     keys = TERM_PARAMS if result.kind == "term" else GENE_PARAMS
@@ -52,12 +70,17 @@ def build_recipe(result, datasets: Sequence[Dataset]) -> Dict[str, Any]:
     inputs = []
     for ds in datasets:
         md = ds.metadata or {}
-        inputs.append({
+        entry = {
             "name": ds.name,
             "dataset_id": str(md.get("dataset_id") or ""),
             "experiment_id": str(md.get("experiment_id") or ""),
             "dataset_type": ds.dataset_type.value,
-        })
+        }
+        fp = _fingerprint_of(fingerprint, entry["dataset_id"])
+        if fp and fp.get("file_sha256"):
+            entry["n_rows"] = fp.get("n_rows")
+            entry["file_sha256"] = str(fp["file_sha256"])
+        inputs.append(entry)
     try:
         from version import __version__ as app_version
     except Exception:  # pragma: no cover - version module always present in the app
@@ -85,12 +108,13 @@ def inputs_not_in_database(recipe: Dict[str, Any]) -> List[str]:
 
 
 def meta_dataset(result, datasets: Sequence[Dataset] = (), name: Optional[str] = None,
-                 recipe: Optional[Dict[str, Any]] = None) -> Dataset:
+                 recipe: Optional[Dict[str, Any]] = None,
+                 fingerprint: Optional[Fingerprint] = None) -> Dataset:
     """A :class:`MetaResult` as a ``META_ANALYSIS`` dataset ready for
     ``DatabaseManager.import_dataset`` (the recipe rides in
     ``metadata["analysis_recipe"]``). Pass ``recipe`` when it was built
     earlier (at compute time), else it is built from ``datasets``."""
-    recipe = dict(recipe) if recipe else build_recipe(result, datasets)
+    recipe = dict(recipe) if recipe else build_recipe(result, datasets, fingerprint)
     organisms = {str((ds.metadata or {}).get("organism") or "").strip() for ds in datasets}
     metadata: Dict[str, Any] = {
         "analysis_recipe": recipe,
@@ -210,6 +234,93 @@ def recompute(recipe: Dict[str, Any], load: Callable[[str], Optional[Dataset]],
     return result, notes
 
 
+# ------------------------------------------------------------- input check
+
+def input_changes(recipe: Dict[str, Any], fingerprint: Fingerprint) -> List[Dict[str, Any]]:
+    """Each input's database file now against the record in the recipe.
+
+    ``status``: ``"same"`` (same file), ``"changed"`` (the file under that ID is
+    different), ``"missing"`` (no longer in the database), ``"unrecorded"``
+    (the recipe has no file record: saved from a file input or before this
+    check existed). Rows are ``rows_then`` / ``rows_now`` (None if unknown).
+    """
+    out: List[Dict[str, Any]] = []
+    for inp in recipe.get("inputs") or []:
+        dataset_id = str(inp.get("dataset_id") or "")
+        now = _fingerprint_of(fingerprint, dataset_id)
+        recorded = str(inp.get("file_sha256") or "")
+        if not recorded:
+            status = "unrecorded"
+        elif now is None:
+            status = "missing"
+        elif str(now.get("file_sha256") or "") == recorded:
+            status = "same"
+        else:
+            status = "changed"
+        out.append({"name": str(inp.get("name") or ""), "dataset_id": dataset_id,
+                    "status": status, "rows_then": inp.get("n_rows"),
+                    "rows_now": (now or {}).get("n_rows")})
+    return out
+
+
+def difference_cause(report: Dict[str, Any], changes: Sequence[Dict[str, Any]]) -> Optional[str]:
+    """Why a recomputation differs: ``"inputs"`` (an input file changed),
+    ``"calculation"`` (every input file is the same: the app or a library gave
+    different numbers, or the stored table was edited), ``"unknown"`` (some inputs have no file record);
+    None when the tables are identical."""
+    if report.get("identical"):
+        return None
+    statuses = {c.get("status") for c in changes}
+    if statuses & {"changed", "missing"}:
+        return "inputs"
+    if changes and statuses == {"same"}:
+        return "calculation"
+    return "unknown"
+
+
+def _current_app_version() -> str:
+    try:
+        from version import __version__
+        return str(__version__)
+    except Exception:  # pragma: no cover - version module always present in the app
+        return ""
+
+
+def _rows_text(change: Dict[str, Any]) -> str:
+    then, now = change.get("rows_then"), change.get("rows_now")
+    if then is None or now is None or then == now:
+        return ""
+    return f" (rows {then} → {now})"
+
+
+def _explain(report: Dict[str, Any], changes: Sequence[Dict[str, Any]],
+             recipe: Optional[Dict[str, Any]]) -> str:
+    changed = [c for c in changes if c.get("status") == "changed"]
+    if report.get("identical"):
+        if not changed:
+            return ""
+        return ("The files of " + ", ".join(c["name"] for c in changed)
+                + " changed since the result was saved, but the result is the same.")
+    cause = difference_cause(report, changes)
+    if cause == "inputs":
+        return ("Cause: input files changed since the result was saved: "
+                + ", ".join(c["name"] + _rows_text(c) for c in changed)
+                + ". The recomputation used the current files.")
+    if cause == "calculation":
+        then = str((recipe or {}).get("app_version") or "")
+        now = _current_app_version()
+        if then and now and then != now:
+            where = (f"It was saved with app {then} and recomputed with {now}, so a "
+                     "change in the calculation between versions is the likely cause.")
+        else:
+            where = (f"The app version is the same ({now or then}); an updated library "
+                     "(such as SciPy or pandas) or an edited stored table can explain it.")
+        return ("The input files are the same as when the result was saved, so the "
+                "inputs did not cause the difference. " + where)
+    return ("Some inputs have no file record in the recipe, so it cannot tell whether "
+            "the inputs or the calculation changed.")
+
+
 # -------------------------------------------------------------------- compare
 
 def _is_numeric(s: pd.Series) -> bool:
@@ -268,23 +379,42 @@ def compare_tables(stored: pd.DataFrame, recomputed: pd.DataFrame,
     return report
 
 
-def describe_comparison(report: Dict[str, Any]) -> str:
-    """One readable paragraph for a :func:`compare_tables` report."""
+#: column names listed in a "Different" message (the report keeps them all)
+MAX_LISTED_COLUMNS = 8
+
+
+def _listed(names: Sequence[str]) -> str:
+    shown = ", ".join(names[:MAX_LISTED_COLUMNS])
+    more = len(names) - MAX_LISTED_COLUMNS
+    return shown + (f" and {more} more" if more > 0 else "")
+
+
+def describe_comparison(report: Dict[str, Any],
+                        changes: Optional[Sequence[Dict[str, Any]]] = None,
+                        recipe: Optional[Dict[str, Any]] = None) -> str:
+    """Readable text for a :func:`compare_tables` report; with ``changes``
+    (:func:`input_changes`) it also says why a result differs — right after
+    "Different.", before the details, so the cause is read first."""
+    why = _explain(report, changes, recipe) if changes is not None else ""
     if report.get("identical"):
         return (f"Identical: {report['rows'][0]} rows; every cell matches "
-                f"(largest numeric difference {report.get('max_abs_diff', 0.0):.3g}).")
+                f"(largest numeric difference {report.get('max_abs_diff', 0.0):.3g})."
+                + ("\n" + why if why else ""))
     lines = []
     a, b = report["rows"]
     if a != b:
         lines.append(f"Row count differs: stored {a}, recomputed {b}.")
     if report["missing_columns"]:
-        lines.append("Columns only in the stored table: " + ", ".join(report["missing_columns"]))
+        lines.append("Columns only in the stored table: "
+                     + _listed(list(report["missing_columns"])) + ".")
     if report["extra_columns"]:
-        lines.append("Columns only in the recomputed table: " + ", ".join(report["extra_columns"]))
+        lines.append("Columns only in the recomputed table: "
+                     + _listed(list(report["extra_columns"])) + ".")
     if report["mismatched_columns"]:
-        lines.append("Cells that differ: " + ", ".join(
-            f"{c} ({n})" for c, n in report["mismatched_columns"].items()))
-    return "Different. " + " ".join(lines)
+        lines.append("Cells that differ: " + _listed(
+            [f"{c} ({n})" for c, n in report["mismatched_columns"].items()]) + ".")
+    details = " ".join(lines)
+    return f"Different. {why}\n{details}" if why else f"Different. {details}"
 
 
 def describe_recipe(recipe: Dict[str, Any]) -> str:
