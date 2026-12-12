@@ -1190,9 +1190,12 @@ Enrichment Analysis — Meta-signature enrichment</strong>.</p>
 Term Comparison and the visualization menus treat them identically. See
 <strong>7. GO Term Comparison</strong>.</p>
 <h2 id="2410-will-my-enrichment-results-survive-a-project-saveload">24.10 Will my enrichment results survive a project save/load?<a class="headerlink" href="#2410-will-my-enrichment-results-survive-a-project-saveload" title="Permanent link">&para;</a></h2>
-<p>Result rows are saved like other GO_ANALYSIS datasets; the request itself is
-preserved in the dataset metadata as <code>enrichment_recipe</code>. <strong>Auto re-run on
-load is a v1 non-goal</strong> — export the table for long-term storage. See
+<p>The result table is saved like other GO_ANALYSIS datasets and opens again
+with the project. The request that produced it (<code>enrichment_recipe</code>: genes,
+libraries, engine, background) is kept only while the app is open — it is not
+saved in the project or the database, and the result is not re-run when the
+project opens. Export the table for long-term storage; the CLI's
+<code>enrichment --json</code> output also records the request. See
 <strong>6. GO/KEGG Enrichment Analysis — Cache &amp; reproducibility</strong> and
 <strong>17. Project Save/Load</strong>.</p>
 <h2 id="2411-the-in-app-help-how-is-it-maintained">24.11 The in-app help — how is it maintained?<a class="headerlink" href="#2411-the-in-app-help-how-is-it-maintained" title="Permanent link">&para;</a></h2>

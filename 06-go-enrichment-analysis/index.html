@@ -1161,9 +1161,12 @@ with that sheet's genes filled in.</p>
 <ul>
 <li>First run downloads <code>go-basic.obo</code>, <code>gene2go</code>, <code>gene_info</code>, and GMT snapshots into
  the AppData cache (<code>HTTPS_PROXY</code> respected, sha256-verified, TTL auto-refresh).</li>
-<li>Every result's metadata keeps an <code>enrichment_recipe</code> (serialized request) so the
- same analysis can be re-run or audited; <strong>auto re-run on load is a v1 non-goal</strong> —
- export the table for long-term storage.</li>
+<li>While the app is open, every result's metadata keeps an <code>enrichment_recipe</code>
+ (the serialized request: genes, libraries, engine, background); the CLI's
+ <code>enrichment --json</code> output includes it too. It is <strong>not</strong> kept when the result
+ is saved to the database or a project, and there is no re-run from it —
+ export the table (and the CLI JSON if you need the request) for long-term
+ storage.</li>
 </ul>
 <p><strong>Annotation snapshot pinning (reproducibility)</strong> — GO p-values depend on the
 date of the <code>gene2go</code>/GMT annotation snapshot, so results shift when the cache
