@@ -24,7 +24,14 @@ class DatasetType(Enum):
     COMPOSITION = "composition"
     EXPRESSION_SUMMARY = "expression_summary"
     EXPRESSION_DISTRIBUTION = "expression_distribution"
+    # 저장된 meta-analysis 결과 (gene/term 수준 표 + 재계산 recipe). 디스크에는 예전 버전도
+    # 읽을 수 있도록 "unknown" + analysis_recipe.kind 로 쓴다 (PreloadedDatasetMetadata 참고).
+    META_ANALYSIS = "meta_analysis"
     UNKNOWN = "unknown"
+
+
+#: analysis_recipe["kind"] marking a stored meta-analysis result (see META_ANALYSIS)
+META_RECIPE_KIND = "meta_analysis"
 
 
 # 외부 분석 파이프라인(R 스크립트 등)이 metadata.json / seqviewer_manifest.json에 쓰는
@@ -503,6 +510,10 @@ class PreloadedDatasetMetadata:
 
     # Expression summary 전용 (wide/long layout, companion files, normalization 등)
     expression_schema: Dict[str, Any] = field(default_factory=dict)
+    # 저장된 분석 결과를 다시 계산하는 recipe (meta_analysis: 입력 dataset_id·파라미터·버전).
+    analysis_recipe: Dict[str, Any] = field(default_factory=dict)
+    # 이 버전이 모르는 dataset_type 문자열 (새 버전이 쓴 DB) — UNKNOWN으로 읽되 저장 때 그대로 되돌린다.
+    raw_dataset_type: str = ""
 
     # Expression distribution 전용 (pseudobulk/quantile layout, sample/condition, companions)
     distribution_schema: Dict[str, Any] = field(default_factory=dict)
@@ -539,17 +550,49 @@ class PreloadedDatasetMetadata:
             'peak_caller': self.peak_caller,
             'expression_schema': self.expression_schema,
             'distribution_schema': self.distribution_schema,
+            'analysis_recipe': self.analysis_recipe,
         }
+
+    def to_disk_dict(self) -> Dict[str, Any]:
+        """metadata.json에 쓸 형태 — 예전 버전 앱도 읽을 수 있게 한다.
+
+        예전 버전은 모르는 dataset_type 하나 때문에 metadata.json 전체를 못 읽으므로
+        (공유 DB가 통째로 비어 보이고, 그 상태에서 저장하면 덮어쓴다) META_ANALYSIS는
+        "unknown"으로 쓰고 analysis_recipe.kind 로 구분한다. 이 버전이 모르는 유형은
+        읽은 문자열 그대로 되돌린다.
+        """
+        out = self.to_dict()
+        if self.dataset_type == DatasetType.META_ANALYSIS:
+            out['dataset_type'] = DatasetType.UNKNOWN.value
+            recipe = dict(self.analysis_recipe or {})
+            recipe['kind'] = META_RECIPE_KIND
+            out['analysis_recipe'] = recipe
+        elif self.dataset_type == DatasetType.UNKNOWN and self.raw_dataset_type:
+            out['dataset_type'] = self.raw_dataset_type
+        if not out.get('analysis_recipe'):
+            out.pop('analysis_recipe', None)
+        return out
     
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> 'PreloadedDatasetMetadata':
         """딕셔너리에서 생성"""
         raw_type = data['dataset_type']
+        recipe = data.get('analysis_recipe') or {}
+        unknown_raw = ""
+        try:
+            dataset_type = DatasetType(DATASET_TYPE_ALIASES.get(raw_type, raw_type))
+        except ValueError:
+            # 새 버전이 쓴 유형: 읽기는 UNKNOWN, 저장할 때 원래 문자열을 되돌린다
+            dataset_type, unknown_raw = DatasetType.UNKNOWN, str(raw_type)
+        if dataset_type == DatasetType.UNKNOWN and recipe.get('kind') == META_RECIPE_KIND:
+            dataset_type = DatasetType.META_ANALYSIS
         return PreloadedDatasetMetadata(
             dataset_id=data['dataset_id'],
             alias=data['alias'],
             original_filename=data['original_filename'],
-            dataset_type=DatasetType(DATASET_TYPE_ALIASES.get(raw_type, raw_type)),
+            dataset_type=dataset_type,
+            raw_dataset_type=unknown_raw,
+            analysis_recipe=dict(recipe),
             experiment_condition=data.get('experiment_condition', ''),
             cell_type=data.get('cell_type', ''),
             organism=data.get('organism', ''),

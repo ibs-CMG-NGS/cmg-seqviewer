@@ -282,12 +282,33 @@ class MCPToolService:
             # database-loaded datasets carry project / experiment labels (P3)
             for key in self._DB_IDENTIFYING_FIELDS:
                 summary.pop(key, None)
+            self._withhold_input_names(summary)
         info["metadata"] = self._redact_paths(summary)
         info.update(self._base())
         info["handle"] = handle
         return info
 
     _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name", "experiment_id")
+
+    @staticmethod
+    def _withhold_input_names(meta: dict) -> None:
+        """schema_only: a stored meta result names its input datasets (P5b) —
+        keep only counts."""
+        recipe = meta.get("analysis_recipe")
+        if isinstance(recipe, dict) and recipe:
+            meta["analysis_recipe"] = {
+                "kind": recipe.get("kind"), "level": recipe.get("level"),
+                "recipe_version": recipe.get("recipe_version"),
+                "n_inputs": len(recipe.get("inputs") or []),
+                "params": {k: v for k, v in (recipe.get("params") or {}).items()
+                           if k != "term_ids"},
+            }
+        for key in ("dataset_names", "safe_names"):
+            if key in meta:
+                meta[key] = len(meta[key] or [])
+        if isinstance(meta.get("meta_recipe"), dict):
+            meta["meta_recipe"] = {k: v for k, v in meta["meta_recipe"].items()
+                                   if k != "representatives"}
 
     def _require_database(self) -> DatabaseService:
         if not self.policy.allow_database:
@@ -315,6 +336,7 @@ class MCPToolService:
         if self.policy.data_policy == "schema_only":
             for key in self._DB_IDENTIFYING_FIELDS:
                 out.pop(key, None)
+            self._withhold_input_names(out)
         return self._redact_paths(out)
 
     # ── Tools ────────────────────────────────────────────────────────────
@@ -722,6 +744,88 @@ class MCPToolService:
         return out
 
     @_tool_error
+    def list_modules(self, handle: str, module_column: Optional[str] = None) -> dict:
+        """Module list of a Multi-Group handle (GUI: Enrichment → Multi-Group →
+        Open Module List). Sizes and patterns are aggregate; top genes need preview."""
+        from services import module_service as ms
+        dataset = self.registry.get(handle)
+        column = module_column or ms.module_column(dataset.dataframe)
+        table = ms.module_summary(dataset, column)
+        if column is None or table.empty:
+            raise ToolError("NO_MODULES", "This dataset has no module / cluster column.",
+                            "Pass module_column=..., or use run_enrichment_modules(mode='significant').")
+        out = self._base()
+        out.update({"handle": handle, "module_column": column, "n_modules": int(len(table))})
+        if self.policy.data_policy != "schema_only":
+            if self.policy.data_policy != "preview":
+                table = table.drop(columns=["top_genes"], errors="ignore")
+            out["modules"] = json.loads(table.to_json(orient="records"))
+        self._audit("list_modules", handle, out)
+        return out
+
+    @_tool_error
+    def run_enrichment_modules(
+        self,
+        handle: str,
+        mode: str = "modules",
+        modules: Optional[list[str]] = None,
+        module_column: Optional[str] = None,
+        sig_max: float = 0.05,
+        dataset_background: bool = True,
+        organism: str = "human",
+        libraries: Optional[list[str]] = None,
+        engine: str = "auto",
+        one_sided: bool = False,
+        top_n: int = 20,
+        include_table: bool = False,
+    ) -> dict:
+        """GO/KEGG ORA per module (mode='modules') or on the padj-passing genes
+        (mode='significant') of a Multi-Group handle; background = the dataset's
+        genes unless dataset_background=false (same as the GUI Multi-Group tab)."""
+        from services import module_service as ms
+        self._check_enrichment_policy(include_table)
+        dataset = self.registry.get(handle)
+        if mode == "modules":
+            column = module_column or ms.module_column(dataset.dataframe)
+            sets = ms.module_gene_sets(dataset, column)
+            if not sets:
+                raise ToolError("NO_MODULES", "This dataset has no module / cluster column.",
+                                "Use mode='significant', or pass module_column.")
+            wanted = [str(m) for m in (modules or [])]
+            unknown = [m for m in wanted if m not in sets]
+            if unknown:
+                raise ToolError("UNKNOWN_MODULE", f"Unknown module(s): {', '.join(unknown)}",
+                                f"Available: {', '.join(sets)}")
+            gene_sets = ({m: sets[m] for m in wanted} if wanted else
+                         {m: g for m, g in sets.items() if not ms.is_unassigned(m)})
+            label, info = "Module", {"input": "modules", "module_column": column}
+        elif mode == "significant":
+            column = ms.significance_column(dataset.dataframe)
+            genes = ms.significant_genes(dataset, sig_max, column)
+            if not genes:
+                raise ToolError("NO_INPUT_GENES", f"No gene has {column} <= {sig_max:g}.")
+            gene_sets = {f"{column} ≤ {sig_max:g}": genes}
+            label, info = "Significant", {"input": "significant",
+                                          "significance_column": column, "cutoff": sig_max}
+        else:
+            raise ToolError("BAD_MODE", f"Unknown mode: {mode}", "Use 'modules' or 'significant'.")
+        background = ms.dataset_genes(dataset) if dataset_background else None
+        try:
+            result = ms.run_set_enrichment(
+                gene_sets, dataset_name=dataset.name, organism=organism,
+                libraries=libraries or None, engine=engine, background=background,
+                one_sided=one_sided, label=label, service=self.enrichment,
+                extra_metadata={"source_dataset": dataset.name, **info})
+        except ms.SetEnrichmentError as exc:
+            raise ToolError("NO_INPUT_GENES", str(exc)) from exc
+        out = self._enrichment_response(result, top_n, include_table, {
+            "mode": mode, "organism": organism, "engine_requested": engine,
+            "sets": result.metadata["set_enrichment"]["sets"],
+        })
+        self._audit("run_enrichment_modules", handle, out)
+        return out
+
+    @_tool_error
     def run_enrichment_paste(
         self,
         gene_list: list[str],
@@ -1087,6 +1191,8 @@ TOOL_DESCRIPTIONS = {
     "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",
     "run_enrichment_paste": "Run GO/KEGG ORA on a pasted gene list; network + aggregate/preview policy. Returns result_handle.",
+    "list_modules": "Module list of a Multi-Group handle (co-expression / clustering / time-series result): module, size, pattern (sample group where the module's mean z-score is highest/lowest), mean z per group. Sizes/patterns need aggregate; top genes need preview.",
+    "run_enrichment_modules": "GO/KEGG ORA once per module of a Multi-Group handle (mode='modules', grey/0 left out unless listed) or on its padj-passing genes (mode='significant'); background = the dataset's genes (local GO engine, no KEGG) unless dataset_background=false. Each module's rows have module and gene_set='Module N'. Network + aggregate/preview policy. Returns result_handle.",
     "run_enrichment_meta": "Run GO/KEGG ORA or GSEA prerank on a meta-signature handle; network + aggregate/preview policy. Returns result_handle.",
     "search_genes": "Search gene_id/gene_name by substring on an expression_summary handle.",
     "expression_lookup": "Gene x cell-type expression values for an expression_summary handle; aggregate/preview policy.",

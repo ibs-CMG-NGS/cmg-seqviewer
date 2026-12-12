@@ -1853,6 +1853,9 @@ class MainWindow(QMainWindow):
         if comparison_type == 'link':
             self._run_link(dict(recipe.get('link_params') or {}), quiet=True)
             return
+        if comparison_type == 'module_list':
+            self.open_module_list(names[0], recipe.get('module_column'))
+            return
         compare_params = recipe.get('compare_params')
         if comparison_type in ('statistics', 'go_term') and recipe and 'meta_stats' not in recipe:
             # 예전 프로젝트: Statistics/GO Term 비교가 meta 컬럼을 함께 만들던 시절의 시트.
@@ -1860,6 +1863,35 @@ class MainWindow(QMainWindow):
             self._run_meta_analysis(names, self._legacy_meta_params(comparison_type))
             return
         self._perform_basic_comparison(names, comparison_type, compare_params)
+
+    def open_module_list(self, dataset_name: str, column: Optional[str] = None):
+        """'Modules: …' 시트 — Multi-Group 결과의 module 목록 (크기·대표 패턴, P5b).
+
+        GO/KEGG Enrichment → Multi-Group 탭의 "Open as Sheet"가 부른다. 프로젝트 저장 시
+        recipe(module_list)로 다시 만든다."""
+        from services.module_service import module_column, module_summary
+        ds = self.presenter.datasets.get(dataset_name)
+        if ds is None or ds.dataframe is None:
+            return None
+        column = column or module_column(ds.dataframe)
+        table_df = module_summary(ds, column)
+        if column is None or table_df.empty:
+            QMessageBox.information(self, "Module List",
+                                    f"'{dataset_name}' has no module / cluster column.")
+            return None
+        self._pending_sheet_recipe = {
+            'kind': 'comparison', 'dataset_names': [dataset_name],
+            'comparison_type': 'module_list', 'module_column': column,
+        }
+        try:
+            table = self._create_data_tab(f"Modules: {dataset_name}", sheet_type='comparison')
+            self.populate_table(table, table_df)
+        finally:
+            self._pending_sheet_recipe = None
+        idx = self.data_tabs.indexOf(table)
+        if idx >= 0:
+            self.data_tabs.setCurrentIndex(idx)
+        return table
 
     def _legacy_meta_params(self, comparison_type):
         from services.meta_analysis_service import MetaAnalysisService
@@ -2033,6 +2065,13 @@ class MainWindow(QMainWindow):
             self._pending_sheet_recipe = None
         idx = self.data_tabs.indexOf(table)
         if idx >= 0:
+            # File → Import Current Dataset to Database (Ctrl+I) saves this sheet with
+            # its recipe (P5b). The recipe is taken now: inputs' DB IDs/experiment_id
+            # as they were when computed.
+            from services.meta_recipe import build_recipe
+            if idx in self.tab_data:
+                self.tab_data[idx]['meta_result'] = result
+                self.tab_data[idx]['analysis_recipe'] = build_recipe(result, datasets)
             self.data_tabs.setCurrentIndex(idx)
 
     def _replay_dataset_sheets(self, loaded_ds_name, sheets):
@@ -4451,7 +4490,7 @@ class MainWindow(QMainWindow):
             if source == "database":
                 db_id = ds_spec.get("db_dataset_id", "")
                 try:
-                    dataset = self.db_manager.load_dataset(db_id or ds_name)
+                    dataset = self._load_db_dataset(db_id or ds_name)
                     if dataset is None:
                         raise ValueError(f"Not found in database: {db_id or ds_name}")
                     unique_name = self.dataset_manager._generate_unique_name(ds_name)
@@ -4486,7 +4525,7 @@ class MainWindow(QMainWindow):
                     if db_meta:
                         # DB fallback 성공 → database 소스로 처리
                         try:
-                            dataset = self.db_manager.load_dataset(db_meta.dataset_id)
+                            dataset = self._load_db_dataset(db_meta.dataset_id)
                             if dataset is None:
                                 raise ValueError(f"DB load returned None for {db_meta.dataset_id}")
                             unique_name = self.dataset_manager._generate_unique_name(ds_name)
@@ -4698,7 +4737,7 @@ class MainWindow(QMainWindow):
             # 데이터셋 로드
             first_dataset = None
             for dataset_id in dataset_ids:
-                dataset = self.db_manager.load_dataset(dataset_id)
+                dataset = self._load_db_dataset(dataset_id)
                 if dataset and dataset.dataframe is not None:
                     # 고유 이름 생성 및 추가
                     unique_name = self.dataset_manager._generate_unique_name(dataset.name)
@@ -4763,8 +4802,58 @@ class MainWindow(QMainWindow):
                 f"Failed to load datasets from database:\n\n{str(e)}"
             )
     
+    def _load_db_dataset(self, dataset_id: str):
+        """DatabaseManager.load_dataset + 저장된 meta 결과는 앱에서 여는 형태로 (P5b)."""
+        dataset = self.db_manager.load_dataset(dataset_id)
+        if dataset is not None:
+            from services.meta_recipe import stored_view
+            dataset = stored_view(dataset)
+        return dataset
+
+    def _import_meta_sheet(self, td: dict):
+        """'Meta-analysis: …' 시트를 recipe와 함께 META_ANALYSIS 데이터셋으로 저장."""
+        from services.meta_recipe import inputs_not_in_database, meta_dataset
+        recipe = td.get('analysis_recipe') or {}
+        not_in_db = inputs_not_in_database(recipe)
+        if not_in_db:
+            reply = QMessageBox.question(
+                self, "Save Meta-analysis Result",
+                f"{len(not_in_db)} of the input datasets were opened from files, not from "
+                "the database:\n  " + "\n  ".join(not_in_db[:8])
+                + ("\n  …" if len(not_in_db) > 8 else "")
+                + "\n\nThe result and its settings can be saved, but it cannot be "
+                "recomputed from the database later (Database Browser → Recompute from "
+                "Recipe). Import those inputs to the database first to make it "
+                "reproducible.\n\nSave anyway?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+        dataset = meta_dataset(td['meta_result'], recipe=recipe)
+        from gui.dataset_import_dialog import DatasetImportDialog
+        dialog = DatasetImportDialog(dataset, self.db_manager, self)
+        dialog.import_completed.connect(self._on_dataset_imported)
+        dialog.exec()
+
     def _on_import_to_database(self):
-        """현재 데이터셋을 데이터베이스로 임포트"""
+        """현재 데이터셋을 데이터베이스로 임포트.
+
+        현재 시트가 meta-analysis 결과면 그 결과를 recipe와 함께 저장한다. 데이터셋이 아닌
+        다른 교차 데이터셋 시트(Compare·Linked·Modules)에서는 엉뚱한 데이터셋을 저장하지
+        않도록 막는다.
+        """
+        td = self.tab_data.get(self.data_tabs.currentIndex()) or {}
+        if td.get('meta_result') is not None:
+            self._import_meta_sheet(td)
+            return
+        if td.get('sheet_type') == 'comparison' and not td.get('parent_dataset'):
+            QMessageBox.information(
+                self, "Import to Database",
+                "This sheet is a cross-dataset result, not a dataset, so it cannot be "
+                "imported to the database.\n\n"
+                "Meta-analysis sheets (Analysis → Meta-analysis) can be saved; to save a "
+                "dataset, switch to one of its sheets first.")
+            return
         if not self.presenter.current_dataset:
             QMessageBox.warning(
                 self,

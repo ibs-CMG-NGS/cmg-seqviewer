@@ -1,12 +1,13 @@
 # 6. GO/KEGG Enrichment Analysis
 
-Extracts DEGs from a loaded DE dataset (or a pasted gene list, or a
-Meta-analysis: Genes sheet) and runs on-the-fly GO (BP/CC/MF) and KEGG
-pathway enrichment.
+Extracts DEGs from a loaded DE dataset (or a pasted gene list, a
+Meta-analysis: Genes sheet, or the modules of a Multi-Group result) and runs
+on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.
 
 1. Prepare a DE dataset (or the current Meta-analysis: Genes sheet), then select
  **Analysis → GO/KEGG Enrichment Analysis...**
-2. Choose the input source tab (Current DE / Paste / Meta-analysis), thresholds,
+2. Choose the input source tab (Current DE / Paste / Meta-analysis /
+ Multi-Group), thresholds,
  species (Human/Mouse), libraries, and engine mode
 3. On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations
@@ -134,6 +135,50 @@ by default (more conservative). The pipeline/clusterProfiler convention is
 matches pipeline statistics — local GO)”** in the analysis dialog
 (`enrich_ora(..., one_sided=True)`). The used statistic is recorded in metadata
 `stat_test` (`fisher_one_sided` / `fisher_two_sided`).
+
+## 6.5 Module and time-series enrichment (Multi-Group: Modules)
+
+For a **Multi-Group** result from a co-expression, clustering or time-series
+pipeline — a table with a module / cluster column (`cluster_id`, `module`,
+`module_id`, `moduleColor` …) and/or a `padj` column (LRT, maSigPro).
+
+1. Open the Multi-Group dataset and select **Analysis → GO/KEGG Enrichment
+ Analysis...**. The dialog starts on the **Multi-Group: Modules** tab.
+2. Choose the input:
+ - **Each module** — one enrichment per ticked module. The table lists each
+ module's size, its **pattern** (the sample group where the module's genes
+ are, on average, highest and lowest) and the genes that follow that pattern
+ most closely. The unassigned module (`grey` / `0`) and modules with fewer
+ than 5 genes start unticked.
+ - **Significant genes** — the genes with `padj` (or `p_value` when there is
+ no padj) at or below the cutoff, e.g. the genes that change over time.
+3. **Background**: *All genes in this dataset* (default) tests each module
+ against the other genes of the same analysis — the right comparison for "what
+ is special about this module". It uses the local GO engine (GOATOOLS), so
+ KEGG (online only) is skipped. Choose *As in Common Options* to use a
+ background file or the engine's default instead.
+![Multi-Group: Modules tab](assets/06-multi-group-tab.png)
+*Multi-Group: Modules tab — one enrichment per ticked module, background = all
+genes of the dataset (synthetic example).*
+
+4. **Run Analysis**. One result is registered, **Module Enrichment: …** (or
+ **Significant Enrichment: …**): each module's terms carry `module` and
+ `gene_set` = `Module N`. Use the Filter panel's **Gene Set** list to look at
+ one module, then the usual Dot / Bar / Network plots.
+
+Terms that a module has *fewer* of than the background (fold enrichment ≤ 1)
+are left out: a module is described by what it is enriched for. The summary
+line reports, per module, how many terms pass FDR ≤ 0.05, and any module that
+was skipped.
+
+**Open Module List as Sheet** opens the module table (size, pattern, top
+genes, mean z-score per sample group, median padj) as a *Modules: …* sheet you
+can sort, export or save with the project. The pattern is computed from the
+sample columns (log2(count+1), then a z-score per gene, averaged within each
+sample group); a dataset without sample columns lists sizes only.
+
+Command line: `modules` and `enrichment --mode modules|significant`
+(Section 19); MCP: `list_modules`, `run_enrichment_modules` (Section 19a).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)

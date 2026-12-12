@@ -1,7 +1,8 @@
 """
 GO/KEGG Enrichment Analysis dialog (plan §10-2, G3/G8/G12/G14/F1/F3/F10).
 
-- 입력 소스 3종: ① 현재 DE 데이터셋 ② 붙여넣기 gene list ③ Comparison: Statistics (meta)
+- 입력 소스 4종: ① 현재 DE 데이터셋 ② 붙여넣기 gene list ③ Comparison: Statistics (meta)
+  ④ Multi-Group: module별 / padj 통과 유전자 (P5b — 배경 기본 = 그 데이터셋 전체 유전자)
 - 종 Human/Mouse (mouse=로컬 우선 배너 A3), 라이브러리 GO BP/CC/MF + KEGG (F10: ontology당 1개)
 - 모드 Auto/Online/Local/Offline (+Auto 라우팅 표, 오프라인 KEGG 배너 F3, QSettings 토글 F1)
 - custom background → 로컬 강제 안내 (ADR-2 2A), 진행/취소/요약 (G14)
@@ -16,15 +17,19 @@ import logging
 import pandas as pd
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit,
-    QProgressBar, QTabWidget, QVBoxLayout,
-    QWidget,
+    QProgressBar, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem, QTabWidget,
+    QVBoxLayout, QWidget,
 )
+from PyQt6.QtCore import Qt
 
 from models.data_models import Dataset, DatasetType
 from models.enrichment_models import DIRECTION_ALL, EnrichmentRequest, VALID_ENGINES
-from workers.go_workers import EnrichmentWorker, ErrorPayload
+from workers.go_workers import EnrichmentWorker, ErrorPayload, SetEnrichmentWorker
+
+#: index of the Multi-Group source tab
+MULTI_GROUP_TAB = 3
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +64,7 @@ class EnrichmentAnalysisDialog(QDialog):
         self._refresh_dataset_list()
         self._update_mode_ui()
         self._prefill_from_linked_sheet()
+        self._prefer_multi_group_tab()
 
     def _prefill_from_linked_sheet(self):
         """A 'Linked: …' sheet (Analysis → Link Results) is a gene selection:
@@ -86,6 +92,7 @@ class EnrichmentAnalysisDialog(QDialog):
         self.source_tabs.addTab(self._build_dataset_tab(), "Current DE Dataset")
         self.source_tabs.addTab(self._build_paste_tab(), "Paste Gene List")
         self.source_tabs.addTab(self._build_meta_tab(), "Meta-analysis: Genes")
+        self.source_tabs.addTab(self._build_multi_group_tab(), "Multi-Group: Modules")
         root.addWidget(self.source_tabs)
 
         # ---- 공통 옵션 ----
@@ -235,6 +242,259 @@ class EnrichmentAnalysisDialog(QDialog):
         form.addRow("Analysis Method", meth_row)
         return w
 
+    def _build_multi_group_tab(self) -> QWidget:
+        """④ Multi-Group result: one enrichment per module, or the padj-passing genes."""
+        w = QWidget()
+        v = QVBoxLayout(w)
+        form = QFormLayout()
+        self.mg_combo = QComboBox()
+        self.mg_combo.currentIndexChanged.connect(self._on_mg_dataset_changed)
+        form.addRow("Multi-Group dataset", self.mg_combo)
+        self.mg_info_label = QLabel("")
+        self.mg_info_label.setWordWrap(True)
+        form.addRow("", self.mg_info_label)
+
+        self.mg_input_group = QButtonGroup(self)
+        self.mg_modules_radio = QRadioButton("Each module (one analysis per ticked module)")
+        self.mg_sig_radio = QRadioButton("Significant genes:")
+        self.mg_modules_radio.setChecked(True)
+        self.mg_input_group.addButton(self.mg_modules_radio)
+        self.mg_input_group.addButton(self.mg_sig_radio)
+        sig_row = QHBoxLayout()
+        sig_row.setContentsMargins(0, 0, 0, 0)
+        self.mg_sig_col_label = QLabel("padj ≤")
+        self.mg_sig_spin = QDoubleSpinBox()
+        self.mg_sig_spin.setRange(0.0, 1.0)
+        self.mg_sig_spin.setDecimals(4)
+        self.mg_sig_spin.setSingleStep(0.01)
+        self.mg_sig_spin.setValue(0.05)
+        self.mg_sig_spin.valueChanged.connect(self._update_mg_counts)
+        self.mg_sig_count_label = QLabel("")
+        sig_row.addWidget(self.mg_sig_radio)
+        sig_row.addWidget(self.mg_sig_col_label)
+        sig_row.addWidget(self.mg_sig_spin)
+        sig_row.addWidget(self.mg_sig_count_label, 1)
+        input_box = QVBoxLayout()
+        input_box.addWidget(self.mg_modules_radio)
+        input_box.addLayout(sig_row)
+        form.addRow("Input", input_box)
+        v.addLayout(form)
+
+        self.mg_table = QTableWidget(0, 4)
+        self.mg_table.setHorizontalHeaderLabels(["Module", "Genes", "Pattern", "Top genes"])
+        self.mg_table.verticalHeader().setVisible(False)
+        self.mg_table.horizontalHeader().setStretchLastSection(True)
+        self.mg_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.mg_table.setMinimumHeight(140)
+        v.addWidget(self.mg_table)
+        btn_row = QHBoxLayout()
+        self.mg_all_btn = self._mk_button("Select All", lambda: self._set_mg_checks(True))
+        self.mg_none_btn = self._mk_button("Select None", lambda: self._set_mg_checks(False))
+        self.mg_sheet_btn = self._mk_button("Open Module List as Sheet", self._open_mg_sheet)
+        self.mg_sheet_btn.setToolTip("Module, size, pattern (sample group where the module's "
+                                     "mean z-score is highest / lowest) and the genes that "
+                                     "follow the module's mean profile most closely.")
+        btn_row.addWidget(self.mg_all_btn)
+        btn_row.addWidget(self.mg_none_btn)
+        btn_row.addStretch(1)
+        btn_row.addWidget(self.mg_sheet_btn)
+        v.addLayout(btn_row)
+
+        bg_form = QFormLayout()
+        self.mg_bg_group = QButtonGroup(self)
+        self.mg_bg_dataset_radio = QRadioButton("All genes in this dataset")
+        self.mg_bg_dataset_radio.setToolTip(
+            "Each module is tested against the other genes of the same analysis. "
+            "Runs the local GO engine (GOATOOLS); KEGG is online only and is skipped.")
+        self.mg_bg_common_radio = QRadioButton(
+            "As in Common Options (background file, or the engine's default)")
+        self.mg_bg_dataset_radio.setChecked(True)
+        self.mg_bg_group.addButton(self.mg_bg_dataset_radio)
+        self.mg_bg_group.addButton(self.mg_bg_common_radio)
+        bg_box = QVBoxLayout()
+        bg_box.addWidget(self.mg_bg_dataset_radio)
+        bg_box.addWidget(self.mg_bg_common_radio)
+        bg_form.addRow("Background", bg_box)
+        v.addLayout(bg_form)
+        self.mg_modules_radio.toggled.connect(self._update_mg_enabled)
+        return w
+
+    # ------------------------------------------------------- multi-group tab
+
+    def _mg_datasets(self) -> List[Dataset]:
+        if self.presenter is None:
+            return []
+        from services.module_service import module_column, significance_column
+        return [d for d in self.presenter.datasets.values()
+                if d.dataframe is not None
+                and (getattr(d, "dataset_type", None) == DatasetType.MULTI_GROUP
+                     or (module_column(d.dataframe) is not None
+                         and d.dataset_type not in (DatasetType.GO_ANALYSIS,
+                                                    DatasetType.META_ANALYSIS)))]
+
+    def _mg_dataset(self) -> Optional[Dataset]:
+        name = self.mg_combo.currentData()
+        return self.presenter.datasets.get(name) if (self.presenter and name) else None
+
+    def _prefer_multi_group_tab(self):
+        """Opened on a Multi-Group dataset: start on its tab (the DE tab has nothing)."""
+        cur = getattr(self.presenter, "current_dataset", None)
+        if self.source_tabs.currentIndex() != 0 or cur is None:
+            return
+        idx = self.mg_combo.findData(getattr(cur, "name", None))
+        if idx >= 0:
+            self.mg_combo.setCurrentIndex(idx)
+            self.source_tabs.setCurrentIndex(MULTI_GROUP_TAB)
+
+    def _on_mg_dataset_changed(self, *_):
+        from services.module_service import (dataset_genes, is_unassigned, module_column,
+                                             module_summary, significance_column, MIN_SET_SIZE)
+        self.mg_table.setRowCount(0)
+        ds = self._mg_dataset()
+        df = ds.dataframe if ds is not None else None
+        col = module_column(df)
+        sig = significance_column(df)
+        self._mg_module_col, self._mg_sig_col = col, sig
+        n_bg = len(dataset_genes(ds)) if ds is not None else 0
+        self.mg_bg_dataset_radio.setText(f"All genes in this dataset ({n_bg:,})")
+        self.mg_sig_col_label.setText(f"{sig} ≤" if sig else "padj ≤")
+        summary = module_summary(ds, col) if (ds is not None and col) else None
+        if ds is None:
+            self.mg_info_label.setText("No Multi-Group dataset is open.")
+        elif summary is None or summary.empty:
+            self.mg_info_label.setText(
+                "No module / cluster column (cluster_id, module, …) in this dataset — "
+                "use the significant genes.")
+        else:
+            self.mg_info_label.setText(
+                f"Module column: {col} · {len(summary)} modules · {n_bg:,} genes. "
+                f"Unassigned (grey / 0) and modules under {MIN_SET_SIZE} genes start unticked.")
+            self.mg_table.setRowCount(len(summary))
+            for r, row in enumerate(summary.itertuples(index=False)):
+                item = QTableWidgetItem(str(row.module))
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                ok = not is_unassigned(row.module) and int(row.n_genes) >= MIN_SET_SIZE
+                item.setCheckState(Qt.CheckState.Checked if ok else Qt.CheckState.Unchecked)
+                item.setData(Qt.ItemDataRole.UserRole, str(row.module))
+                self.mg_table.setItem(r, 0, item)
+                self.mg_table.setItem(r, 1, QTableWidgetItem(str(int(row.n_genes))))
+                self.mg_table.setItem(r, 2, QTableWidgetItem(str(getattr(row, "pattern", "") or "")))
+                self.mg_table.setItem(r, 3, QTableWidgetItem(str(getattr(row, "top_genes", "") or "")))
+            self.mg_table.resizeColumnsToContents()
+        has_modules = summary is not None and not summary.empty
+        self.mg_modules_radio.setEnabled(has_modules)
+        self.mg_sig_radio.setEnabled(sig is not None)
+        if not has_modules and sig is not None:
+            self.mg_sig_radio.setChecked(True)
+        elif has_modules and not self.mg_sig_radio.isChecked():
+            self.mg_modules_radio.setChecked(True)
+        self.mg_sheet_btn.setEnabled(has_modules)
+        self._update_mg_counts()
+        self._update_mg_enabled()
+
+    def _update_mg_counts(self, *_):
+        from services.module_service import significant_genes
+        ds = self._mg_dataset()
+        sig = getattr(self, "_mg_sig_col", None)
+        if ds is None or sig is None:
+            self.mg_sig_count_label.setText("(no padj / p-value column)" if ds is not None else "")
+            return
+        n = len(significant_genes(ds, self.mg_sig_spin.value(), sig))
+        self.mg_sig_count_label.setText(f"{n:,} genes")
+
+    def _update_mg_enabled(self, *_):
+        modules = self.mg_modules_radio.isChecked()
+        for wdg in (self.mg_table, self.mg_all_btn, self.mg_none_btn):
+            wdg.setEnabled(modules and self.mg_modules_radio.isEnabled())
+        self.mg_sig_spin.setEnabled(not modules)
+
+    def _set_mg_checks(self, on: bool):
+        for r in range(self.mg_table.rowCount()):
+            self.mg_table.item(r, 0).setCheckState(
+                Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+
+    def _checked_modules(self) -> List[str]:
+        return [self.mg_table.item(r, 0).data(Qt.ItemDataRole.UserRole)
+                for r in range(self.mg_table.rowCount())
+                if self.mg_table.item(r, 0).checkState() == Qt.CheckState.Checked]
+
+    def _open_mg_sheet(self):
+        ds = self._mg_dataset()
+        opener = getattr(self.main_window, "open_module_list", None)
+        if ds is not None and callable(opener):
+            opener(ds.name, getattr(self, "_mg_module_col", None))
+
+    def _build_set_job(self) -> Optional[dict]:
+        """Gene sets + run_set_enrichment kwargs for the Multi-Group tab."""
+        from services.module_service import dataset_genes, module_gene_sets, significant_genes
+        ds = self._mg_dataset()
+        if ds is None:
+            QMessageBox.warning(self, "Enrichment", "Select a Multi-Group dataset.")
+            return None
+        libs = self._selected_libraries()
+        if not libs:
+            QMessageBox.warning(self, "Enrichment", "Select at least one library.")
+            return None
+        if self.mg_modules_radio.isChecked():
+            chosen = self._checked_modules()
+            if not chosen:
+                QMessageBox.warning(self, "Enrichment", "Tick at least one module.")
+                return None
+            sets = module_gene_sets(ds, self._mg_module_col)
+            gene_sets = {m: sets.get(m, []) for m in chosen}
+            label, info = "Module", {"input": "modules", "module_column": self._mg_module_col}
+        else:
+            cutoff = self.mg_sig_spin.value()
+            genes = significant_genes(ds, cutoff, self._mg_sig_col)
+            if not genes:
+                QMessageBox.warning(self, "Enrichment",
+                                    f"No gene has {self._mg_sig_col} ≤ {cutoff:g}.")
+                return None
+            gene_sets = {f"{self._mg_sig_col} ≤ {cutoff:g}": genes}
+            label, info = "Significant", {"input": "significant",
+                                          "significance_column": self._mg_sig_col,
+                                          "cutoff": cutoff}
+        background = (dataset_genes(ds) if self.mg_bg_dataset_radio.isChecked()
+                      else self._custom_background)
+        info["background_source"] = ("dataset" if self.mg_bg_dataset_radio.isChecked()
+                                     else "common options")
+        return {"gene_sets": gene_sets, "kwargs": {
+            "dataset_name": ds.name, "organism": self._species(), "libraries": libs,
+            "engine": self._engine(), "background": background or None,
+            "one_sided": self.one_sided_check.isChecked(), "label": label,
+            "extra_metadata": {"source_dataset": ds.name, **info}}}
+
+    def _start_set_worker(self):
+        job = self._build_set_job()
+        if job is None:
+            return
+        self._result_summary = None
+        self.run_btn.setEnabled(False)
+        self.cancel_btn.setEnabled(True)
+        self.progress.setValue(0)
+        n = len(job["gene_sets"])
+        self.summary_label.setText(f"Analyzing {n} gene set{'s' if n != 1 else ''}...")
+        self._worker = SetEnrichmentWorker(job["gene_sets"], job["kwargs"])
+        self._worker.progress.connect(self.progress.setValue)
+        self._worker.result_ready.connect(self._on_set_result)
+        self._worker.failed.connect(self._on_failed)
+        self._worker.start()
+
+    def _on_set_result(self, result):
+        self._on_result(result)
+        info = (result.metadata or {}).get("set_enrichment") or {}
+        parts = []
+        for run in info.get("sets", []):
+            if run.get("skipped"):
+                parts.append(f"{run['name']}: skipped ({run['skipped']})")
+            else:
+                parts.append(f"{run['name']}: {run['n_significant']} of {run['n_terms']} "
+                             f"terms FDR ≤ {info.get('fdr_max', 0.05):g}")
+        if parts:
+            shown = parts[:12] + ([f"… {len(parts) - 12} more"] if len(parts) > 12 else [])
+            self._result_summary += "\n" + "; ".join(shown)
+            self.summary_label.setText(self._result_summary)
+
     # ----------------------------------------------------------------- util
 
     @staticmethod
@@ -273,6 +533,13 @@ class EnrichmentAnalysisDialog(QDialog):
         for ds in datasets:
             self.dataset_combo.addItem(ds.name, ds.name)
         self.dataset_combo.setEnabled(len(datasets) > 0)
+        self.mg_combo.blockSignals(True)
+        self.mg_combo.clear()
+        for ds in self._mg_datasets():
+            self.mg_combo.addItem(ds.name, ds.name)
+        self.mg_combo.setEnabled(self.mg_combo.count() > 0)
+        self.mg_combo.blockSignals(False)
+        self._on_mg_dataset_changed()
 
     def _de_datasets(self) -> List[Dataset]:
         if self.presenter is None:
@@ -403,6 +670,9 @@ class EnrichmentAnalysisDialog(QDialog):
 
     def _on_run_clicked(self):
         if self._worker is not None and self._worker.isRunning():
+            return
+        if self.source_tabs.currentIndex() == MULTI_GROUP_TAB:
+            self._start_set_worker()
             return
         req = self._build_request()
         if req is None:

@@ -117,6 +117,8 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 | "Which GO terms are consistently enriched across these three GO results?" | `meta_terms` (term IDs optional) | counts: default; term names: `aggregate`; table: `preview` |
 | "Which genes are down across experiments and in module 3 of our time course?" | `meta_genes` → `link_results` (meta `result_handle` + Multi-Group handles, `where=...`) | counts: default; gene names: `aggregate`; table: `preview` |
 | "Run GSEA prerank on this meta-analysis result" | `run_enrichment_meta` | `allow_network` + `aggregate` |
+| "List the modules of this co-expression result and their patterns" | `list_modules` | counts: default; sizes/patterns: `aggregate`; top genes: `preview` |
+| "Which GO terms is each module enriched for?" (or: the genes changing over time) | `run_enrichment_modules` (`mode="modules"` or `"significant"`; background = the dataset's genes) | `allow_network` + `aggregate` |
 
 **Visualize and save**
 
@@ -290,6 +292,11 @@ Supported through MCP:
   level (`meta_terms`), with the same numbers as the GUI's **Analysis → Meta-analysis**
 - Result linking (`link_results`): a meta result next to Multi-Group
   (time-series / module) and DE results by gene, same as **Analysis → Link Results**
+- Module list (`list_modules`) and per-module / padj-gene enrichment
+  (`run_enrichment_modules`) of a Multi-Group result, same as the GUI's
+  **Multi-Group: Modules** enrichment tab
+- Saved meta-analysis results load like any database entry; at `schema_only`
+  their recipe shows only counts (no input dataset names)
 - GO/KEGG ORA from a DE dataset, a pasted gene list, or a meta-signature
   dataset; GSEA prerank on the meta-signature path (network opt-in)
 - Gene search (always) and gene x cell-type expression values

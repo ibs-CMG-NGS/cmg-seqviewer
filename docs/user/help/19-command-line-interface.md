@@ -62,8 +62,9 @@ PYTHONPATH=src python -m cli --help
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
 | `datasets` | List, describe, or load datasets from the pre-loaded database |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
-| `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene |
-| `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, or meta-signature source (+GSEA prerank) |
+| `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene; `meta recompute` re-checks a saved result |
+| `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, meta-signature (+GSEA prerank), or Multi-Group modules / significant genes |
+| `modules` | Module list of a Multi-Group result (size, pattern, top genes) |
 | `expression` | Expression Summary gene search and gene x cell-type lookup |
 | `schema` | List plot types and help sections |
 | `help` | Search or print the built-in F1 help |
@@ -470,6 +471,24 @@ Experiment ID look like comparisons against one control group; their combined
 p-values are underestimated. **One Comparison per Experiment** lists which
 comparison represented each shared experiment (Section 11.7).
 
+`--save-db <alias>` also saves the result to the database with its recipe
+(GUI: Ctrl+I on the sheet, Section 3.14); the new `dataset_id` is printed to
+stderr and is `saved_dataset_id` in `--json` output. Only inputs given with
+`--db-id` can be reloaded later — file inputs are warned about. `meta
+recompute` runs a saved result again from its recipe and compares it with the
+stored table:
+
+```bash
+cmg-seqviewer-cli meta genes --db-id <id1> --db-id <id2> --save-db "meta 2 studies"
+cmg-seqviewer-cli meta recompute <saved_id>          # exit 0 identical, 1 differs
+cmg-seqviewer-cli meta recompute <saved_id> --json --out recomputed.csv
+```
+
+It prints the recipe summary and **Identical** or what differs (row count,
+missing columns, cells that differ per column); exit code 2 means it could not
+be recomputed (an input is missing from the database, or the dataset is not a
+saved meta-analysis result).
+
 `meta link` is **Analysis → Link Results** (Section 11.8): it lines up a meta
 table, Multi-Group results (time-series / LRT `padj`, module `cluster_id`) and
 DE results by gene and keeps the genes that meet `--where`. Give each input a
@@ -514,8 +533,26 @@ cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
 ```
 
-`--mode` selects the source (`dataset` default, `paste`, `meta`); `file` is
-required for `dataset`/`meta` and omitted for `paste`. `--engine` is
+Multi-Group results (Section 6.5): one enrichment per module, or of the
+genes passing padj; the background is every gene of the input unless
+`--engine-background` (or a `--background-file`) is given:
+
+```bash
+cmg-seqviewer-cli modules exp1_modules.csv            # module list
+cmg-seqviewer-cli enrichment exp1_modules.csv --mode modules --libraries BP \
+  --out results/module_go.csv                          # all modules but grey/0
+cmg-seqviewer-cli enrichment exp1_modules.csv --mode modules --modules 2 5
+cmg-seqviewer-cli enrichment exp1_timeseries.csv --mode significant --sig-max 0.01
+cmg-seqviewer-cli enrichment --db-id <id> --mode modules --json
+```
+
+`--module-column` picks the module column when it is not detected
+automatically. Each module's rows carry `module` and `gene_set` = `Module N`;
+the text output lists, per module, its genes, terms and terms with FDR ≤ 0.05.
+
+`--mode` selects the source (`dataset` default, `paste`, `meta`, `modules`,
+`significant`); `file` is required for `dataset`/`meta` (and for
+`modules`/`significant` unless `--db-id`) and omitted for `paste`. `--engine` is
 `auto`/`online`/`local`/`offline` — use `offline` for a CI run with no
 network, which routes to the local GOATOOLS/gseapy path and cached
 annotations only. `--background-file` sets a custom background gene list

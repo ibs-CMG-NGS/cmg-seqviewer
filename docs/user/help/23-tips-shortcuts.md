@@ -18,7 +18,7 @@
  | Browse Database (Database Browser)
 
  | **Ctrl+I**
- | Import Current Dataset to Database
+ | Import Current Dataset to Database (on a Meta-analysis sheet: save the result with its recipe)
 
  | **Ctrl+E**
  | Export Current Tab

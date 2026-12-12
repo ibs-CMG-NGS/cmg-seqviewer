@@ -180,6 +180,9 @@ log2FC with its confidence interval and heterogeneity (I²).
 4. Click **Run Meta-analysis**. A *Meta-analysis: Genes* or *Meta-analysis: GO
  Terms* sheet opens; Meta Volcano (11.6), Dot Plot, Venn, export and
  meta-signature enrichment (Section 6.2) work on it.
+5. To keep the result, press **Ctrl+I** on the sheet: it is saved to the
+ database with its settings and inputs, and can be recomputed later to check
+ that it still comes out the same (Section 3.14).
 
 ### What to combine: experiments, not comparisons
 

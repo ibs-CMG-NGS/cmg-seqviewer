@@ -281,6 +281,47 @@ class EnrichmentWorker(QThread):
 # GO clustering worker (유지 — plan §8 "GOClusteringWorker 유지")
 # --------------------------------------------------------------------------
 
+class SetEnrichmentWorker(QThread):
+    """Enrichment of several gene sets (Multi-Group modules, or the padj-passing
+    genes) with one engine run per set — ``services.module_service.run_set_enrichment``.
+    Same signals as :class:`EnrichmentWorker`."""
+
+    progress = pyqtSignal(int)
+    result_ready = pyqtSignal(object)   # EnrichmentResult
+    failed = pyqtSignal(object)          # ErrorPayload
+
+    def __init__(self, gene_sets, kwargs: dict, service=None, parent=None):
+        super().__init__(parent)
+        self.gene_sets = dict(gene_sets)
+        self.kwargs = dict(kwargs)
+        self._service = service
+        self._cancelled = False
+        self.logger = logging.getLogger(__name__)
+
+    def cancel(self):
+        self._cancelled = True
+
+    def run(self):
+        from services.module_service import SetEnrichmentError, run_set_enrichment
+        try:
+            self.progress.emit(5)
+            result = run_set_enrichment(
+                self.gene_sets, service=self._service,
+                progress=lambda pct: self.progress.emit(max(5, min(95, pct))),
+                cancelled=lambda: self._cancelled, **self.kwargs)
+            if result is None or self._cancelled:
+                return
+            self.progress.emit(100)
+            self.result_ready.emit(result)
+        except SetEnrichmentError as exc:
+            self.failed.emit(ErrorPayload(ErrorKind.NO_INPUT_GENES, str(exc)))
+        except EnrichmentError as exc:
+            self.failed.emit(ErrorPayload(exc.kind, exc.message, list(exc.warnings)))
+        except Exception as exc:  # noqa: BLE001 — worker boundary
+            self.logger.exception("Set enrichment worker failed")
+            self.failed.emit(ErrorPayload(ErrorKind.UNKNOWN, f"Analysis failed: {exc}"))
+
+
 class GOClusteringWorker(QThread):
     """
     GO Term 클러스터링 백그라운드 작업

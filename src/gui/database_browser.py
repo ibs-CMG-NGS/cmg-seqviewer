@@ -481,12 +481,54 @@ class DatabaseBrowserDialog(QDialog):
         export_action = menu.addAction(f"📤 Export Selected ({len(self.selected_ids)})")
         export_action.triggered.connect(self._on_export_selected)
 
+        if len(self.selected_ids) == 1:
+            meta = self.db_manager.get_metadata(self.selected_ids[0])
+            if meta is not None and meta.dataset_type == DatasetType.META_ANALYSIS:
+                recompute_action = menu.addAction("🔁 Recompute from Recipe…")
+                recompute_action.triggered.connect(self._on_recompute_selected)
+
         menu.addSeparator()
 
         delete_action = menu.addAction("🗑️ Delete Selected")
         delete_action.triggered.connect(self._on_delete_selected)
 
         menu.exec(self.table.viewport().mapToGlobal(pos))
+
+    def _on_recompute_selected(self):
+        """저장된 meta-analysis 결과를 recipe로 다시 계산해 저장된 표와 비교한다 (P5b)."""
+        if len(self.selected_ids) != 1:
+            return
+        from PyQt6.QtWidgets import QApplication
+        from services.meta_recipe import (MetaRecipeError, compare_tables,
+                                          describe_comparison, describe_recipe, recompute)
+        dataset_id = self.selected_ids[0]
+        meta = self.db_manager.get_metadata(dataset_id)
+        if meta is None:
+            return
+        recipe = meta.analysis_recipe or {}
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            stored = self.db_manager.load_dataset(dataset_id)
+            if stored is None or stored.dataframe is None:
+                raise MetaRecipeError("The stored result could not be read.")
+            result, notes = recompute(recipe, self.db_manager.load_dataset)
+            report = compare_tables(stored.dataframe, result.table)
+        except Exception as exc:  # noqa: BLE001 — show any failure to the researcher
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Recompute from Recipe",
+                                f"'{meta.alias}' could not be recomputed:\n\n{exc}\n\n"
+                                + describe_recipe(recipe))
+            return
+        QApplication.restoreOverrideCursor()
+        text = describe_comparison(report)
+        if notes:
+            text += "\n\nNotes:\n  " + "\n  ".join(notes)
+        box = QMessageBox(QMessageBox.Icon.Information if report["identical"]
+                          else QMessageBox.Icon.Warning,
+                          "Recompute from Recipe", f"{meta.alias}\n\n{text}",
+                          QMessageBox.StandardButton.Ok, self)
+        box.setDetailedText(describe_recipe(recipe))
+        box.exec()
 
     def _update_selection_status(self):
         """선택된 항목 수 표시 업데이트"""
