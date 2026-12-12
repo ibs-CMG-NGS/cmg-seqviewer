@@ -516,6 +516,26 @@ P2(agent 노출)를 P4(통계 강화)보다 먼저 두는 이유: P2는 현재 G
   1위(FDR < 0.01)이고 다른 module에는 유의하게 나오지 않음(고갈 term은 제외). GUI·CLI·MCP 같은 경로.
 - 남은 일: 실데이터 module 1개 연구자 검토(GUI에서 Multi-Group 탭으로 실행), 필요하면 module × term 비교 점도표.
 
+**P5b 보완 — 입력 파일 기록 (2026-12-12, 릴리스 전 점검)**
+- 점검 결과: 같은 데이터를 다시 가져오면 새 dataset_id(Ctrl+I는 uuid4) 또는 중복 건너뜀(Import Folder)이라,
+  Recompute는 "입력을 다시 가져온 뒤"를 확인하지 못한다(도움말 3.14 문구가 사실과 달랐음). 또 결과가 다를 때
+  입력이 바뀐 것인지 계산이 바뀐 것인지 구분할 정보가 없었다.
+- recipe 입력마다 DB 파일의 행 수(`n_rows`)와 SHA-256(`file_sha256`)을 계산 시점에 기록
+  (`DatabaseManager.input_fingerprint`). recipe_version은 1 그대로(새 칸은 선택, 없으면 `unrecorded`).
+- `input_changes(recipe, fingerprint)` → 입력별 same/changed/missing/unrecorded, `difference_cause` →
+  inputs/calculation/unknown. GUI·CLI 메시지가 원인을 말하고, CLI `--json`에 `cause`·`input_changes`.
+- 같은 내용을 다른 바이트로 다시 쓴 파일은 changed로 보이지만, 표가 같으면 Identical + "파일은 바뀌었지만 결과는
+  같음" 안내.
+- 도움말 6장·FAQ 24.10 정정: `enrichment_recipe`는 앱이 열려 있는 동안과 CLI JSON에만 있고, DB·프로젝트
+  저장 시 남지 않는다.
+- 메시지: "Different." 바로 뒤에 원인, 그 다음 다른 칸 목록(열 8개까지 + "and N more"; CLI JSON은 전부).
+- 실데이터 점검(실제 DB의 사본, 원본은 체크섬으로 변경 없음 확인):
+  - CLI 저장 → 새 프로세스에서 재계산: mouse DE 9개(그중 5개가 한 실험) gene meta 1835행, cross-species DE 8개
+    2544행, mouse GO 4개 term meta 500 term — 모두 Identical(최대 차이 0), 입력 전부 same.
+  - GUI 경로(Database에서 열기 → meta 시트 → Ctrl+I → Database Browser Recompute): gene·term 모두 Identical,
+    입력 9/9 파일 기록. 같은 입력·설정의 GUI 표 = CLI 표.
+  - 사본에서 입력 파일 하나를 바꾸면(log2FC 부호 반전, 100행 삭제) 그 입력과 행 수(30642 → 30542)를 원인으로 보고.
+
 ## P6. 유전자 중심 조회 (Gene atlas)
 
 **목표.** "Gene X는 우리 DB 전체에서 어떻게 움직이나"에 한 번에 답한다.

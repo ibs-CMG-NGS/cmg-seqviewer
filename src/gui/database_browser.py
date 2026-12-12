@@ -500,7 +500,8 @@ class DatabaseBrowserDialog(QDialog):
             return
         from PyQt6.QtWidgets import QApplication
         from services.meta_recipe import (MetaRecipeError, compare_tables,
-                                          describe_comparison, describe_recipe, recompute)
+                                          describe_comparison, describe_recipe,
+                                          input_changes, recompute)
         dataset_id = self.selected_ids[0]
         meta = self.db_manager.get_metadata(dataset_id)
         if meta is None:
@@ -513,6 +514,7 @@ class DatabaseBrowserDialog(QDialog):
                 raise MetaRecipeError("The stored result could not be read.")
             result, notes = recompute(recipe, self.db_manager.load_dataset)
             report = compare_tables(stored.dataframe, result.table)
+            changes = input_changes(recipe, self.db_manager.input_fingerprint)
         except Exception as exc:  # noqa: BLE001 — show any failure to the researcher
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Recompute from Recipe",
@@ -520,7 +522,7 @@ class DatabaseBrowserDialog(QDialog):
                                 + describe_recipe(recipe))
             return
         QApplication.restoreOverrideCursor()
-        text = describe_comparison(report)
+        text = describe_comparison(report, changes, recipe)
         if notes:
             text += "\n\nNotes:\n  " + "\n  ".join(notes)
         box = QMessageBox(QMessageBox.Icon.Information if report["identical"]

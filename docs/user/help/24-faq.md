@@ -72,9 +72,12 @@ Term Comparison and the visualization menus treat them identically. See
 
 ## 24.10 Will my enrichment results survive a project save/load?
 
-Result rows are saved like other GO_ANALYSIS datasets; the request itself is
-preserved in the dataset metadata as `enrichment_recipe`. **Auto re-run on
-load is a v1 non-goal** — export the table for long-term storage. See
+The result table is saved like other GO_ANALYSIS datasets and opens again
+with the project. The request that produced it (`enrichment_recipe`: genes,
+libraries, engine, background) is kept only while the app is open — it is not
+saved in the project or the database, and the result is not re-run when the
+project opens. Export the table for long-term storage; the CLI's
+`enrichment --json` output also records the request. See
 **6. GO/KEGG Enrichment Analysis — Cache & reproducibility** and
 **17. Project Save/Load**.
 

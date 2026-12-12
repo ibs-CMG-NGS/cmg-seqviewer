@@ -431,7 +431,9 @@ def _meta_save_db(args: argparse.Namespace, result, datasets) -> None:
         return
     from models.data_models import DatasetType, PreloadedDatasetMetadata
     from services.meta_recipe import inputs_not_in_database, meta_dataset
-    dataset = meta_dataset(result, datasets, name=args.save_db)
+    db = _database_service(args).db
+    dataset = meta_dataset(result, datasets, name=args.save_db,
+                           fingerprint=db.input_fingerprint)
     recipe = dataset.metadata["analysis_recipe"]
     not_in_db = inputs_not_in_database(recipe)
     if not_in_db:
@@ -443,7 +445,7 @@ def _meta_save_db(args: argparse.Namespace, result, datasets) -> None:
         organism=str(dataset.metadata.get("organism") or ""),
         notes="Saved by cmg-seqviewer meta " + result.kind + "s (CLI)",
         analysis_recipe=recipe)
-    if not _database_service(args).db.import_dataset(dataset, meta):
+    if not db.import_dataset(dataset, meta):
         raise ValueError("saving the result to the database failed")
     args.saved_dataset_id = meta.dataset_id
     print(f"saved to database: {args.save_db} (id {meta.dataset_id})", file=sys.stderr)
@@ -542,7 +544,8 @@ def cmd_meta_recompute(args: argparse.Namespace) -> int:
     logger = logging.getLogger("cmg_cli.meta")
     from services.meta_analysis_service import MetaAnalysisService
     from services.meta_recipe import (MetaRecipeError, compare_tables, describe_comparison,
-                                      describe_recipe, recompute)
+                                      describe_recipe, difference_cause, input_changes,
+                                      recompute)
     db = _database_service(args).db
     meta = db.get_metadata(args.dataset_id)
     if meta is None:
@@ -558,19 +561,21 @@ def cmd_meta_recompute(args: argparse.Namespace) -> int:
         print(f"error: cannot recompute '{meta.alias}': {exc}", file=sys.stderr)
         return 2
     report = compare_tables(stored.dataframe, result.table)
+    changes = input_changes(recipe, db.input_fingerprint)
     if args.out:
         from services.dataset_service import DatasetService
         DatasetService(logger).export(result.table, Path(args.out))
     if args.json:
         payload = {"dataset_id": args.dataset_id, "alias": meta.alias,
                    "level": recipe.get("level"), "n_inputs": len(recipe.get("inputs") or []),
-                   "notes": notes, **report}
+                   "notes": notes, **report,
+                   "cause": difference_cause(report, changes), "input_changes": changes}
         if args.out:
             payload["artifact"] = str(args.out)
         print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
     else:
         print(describe_recipe(recipe))
-        print(describe_comparison(report))
+        print(describe_comparison(report, changes, recipe))
         for note in notes:
             print(f"note: {note}")
         if args.out:

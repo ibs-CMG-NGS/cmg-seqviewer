@@ -485,9 +485,14 @@ cmg-seqviewer-cli meta recompute <saved_id> --json --out recomputed.csv
 ```
 
 It prints the recipe summary and **Identical** or what differs (row count,
-missing columns, cells that differ per column); exit code 2 means it could not
-be recomputed (an input is missing from the database, or the dataset is not a
-saved meta-analysis result).
+missing columns, cells that differ per column), then why: an input's database
+file changed since saving, or every input file is the same (so the app or a
+library version gave different numbers). In `--json` output this is `cause`
+(`null` when identical, `"inputs"`, `"calculation"`, or `"unknown"` for a recipe
+without file records) and `input_changes` (per input: `status` `same` /
+`changed` / `missing` / `unrecorded`, `rows_then`, `rows_now`). Exit code 2
+means it could not be recomputed (an input is missing from the database, or the
+dataset is not a saved meta-analysis result).
 
 `meta link` is **Analysis → Link Results** (Section 11.8): it lines up a meta
 table, Multi-Group results (time-series / LRT `padj`, module `cluster_id`) and
