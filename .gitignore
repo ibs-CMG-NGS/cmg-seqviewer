@@ -141,6 +141,8 @@ logs/
 *.tsv
 !sample_data/*.xlsx
 !sample_data/*.csv
+# meta-analysis golden outputs (synthetic, from the bundled ortholog table)
+!test/fixtures/meta_golden/*.csv
 
 # Internal data - excluded from public repository
 database/datasets/*.parquet
