@@ -1384,9 +1384,19 @@ sheet is not a dataset — switch to a dataset's sheet to import it.</p>
  is never blocked; fill them in with <strong>🧪 Suggest Experiments...</strong> (3.13)</p>
 </li>
 </ol>
-<p>When the selected folder follows the pipeline naming rule
-<code>YYYY-initials-organism-type</code> (e.g. <code>2026-ljh-mouse-rna</code>), its name becomes the
-<strong>Project</strong> of the imported datasets that have none.</p>
+<p>The app keeps the Project, Researcher and Analysis Date written in the
+manifest. When a dataset has none, the app takes them from the folder name if
+it follows a pipeline run name:</p>
+<ul>
+<li><code>YYYY-MM-initials-[organism-]type</code>, e.g. <code>2026-05-abc-mouse-rna</code> or
+ <code>2026-07-abc-rna-human</code></li>
+<li>the older <code>YYYY-initials-organism-type</code>, e.g. <code>2026-abc-mouse-rna</code></li>
+<li><code>GSE&lt;number&gt;-&lt;description&gt;-&lt;species&gt;</code> for public data</li>
+</ul>
+<p>The folder name becomes the <strong>Project</strong>, the initials the <strong>Researcher</strong>, and
+the year and month the <strong>Analysis Date</strong> (the 1st of that month). Public-data
+folders give only the Project. Other folder names (such as <code>results</code>) are not
+used.</p>
 <h3 id="when-there-is-no-manifest">When there is no manifest<a class="headerlink" href="#when-there-is-no-manifest" title="Permanent link">&para;</a></h3>
 <p>If the selected folder has no manifest, the app
  falls back to auto-detection: it scans all <code>.parquet</code> files,

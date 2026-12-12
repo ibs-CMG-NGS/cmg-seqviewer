@@ -1370,8 +1370,10 @@ pointing <code>CMG_MCP_WORKSPACE</code> at one project folder.</p>
 not just the current project:</p>
 <pre><code class="language-json">{&quot;allow_database&quot;: true}
 </code></pre>
-<p>Analyst initials (<code>researcher</code>), free-text <code>notes</code>, <code>project_name</code> and
-<code>experiment_id</code> (often a project name) are hidden unless <code>data_policy</code> is <code>aggregate</code> or <code>preview</code>, same as everywhere
+<p>Analyst initials (<code>researcher</code>), free-text <code>notes</code>, <code>project_name</code>,
+<code>experiment_id</code> (often a project name), the public-data <code>accession</code> and the
+sample / subject ID lists (<code>samples_case</code>, <code>subjects_case</code>, … <code>samples</code>,
+<code>subjects</code>) are hidden unless <code>data_policy</code> is <code>aggregate</code> or <code>preview</code>, same as everywhere
 else in this server. <code>load_from_database</code> is also the way to get full
 Expression Summary fidelity (<code>pct_expressing</code>/<code>n_cells</code> in
 <code>expression_lookup</code>) — it follows the same manifest-aware import path the
