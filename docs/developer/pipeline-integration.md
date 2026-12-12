@@ -2,6 +2,15 @@
 
 RNA-seq DE/GO 분석 파이프라인 출력물을 cmg-seqviewer에 바로 연결하기 위한 규격 문서입니다.
 
+이 문서는 두 부분으로 나뉩니다.
+
+- **§1–9: 누구나 쓰는 반입 형식.** 어느 파이프라인의 결과든 이 형식만 맞으면 들어오고, 들어온
+  뒤에는 모든 기능을 쓸 수 있습니다. manifest 필드가 비어 있어도 반입은 막히지 않으며, 빈 값은
+  앱에서 채웁니다.
+- **§10: CMG 파이프라인 납품 규약.** CMG 내부 파이프라인 결과가 메타정보까지 채워진 채 바로
+  들어오도록 정한 추가 규칙입니다. 납품 전 점검 스크립트 `scripts/check_manifest.py`와 함께
+  관리합니다.
+
 ---
 
 ## 목차
@@ -15,6 +24,7 @@ RNA-seq DE/GO 분석 파이프라인 출력물을 cmg-seqviewer에 바로 연결
 7. [R 파이프라인 구현 예시](#7-r-파이프라인-구현-예시)
 8. [주의사항](#8-주의사항)
 9. [`seqviewer_manifest.json` 규격](#9-seqviewer_manifestjson-규격)
+10. [CMG 파이프라인 납품 규약](#10-cmg-파이프라인-납품-규약)
 
 ---
 
@@ -603,7 +613,7 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 | `dataset_id` | string | 선택 | 없으면 uuid5 자동 생성 |
 | `experiment_condition` | string | 권장 | 비교 조건 |
 | `cell_type` | string | 선택 | 세포 타입 |
-| `organism` | string | 권장 | 예: `Homo sapiens` |
+| `organism` | string | 권장 | 파일의 유전자 ID가 어느 종 기준인지. 소문자 일반명 권장: `mouse`, `human`, `rat`, `macaque` (`Homo sapiens` 같은 학명도 읽음) |
 | `tissue` | string | 선택 | 조직 |
 | `timepoint` | string | 선택 | 시간점 |
 | `row_count` | int | 선택 | 전체 행 수 |
@@ -616,8 +626,15 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 | `notes` | string | 선택 | 자유 메모 |
 | `tags` | string[] | 선택 | 검색 태그 (문자열 배열) |
 | `researcher` | string 또는 string[] | 선택 | 이니셜. tags에도 자동 추가 |
-| `project_name` | string | 선택 | 프로젝트 식별자 |
+| `project_name` | string | 선택 | 프로젝트 식별자. 보통 실행 폴더명. 비어 있으면 폴더명에서 추론(§9.4) |
+| `experiment_id` | string | 선택 | 개체(동물·기증자)를 공유하는 결과 묶음. Meta-analysis의 독립 단위 |
+| `contrast_case` / `contrast_control` | string | 선택 | 비교의 case / control 라벨 (DE, GO/KEGG, ATAC) |
 | `analysis_date` | string | 선택 | `YYYY-MM-DD` |
+| `source` | string | 선택 | `lab` 또는 `public` |
+| `accession` | string | 선택 | 공개 데이터 번호 (GEO series 등). Database Browser 검색에 걸림 |
+| `samples_case` / `samples_control` | string[] | 선택 | 비교 양쪽의 시료(라이브러리) ID |
+| `subjects_case` / `subjects_control` | string[] | 선택 | 비교 양쪽의 개체(동물·기증자) ID |
+| `samples` / `subjects` | string[] | 선택 | Multi-Group·time-series·module 결과 전체의 시료 / 개체 ID |
 | `import_date` | string | 선택 | ISO 8601 |
 | `genome_build` | string | 선택 | 예: `hg38`, `mm10` |
 | `peak_caller` | string | 선택 | ATAC 전용 (예: `MACS2`) |
@@ -629,27 +646,35 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 (별칭: `differential_accessibility`→`atac_seq`, `time_series`/`coexpression_module`→`multi_group`,
 `pseudobulk`/`expression_pseudobulk`→`expression_distribution`)
 
-그 외 키(`schema_version`, `provenance`, `padj_cutoff`, `log2fc_cutoff` 등)는 현재
-저장되지 않고 무시됩니다. 파이프라인 provenance는 `notes`/`tags`로 표현하거나,
+`source`부터 `subjects`까지는 값이 있을 때만 저장되며, 아직 분석에는 쓰이지 않습니다.
+시료·개체 ID는 나중에 실험 ID가 다른데 개체가 겹치는 결과를 찾는 데 쓸 값입니다.
+
+그 외 키(`schema_version`, `provenance`, `padj_cutoff`, `log2fc_cutoff` 등)는 오류 없이
+무시되고 저장되지 않습니다. manifest의 `datasets[]` 밖에 둔 목록(예: `unsupported_datasets[]`)도
+읽지 않습니다. 파이프라인 provenance는 `notes`/`tags`로 표현하거나,
 추가가 필요하면 이슈로 요청해 주세요.
 
-### 9.4 폴더명에서 researcher/analysis_date 추론
+### 9.4 폴더명에서 project / researcher / analysis_date 추론
 
-`metadata.json`/`seqviewer_manifest.json`에 `researcher` 또는 `analysis_date`가
-비어 있으면 **Import Folder로 선택한 폴더의 이름**에서 추론합니다.
+`metadata.json`/`seqviewer_manifest.json`에 `project_name`, `researcher`, `analysis_date`가
+비어 있으면 **Import Folder로 선택한 폴더의 이름**에서 추론합니다. manifest에 값이 있으면
+폴더명은 쓰지 않으므로, 세 값은 manifest에 채우는 것이 가장 정확합니다.
 
 ```
-2026-ljh-human-de
-│    │   │     └─ type (마지막 2개는 organism/type으로 간주)
-│    │   └─────── organism
-│    └─────────── researcher (알파벳, 길이 ≤ 4)
-└──────────────── year
+2026-05-abc-mouse-rna
+│    │  │   │     └─ type
+│    │  │   └─────── organism (없어도 됨)
+│    │  └─────────── researcher 이니셜 (알파벳, 길이 ≤ 4, 여러 개 가능)
+│    └────────────── month (없어도 됨: 예전 실행 2026-abc-mouse-rna)
+└─────────────────── year
 ```
 
-- 첫 segment가 4자리 숫자이고 전체 segment가 3개 이상일 때만 동작
-- `analysis_date`는 `YYYY-01-01`로 채워짐
-- researcher 후보는 마지막 2개를 제외한 중간 segment 중 알파벳·길이 ≤4인 것
-- `tags`에도 researcher 이니셜이 자동 추가됨
+- `project_name`: 폴더명이 `YYYY-…`(segment 3개 이상) 또는 공개 데이터 규칙
+  `GSE<번호>-<설명>-<종>`을 따를 때 폴더명 그대로. 다른 이름(`results` 등)은 쓰지 않음
+- `researcher`: 연(·월) 다음부터 organism·assay 단어(`mouse`, `human`, `rna`, `atac` 등)
+  앞까지의 짧은 알파벳 segment. `tags`에도 자동 추가됨
+- `analysis_date`: 월이 있으면 `YYYY-MM-01`, 없으면 `YYYY-01-01` (근사값)
+- 공개 데이터 폴더에서는 researcher와 analysis_date를 추론하지 않음
 
 ### 9.5 CLI로 반입 전 검증
 
@@ -915,6 +940,110 @@ manifest:
   자동 등록됩니다. 단 `sample_unit`/`condition`/provenance는 manifest가 있을
   때만 채워집니다.
 - CLI 검증: `cmg-seqviewer-cli load <pseudobulk.parquet> --type expression_distribution --json`
+
+---
+
+## 10. CMG 파이프라인 납품 규약
+
+CMG 내부 파이프라인으로 분석해 DB에 넣는 모든 실행에 적용합니다. 우리 파이프라인으로 다시 분석한
+공개 데이터도 포함합니다. RNA-seq DE/GO 파이프라인은 2026-12-12부터 적용했고, ATAC-seq 파이프라인은
+같은 규칙으로 맞출 예정입니다. 외부 사용자는 이 절을 따를 필요가 없습니다(§1–9 형식이면 충분).
+
+### 10.1 폴더와 파일
+
+```
+2026-05-abc-mouse-rna/
+├── seqviewer_manifest.json
+└── datasets/
+    ├── 2026-05-abc-mouse-rna_6H_vs_Ctrl_DE.parquet
+    ├── 2026-05-abc-mouse-rna_6H_vs_Ctrl_GO.parquet
+    └── 2026_05_abc_mouse_rna_Time_Series.parquet
+```
+
+- **실행 폴더명:** `YYYY-MM-이니셜-[organism-]type`(예전 실행은 `YYYY-이니셜-organism-type`),
+  공개 데이터는 `GSE<번호>-<설명>-<종>`. 이미 납품한 폴더명은 바꾸지 않습니다. 기준은 manifest의
+  `project_name`이며, 폴더명은 그 값이 비었을 때만 씁니다(§9.4).
+- **파일명:** pairwise 결과 앞에 `project_name`을 붙입니다. 다른 실행에 같은 파일명이 있어도 겹치지
+  않게 하기 위해서입니다.
+- **`metadata.json`을 함께 두지 않습니다.** 두 파일이 다 있으면 앱은 `metadata.json`만 읽고
+  manifest를 무시합니다.
+
+### 10.2 필드
+
+| 구분 | 필드 |
+|------|------|
+| 필수 | `dataset_type`, `file_path`, `organism`, `project_name`, `experiment_id` |
+| 필수(DE, GO/KEGG, ATAC) | `contrast_case`, `contrast_control` — 비교 설정값 그대로 |
+| 권장 | `dataset_id`(§10.5), `alias`, `experiment_condition`, `researcher`, `analysis_date`, `genome_build` |
+| 있으면 | `timepoint`, `cell_type`, `tissue`, `source`, `accession`, `samples_case`/`samples_control`, `subjects_case`/`subjects_control`, `samples`/`subjects` |
+
+필드 형식은 §9.3과 같습니다. `dataset_type`은 `differential_expression`, `go_analysis`,
+`atac_seq`, `multi_group`과 별칭 `differential_accessibility`, `time_series`,
+`coexpression_module`만 씁니다. 앱이 받지 않는 결과(예: `cross_condition_go`)는 `datasets[]`가
+아니라 `unsupported_datasets[]`에 둡니다. 앱은 `datasets[]`만 읽습니다.
+
+### 10.3 `experiment_id`: 개체 기준
+
+Meta-analysis는 `experiment_id`가 다른 결과를 서로 독립인 증거로 셉니다. 그래서 실험은 **개체(동물·
+기증자)를 공유하는 결과의 묶음**입니다. 시료가 달라도 같은 동물의 부위·반구·시점은 같은 실험입니다.
+
+- 기본값은 `project_name`입니다.
+- DE에서 만든 GO/KEGG는 그 DE와 같은 `experiment_id`, 같은 contrast를 씁니다. 같은 개체의
+  time-series·module 결과도 같은 `experiment_id`를 쓰고 contrast는 비웁니다.
+- 한 실행에 RNA와 ATAC가 함께 있으면 `<project_name>/rna`, `<project_name>/atac`로 나눕니다.
+- 그룹을 공유하는 비교끼리 묶은 뒤, 개체를 하나라도 공유하는 묶음은 다시 합칩니다. 개체가 겹치지
+  않는다고 확인될 때만 `<project_name>/<기준 control>`로 나눕니다. 확인할 수 없으면 나누지 않습니다.
+  독립인 실험을 합치면 결합할 실험 수만 줄지만, 같은 개체를 나누면 유의성이 부풀려집니다.
+- 같은 표본을 다시 분석한 실행은 처음 실행의 `experiment_id`를 씁니다.
+
+### 10.4 `organism`
+
+파일 안 유전자 ID가 **어느 종 기준인지**를 소문자 일반명(`mouse`, `human`, `rat`, `macaque`)으로
+씁니다. 앱은 이 값으로 Meta-analysis의 종간 매핑(mouse·rat·macaque·marmoset → human)과 앱 안 GO/KEGG
+enrichment(human·mouse)를 정합니다. 조직의 종과 유전자 ID의 종이 다르면(예: 사람 유전자 기준
+마이크로어레이로 잰 macaque 조직) 유전자 ID의 종을 쓰고, 조직의 종은 `tags`나 `notes`에 남깁니다.
+
+### 10.5 `dataset_id`
+
+다시 실행해도 같은 값이 나오도록 이름에서 만듭니다. 나중에 같은 ID로 메타정보를 갱신하는 기능의
+전제이므로 생성식을 바꾸지 않습니다.
+
+```python
+import uuid
+NS = uuid.uuid5(uuid.NAMESPACE_URL, "cmg-seqviewer")   # d0fed4f6-2882-58e0-8f29-485a71b4c351
+dataset_id = str(uuid.uuid5(NS, f"{project_name}/{file_path}"))
+```
+
+### 10.6 납품 전 점검
+
+파이프라인 마지막 단계에서 `scripts/check_manifest.py`를 실행해 `OK`가 아니면 실패로 처리합니다.
+표준 라이브러리만 쓰므로 앱 없이 돌아갑니다.
+
+```bash
+python check_manifest.py 2026-05-abc-mouse-rna   # OK: N datasets (종료 코드 0)
+```
+
+- 빈 필수 필드, 허용되지 않는 `dataset_type`, 빈 contrast, `datasets/`에 없는 파일, 중복된
+  `dataset_id`·`file_path`, 남아 있는 `metadata.json`을 한 줄씩 출력하고 종료 코드 1을 냅니다.
+- GO/KEGG가 출발한 DE와 같은 `experiment_id`·contrast인지, 개체 기준이 지켜졌는지는 보지 않으므로
+  눈으로 확인합니다.
+- 이 레포의 사본이 기준입니다. 앱이 받는 유형이나 필수 필드가 바뀌면 스크립트와 이 절을 함께 고치고
+  파이프라인에 새 사본을 보냅니다(`test/test_check_manifest.py`가 스크립트의 유형을 앱과 대조합니다).
+- 받는 쪽은 Database Browser의 Import Folder로 반입합니다. 결과 창에 organism·contrast·Experiment ID
+  누락 안내가 없으면 통과입니다.
+
+### 10.7 이미 납품한 실행
+
+다시 반입하지 않습니다. 기존 DB 항목은 ID가 무작위라, 새로 만든 결과를 반입하면 같은 결과가 하나 더
+생깁니다. 대신 DB에서 뽑은 보완 대상 목록(`dataset_id` 포함)에 파이프라인이 `project_name`,
+`experiment_id`, contrast를 채워 돌려주고, 요청자가 Suggest Experiments·Bulk Edit로 반영합니다.
+
+### 10.8 변경 기록
+
+| 날짜 | 내용 |
+|------|------|
+| 2026-12-12 | 규약 요청. RNA-seq DE/GO 파이프라인 적용 |
+| 2026-12-13 | `experiment_id` 개체 기준, `organism` 의미, `source`·`accession`·표본/개체 ID 필드, `unsupported_datasets[]`, `metadata.json` 검사 추가. 실행 폴더명은 바꾸지 않고 `project_name`을 기준으로 함 |
 
 ---
 

@@ -453,12 +453,19 @@ class ComparisonResult:
 
 
 def _coerce_list(value) -> list:
-    """str or list → list 변환 (researcher 필드용)."""
+    """str or list → list 변환 (researcher·표본 ID 필드용)."""
     if isinstance(value, list):
         return value
     if isinstance(value, str) and value:
         return [value]
     return []
+
+
+#: manifest 선택 필드 — 값이 있을 때만 metadata.json에 쓴다 (빈 키로 파일을 불리지 않게).
+OPTIONAL_MANIFEST_FIELDS = (
+    'source', 'accession', 'samples_case', 'samples_control',
+    'subjects_case', 'subjects_control', 'samples', 'subjects',
+)
 
 
 @dataclass
@@ -504,6 +511,19 @@ class PreloadedDatasetMetadata:
     contrast_control: str = ""           # 비교의 control 라벨 (예: "Ctrl")
     analysis_date: str = ""              # 분석 실행일 (YYYY-MM-DD)
 
+    # 출처 (파이프라인 manifest 선택 필드)
+    source: str = ""                     # "lab" | "public"
+    accession: str = ""                  # 공개 데이터 번호 (예: GEO series)
+    # 표본·개체 ID (manifest 선택 필드) — DE·GO/KEGG·ATAC은 case/control별, Multi-Group은
+    # 전체. 아직 분석에는 쓰지 않고 보관만 한다: 실험 ID가 다른데 개체(동물·기증자)가
+    # 겹치는 결과를 찾는 데 쓸 값이다.
+    samples_case: List[str] = field(default_factory=list)
+    samples_control: List[str] = field(default_factory=list)
+    subjects_case: List[str] = field(default_factory=list)
+    subjects_control: List[str] = field(default_factory=list)
+    samples: List[str] = field(default_factory=list)
+    subjects: List[str] = field(default_factory=list)
+
     # ATAC-seq 전용 메타데이터
     genome_build: str = ""               # 참조 게놈 (예: mm10, hg38)
     peak_caller: str = ""                # Peak caller (예: MACS2, HOMER)
@@ -546,6 +566,14 @@ class PreloadedDatasetMetadata:
             'contrast_case': self.contrast_case,
             'contrast_control': self.contrast_control,
             'analysis_date': self.analysis_date,
+            'source': self.source,
+            'accession': self.accession,
+            'samples_case': list(self.samples_case),
+            'samples_control': list(self.samples_control),
+            'subjects_case': list(self.subjects_case),
+            'subjects_control': list(self.subjects_control),
+            'samples': list(self.samples),
+            'subjects': list(self.subjects),
             'genome_build': self.genome_build,
             'peak_caller': self.peak_caller,
             'expression_schema': self.expression_schema,
@@ -571,6 +599,9 @@ class PreloadedDatasetMetadata:
             out['dataset_type'] = self.raw_dataset_type
         if not out.get('analysis_recipe'):
             out.pop('analysis_recipe', None)
+        for key in OPTIONAL_MANIFEST_FIELDS:
+            if not out.get(key):
+                out.pop(key, None)
         return out
     
     @staticmethod
@@ -614,6 +645,14 @@ class PreloadedDatasetMetadata:
             contrast_case=data.get('contrast_case', '') or '',
             contrast_control=data.get('contrast_control', '') or '',
             analysis_date=data.get('analysis_date', ''),
+            source=str(data.get('source') or ''),
+            accession=str(data.get('accession') or ''),
+            samples_case=_coerce_list(data.get('samples_case')),
+            samples_control=_coerce_list(data.get('samples_control')),
+            subjects_case=_coerce_list(data.get('subjects_case')),
+            subjects_control=_coerce_list(data.get('subjects_control')),
+            samples=_coerce_list(data.get('samples')),
+            subjects=_coerce_list(data.get('subjects')),
             genome_build=data.get('genome_build', ''),
             peak_caller=data.get('peak_caller', ''),
             expression_schema=data.get('expression_schema', {}) or {},

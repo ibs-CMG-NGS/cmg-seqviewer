@@ -288,7 +288,9 @@ class MCPToolService:
         info["handle"] = handle
         return info
 
-    _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name", "experiment_id")
+    _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name", "experiment_id",
+                              "accession", "samples_case", "samples_control",
+                              "subjects_case", "subjects_control", "samples", "subjects")
 
     @staticmethod
     def _withhold_input_names(meta: dict) -> None:

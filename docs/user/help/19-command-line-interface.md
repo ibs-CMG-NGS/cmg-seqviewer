@@ -382,7 +382,8 @@ cmg-seqviewer-cli datasets describe <dataset_id> --json
 ```
 
 `datasets describe` loads the parquet to include its schema; add `--no-schema`
-to read metadata only. `--query` searches alias/notes/tags/researcher;
+to read metadata only. `--query` searches alias, condition, notes, tags,
+researcher and accession;
 `--cell-type`, `--organism`, `--researcher`, and `--tag` add filters.
 
 `datasets load` exports a database entry to a plain file so it can feed into

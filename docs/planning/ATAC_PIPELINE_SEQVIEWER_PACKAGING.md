@@ -2,6 +2,9 @@
 
 > **Status (2026-10-23)**: Open external-pipeline coordination.
 > Viewer-side defensive handling is implemented; the remaining items require pipeline-side packaging changes.
+>
+> **현재 납품 규약은 [pipeline-integration.md §10](../developer/pipeline-integration.md#10-cmg-파이프라인-납품-규약)과
+> `scripts/check_manifest.py`입니다(2026-12-13).** 이 문서는 2026-10 요구사항 기록이며, 둘이 다르면 §10을 따릅니다.
 
 ## 배경
 
@@ -219,6 +222,10 @@ write_parquet(go_results, output_path)         # 순수 GO/KEGG term 행만 저�
 이 규칙을 **공식 표준으로 유지**하면, 앱 측에서 manifest가 없을 때
 경로명을 파싱하여 `researcher`와 `analysis_date`를 자동 추론하는 fallback이 가능하다.
 
+**2026-12-13 결정:** 실제 실행 폴더는 `YYYY-MM-이니셜-[organism-]type`이다. 폴더명은 바꾸지
+않고 manifest의 `project_name`을 기준으로 삼으며, 앱은 manifest에 값이 없을 때만 경로명에서
+추론한다(`docs/developer/pipeline-integration.md` §9.4).
+
 ### 목표 manifest 포맷 (전체 필드)
 
 ```json
@@ -246,7 +253,7 @@ write_parquet(go_results, output_path)         # 순수 GO/KEGG term 행만 저�
 ### ⚠️ 앱 측 후속 작업 (backlog)
 
 - Import 시 manifest의 `researcher`, `project_name` 필드를 읽어 DB에 저장
-- 경로명 파싱 fallback (`/YYYY-이니셜-organism-type/` → researcher, analysis_date 자동 추론)
+- 경로명 파싱 fallback (`/YYYY-[MM-]이니셜-…/` → project, researcher, analysis_date 자동 추론) — 구현됨
 - Database Browser에 Researcher 컬럼 추가 및 텍스트 검색 대상 포함
 - Import 다이얼로그에서 추론값 미리채우기 + 수동 수정 가능
 
@@ -261,6 +268,6 @@ write_parquet(go_results, output_path)         # 순수 GO/KEGG term 행만 저�
 - [ ] manifest에 `de_method`, `analysis_date` 필드 추가 (GO Info 행에서 이동)
 - [ ] manifest에 `researcher`, `project_name`, `analysis_date` 필드 추가 (문제 4)
 - [ ] tags 배열에 researcher 이니셜 자동 포함
-- [ ] 경로명 규칙 `/YYYY-이니셜-organism-type/` 표준으로 유지
+- [x] 경로명 규칙: 폴더명은 그대로 두고 manifest `project_name`을 기준으로 함 (2026-12-13)
 - [ ] (앱 측, 별도 작업) Database Browser "Import Folder"가 manifest를 읽도록 개선
 - [ ] (앱 측, 별도 작업) Researcher 필드 및 텍스트 검색 확장

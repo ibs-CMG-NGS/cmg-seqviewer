@@ -48,6 +48,16 @@ def test_old_metadata_loads_with_empty_new_fields():
     ("6H vs Ctrl DE", ""),
     ("results", ""),
     ("2026_DE", ""),
+    # pipeline exports: "<run folder>_<comparison>" and underscored run results
+    ("2026-05-abc-rna_6H_vs_Ctrl_DE.parquet", "2026-05-abc-rna"),
+    ("2026-07-xyz-rna-human_A_vs_B_GO_KEGG.parquet", "2026-07-xyz-rna-human"),
+    ("2026_05_abc_rna_Coexpression_Modules.parquet", "2026-05-abc-rna"),
+    ("2026_05_abc_rna_Cross_Condition_GO.parquet", "2026-05-abc-rna"),
+    ("GSE000001-demo-mouse_A_vs_B_DE.parquet", "GSE000001-demo-mouse"),
+    ("GSE000001_demo_mouse_Multi_Group.parquet", "GSE000001-demo-mouse"),
+    ("GSE000001-demo-mouse Coexpression-Modules", "GSE000001-demo-mouse"),
+    ("6H_vs_Ctrl_DE.parquet", ""),
+    ("2026-05-01_results.parquet", ""),   # a date, not a run
 ])
 def test_project_from_name(name, expected):
     assert project_from_name(name) == expected

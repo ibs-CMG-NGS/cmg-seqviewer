@@ -432,24 +432,41 @@ def _normalize_manifest_item(item: Dict[str, Any]) -> Dict[str, Any]:
     return norm
 
 
+# 실행 폴더명에서 이니셜이 끝나는 곳: organism·assay 단어
+_FOLDER_NAME_STOP = {
+    'mouse', 'human', 'rat', 'macaque', 'marmoset',
+    'rna', 'atac', 'chip', 'scrna', 'snrna', 'mirna', 'multi', 'cutrun', 'cuttag',
+}
+
+
 def _parse_researcher_from_path(source_dir) -> tuple:
-    """경로명 /YYYY-이니셜-organism-type/ 에서 researcher 목록과 연도를 추론.
+    """실행 폴더명에서 researcher 목록과 분석 연·월을 추론.
+
+    폴더명 규칙은 ``YYYY-MM-이니셜-[organism-]type`` (예전 실행은
+    ``YYYY-이니셜-organism-type``). 이니셜은 연(·월) 다음부터 organism·assay 단어
+    앞까지의 짧은 알파벳 조각이다. 날짜는 월이 있으면 ``YYYY-MM-01``, 없으면
+    ``YYYY-01-01`` — manifest의 analysis_date가 없을 때만 쓰는 근사값이다.
     Returns (researcher: list[str], analysis_date: str)."""
-    import re
-    name = Path(source_dir).name
-    parts = name.split('-')
-    if not (parts and parts[0].isdigit() and len(parts[0]) == 4 and len(parts) >= 3):
+    parts = [p for p in Path(source_dir).name.split('-') if p]
+    if not (len(parts) >= 3 and parts[0].isdigit() and len(parts[0]) == 4):
         return [], ''
-    year = parts[0]
-    # 마지막 2개(organism, type) 제외, 중간 segments 중 짧은 것(≤4자, 알파벳)이 이니셜
-    middle = parts[1:-2] if len(parts) > 3 else parts[1:-1]
-    researchers = [p for p in middle if p.isalpha() and len(p) <= 4]
-    analysis_date = f"{year}-01-01"
-    return researchers, analysis_date
+    year, rest = parts[0], parts[1:]
+    month = '01'
+    if rest[0].isdigit() and len(rest[0]) == 2 and 1 <= int(rest[0]) <= 12:
+        month, rest = rest[0], rest[1:]
+    researchers = []
+    for part in rest:
+        if part.lower() in _FOLDER_NAME_STOP or not (part.isalpha() and len(part) <= 4):
+            break
+        researchers.append(part)
+    else:
+        researchers = researchers[:-1]   # organism·assay 단어 없이 끝나면 마지막 조각은 type
+    return researchers, f"{year}-{month}-01"
 
 
 def _parse_project_from_path(source_dir) -> str:
-    """경로명이 파이프라인 규칙 /YYYY-이니셜-organism-type/ 을 따르면 그 이름을 프로젝트명으로.
+    """경로명이 실행 폴더 규칙(``YYYY-MM-이니셜-…``, ``YYYY-이니셜-…``, ``GSE<번호>-…``)을
+    따르면 그 이름을 프로젝트명으로 (manifest에 project_name이 없을 때만 쓰인다).
 
     규칙을 따르지 않는 폴더(예: 'results', 'Downloads')는 빈 문자열 — 아무 폴더명을
     프로젝트로 삼으면 서로 다른 실험이 한 실험으로 묶일 수 있다.
@@ -1305,12 +1322,15 @@ class DatabaseManager:
                 # (직접 등록하지 않고 _scan_and_auto_import 에 맡김)
 
             # 복사 후 자동 스캔 실행 → 새로 복사된 파일 등록
+            ids_before = {m.dataset_id for m in self.metadata_list}
             imported = self._scan_and_auto_import(self.datasets_dir)
 
-            # 방금 스캔으로 추가된 항목에 path 추론 메타데이터 채우기
-            if path_researchers or path_date:
+            # 방금 스캔으로 추가된 항목에만 path 추론 메타데이터 채우기 — DB에 이미 있던
+            # 데이터셋은 이 폴더와 상관없으므로 건드리지 않는다
+            if path_project or path_researchers or path_date:
                 for meta in self.metadata_list:
-                    _apply_path_fallback(meta)
+                    if meta.dataset_id not in ids_before:
+                        _apply_path_fallback(meta)
 
         if imported > 0:
             self._save_metadata()
@@ -1847,7 +1867,7 @@ class DatabaseManager:
         데이터셋 검색
         
         Args:
-            query: 검색 쿼리 (alias, notes, experiment_condition에서 검색)
+            query: 검색 쿼리 (alias, notes, experiment_condition, tags, researcher, accession)
             cell_type: 세포 타입 필터
             organism: 생물종 필터
             tags: 태그 필터
@@ -1857,7 +1877,7 @@ class DatabaseManager:
         """
         results = self.metadata_list.copy()
         
-        # 쿼리 검색 (alias, condition, notes, tags, researcher 통합)
+        # 쿼리 검색 (alias, condition, notes, tags, researcher, accession 통합)
         if query:
             query_lower = query.lower()
             results = [
@@ -1867,6 +1887,7 @@ class DatabaseManager:
                 or query_lower in meta.experiment_condition.lower()
                 or any(query_lower in t.lower() for t in meta.tags)
                 or any(query_lower in r.lower() for r in meta.researcher)
+                or query_lower in meta.accession.lower()
             ]
         
         # 세포 타입 필터

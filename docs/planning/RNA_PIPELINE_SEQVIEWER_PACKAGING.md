@@ -2,6 +2,9 @@
 
 > **Status (2026-10-23)**: Open external-pipeline coordination.
 > Viewer-side defensive handling is implemented; the remaining items require pipeline-side packaging changes.
+>
+> **현재 납품 규약은 [pipeline-integration.md §10](../developer/pipeline-integration.md#10-cmg-파이프라인-납품-규약)과
+> `scripts/check_manifest.py`입니다(2026-12-13).** 이 문서는 2026-10 요구사항 기록이며, 둘이 다르면 §10을 따릅니다.
 
 ## 배경
 
@@ -118,8 +121,8 @@ RNA-seq 파이프라인이 `seqviewer_manifest.json`을 생성하지 않거나,
 | `padj_cutoff` / `log2fc_cutoff` | 분석에 사용한 임계값 | ✅ config_used.yml에 존재 |
 | `tags` | `["DE"/"GO", "RNA", 조건1, 조건2]` | ✅ 비교 설정값으로 자동 생성 가능 |
 | `cell_type` / `tissue` / `timepoint` | 실험 메타데이터 | ⚠️ 샘플 메타데이터 CSV에 있으면 채우고, 없으면 공란 유지(허용) |
-| `project_name` | 실행 폴더명 (`YYYY-이니셜-organism-type`, 예: `2026-05-abc-rna`) | ✅ 출력 경로 |
-| `experiment_id` | 표본을 공유하는 결과 묶음 ID. 기본 = `project_name`. 한 실행에 Control 그룹이 둘 이상이거나 assay가 섞이면 `project/Control라벨` 식으로 구분 | ✅ 비교 설정값 |
+| `project_name` | 실행 폴더명 (`YYYY-MM-이니셜-[organism-]type`, 예: `2026-05-abc-rna`; 공개 데이터는 `GSE<번호>-<설명>-<종>`) | ✅ 출력 경로 |
+| `experiment_id` | 개체(동물·기증자)를 공유하는 결과 묶음 ID. 기본 = `project_name`. 한 실행에 Control 그룹이 둘 이상이거나 assay가 섞이면 `project/Control라벨` 식으로 구분 | ✅ 비교 설정값 |
 | `contrast_case` / `contrast_control` | 비교의 case / control 라벨 (예: `Acute_1D` / `Control`) | ✅ 비교 설정값 |
 
 **`experiment_id` 규칙 (seqviewer meta 분석 P3).** 같은 실험의 DE, 그 DE에서 나온 GO/KEGG, 같은
@@ -157,13 +160,15 @@ parquet 컬럼만 보고 타입을 추측한다. 파이프라인이 manifest를 
 파이프라인 결과 폴더 최상위 이름에 연구자·날짜 정보를 포함하는 관행을 **공식 표준으로 유지**:
 
 ```
-/2026-ljh-mouse-rna/           # YYYY-이니셜들-organism-type
-/2025-hiy-human-rna/
-/2025-ljh-hiy-mouse-atac/      # 복수 연구자
+/2026-05-abc-mouse-rna/        # YYYY-MM-이니셜-[organism-]type
+/2026-07-abc-rna-human/        # organism이 type 뒤에 오기도 함
+/2025-abc-xyz-mouse-atac/      # 예전 실행: YYYY-이니셜들-organism-type (복수 연구자)
+/GSE<번호>-<설명>-<종>/         # 공개 데이터
 ```
 
-manifest가 없을 때 앱 측에서 이 경로명을 파싱하여 `researcher`와 `analysis_date`를
-자동 추론하는 fallback이 가능하다.
+**2026-12-13 결정:** 이미 납품한 폴더명은 바꾸지 않고, manifest의 `project_name`을 기준으로
+삼는다. 앱은 manifest에 `project_name`·`researcher`·`analysis_date`가 비어 있을 때만 위
+경로명에서 추론한다(`docs/developer/pipeline-integration.md` §9.4).
 
 ### 목표 manifest 포맷 (전체 필드 — DE 데이터셋 예시)
 
@@ -247,6 +252,6 @@ seqviewer/
 - [ ] tags 배열에 researcher 이니셜 자동 포함
 - [ ] GO/KEGG parquet 저장 전 `ontology='Info'` 행 및 `Parameter`/`Value` 컬럼 제거 — manifest에만 기록
 - [ ] DE parquet에 `direction` 컬럼 포함 (`UP`/`DOWN`/`NS`, padj/log2FC 기준 자동 계산)
-- [ ] 경로명 규칙 `/YYYY-이니셜-organism-type/` 표준으로 유지
+- [x] 경로명 규칙: 폴더명은 그대로 두고 manifest `project_name`을 기준으로 함 (2026-12-13)
 - [ ] (앱 측, 별도 작업) Database Browser "Import Folder"가 manifest를 읽도록 개선
 - [ ] (앱 측, 별도 작업) Researcher 필드 및 텍스트 검색 확장
