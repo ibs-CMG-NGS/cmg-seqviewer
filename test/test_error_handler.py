@@ -63,7 +63,10 @@ def _run(install: bool):
 def test_without_handler_a_failing_slot_aborts_the_process():
     proc = _run(install=False)       # PyQt6 default: qFatal → SIGABRT ("Aborted")
     assert proc.returncode != 0 and "ALIVE" not in proc.stdout
-    assert "ValueError: boom from a slot" in proc.stderr
+    if sys.platform != "win32":
+        # on Windows the aborted process leaves nothing in the captured stderr
+        # (seen on the v1.6.0 release build); the process still ends
+        assert "ValueError: boom from a slot" in proc.stderr
 
 
 def test_with_handler_the_app_survives_slot_and_thread_errors():

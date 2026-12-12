@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import sys
+
 import pandas as pd
 import pytest
 from PyQt6.QtWidgets import QDialog, QDialogButtonBox
@@ -152,6 +154,9 @@ def test_applies_to_follows_the_current_dataset(window):
     assert window.filter_panel.target_label.text() == "Applies to: DE_A › Whole Dataset"
 
 
+@pytest.mark.skipif(sys.platform != "linux",
+                    reason="pixel widths depend on the platform's fonts and widget style; "
+                           "the 320 px limit is calibrated on Linux (276 px for every type)")
 @pytest.mark.parametrize("kind", [DE, ATAC, GO, DatasetType.COMPOSITION])
 def test_filter_panel_stays_narrow_for_every_dataset_type(qtbot, kind):
     """Every section is one control per line, so the panel fits ~280 px (was 360 px fixed).
