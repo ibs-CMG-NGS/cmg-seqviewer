@@ -537,6 +537,10 @@ class PreloadedDatasetMetadata:
 
     # Expression distribution 전용 (pseudobulk/quantile layout, sample/condition, companions)
     distribution_schema: Dict[str, Any] = field(default_factory=dict)
+    # 컬렉션 동기화 기록 (services/collection_sync.py): 컬렉션 이름·릴리스, 반영한 파일
+    # sha256, 그때 컬렉션이 준 필드 값. 다음 동기화가 앱에서 고친 값과 컬렉션이 바꾼 값을
+    # 구별하는 데 쓴다. 컬렉션에서 오지 않은 항목은 비어 있다.
+    collection: Dict[str, Any] = field(default_factory=dict)
     
     def to_dict(self) -> Dict[str, Any]:
         """딕셔너리로 변환 (JSON 저장용)"""
@@ -579,6 +583,7 @@ class PreloadedDatasetMetadata:
             'expression_schema': self.expression_schema,
             'distribution_schema': self.distribution_schema,
             'analysis_recipe': self.analysis_recipe,
+            'collection': self.collection,
         }
 
     def to_disk_dict(self) -> Dict[str, Any]:
@@ -597,8 +602,9 @@ class PreloadedDatasetMetadata:
             out['analysis_recipe'] = recipe
         elif self.dataset_type == DatasetType.UNKNOWN and self.raw_dataset_type:
             out['dataset_type'] = self.raw_dataset_type
-        if not out.get('analysis_recipe'):
-            out.pop('analysis_recipe', None)
+        for key in ('analysis_recipe', 'collection'):
+            if not out.get(key):
+                out.pop(key, None)
         for key in OPTIONAL_MANIFEST_FIELDS:
             if not out.get(key):
                 out.pop(key, None)
@@ -657,4 +663,5 @@ class PreloadedDatasetMetadata:
             peak_caller=data.get('peak_caller', ''),
             expression_schema=data.get('expression_schema', {}) or {},
             distribution_schema=data.get('distribution_schema', {}) or {},
+            collection=dict(data.get('collection') or {}),
         )

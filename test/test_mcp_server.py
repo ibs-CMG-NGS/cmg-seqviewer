@@ -563,14 +563,16 @@ def test_database_list_redacts_identifying_fields_at_schema_only(tmp_path):
 def test_database_list_redacts_accession_and_sample_ids_at_schema_only(tmp_path):
     db_dir = tmp_path / "appdb"
     _seed_database(db_dir, source="public", accession="GSE000001",
-                   samples_case=["S4"], subjects_case=["m2"], subjects=["m1", "m2"])
-    hidden = ("accession", "samples_case", "subjects_case", "subjects")
+                   samples_case=["S4"], subjects_case=["m2"], subjects=["m1", "m2"],
+                   collection={"name": "Lab", "fields": {"researcher": ["jdoe"]}})
+    hidden = ("accession", "samples_case", "subjects_case", "subjects", "collection")
     entry = _service_with_db(tmp_path, db_dir, allow_database=True).list_database()["datasets"][0]
     assert entry["source"] == "public"
     assert not [key for key in hidden if key in entry]
     shown = _service_with_db(tmp_path, db_dir, allow_database=True,
                              data_policy="aggregate").list_database()["datasets"][0]
     assert shown["accession"] == "GSE000001" and shown["subjects"] == ["m1", "m2"]
+    assert shown["collection"]["name"] == "Lab"
 
 
 def test_database_list_shows_identifying_fields_with_aggregate_policy(tmp_path):

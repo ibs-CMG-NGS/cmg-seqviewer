@@ -60,7 +60,7 @@ PYTHONPATH=src python -m cli --help
 | `query` | Select columns/rows without filtering |
 | `plot` | Render a registered plot type headlessly |
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
-| `datasets` | List, describe, or load datasets from the pre-loaded database |
+| `datasets` | List, describe, or load datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
 | `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene; `meta recompute` re-checks a saved result |
 | `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, meta-signature (+GSEA prerank), or Multi-Group modules / significant genes |
@@ -413,6 +413,54 @@ The exported file is a plain table — Expression Summary companion data
 (`pct_matrix`/`gene_index`/`cell_type_summary`) does not travel with it, so
 `expression lookup` on a file loaded this way degrades to mean-only ranking
 the same way it would on any bare file (see `expression` below).
+
+`datasets sync-collection` keeps the database in step with a dataset
+collection: a set of project folders (each one an Import Folder folder,
+Section 3.8) with a `collection.json` index. Give it a local copy of the
+collection: the downloaded folder, or the downloaded zip file. When a download
+arrives as several zip files, give all of them at once. When you download only
+some project folders from the web, select `collection.json` together with them.
+Without `--apply` it only prints a preview:
+
+```bash
+cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection.zip
+cmg-seqviewer-cli datasets sync-collection part-001.zip part-002.zip --apply
+cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection --json
+```
+
+Each dataset gets one status. Lines marked `*` in the preview are what
+`--apply` does:
+
+| Status | Meaning | With `--apply` |
+|---|---|---|
+| new | Not in the database yet | Imported |
+| content updated | The collection's file changed | File replaced, metadata updated |
+| metadata updated | Only the metadata changed | Metadata updated |
+| unchanged | Nothing changed | Nothing |
+| not in this copy | Listed in `collection.json`, but its project or file was not downloaded | Skipped |
+| file not ready | Size or checksum differs from `collection.json` (download incomplete or damaged) | Skipped |
+| invalid | The project's manifest is missing or disagrees with `collection.json` | Skipped |
+| dropped from collection | Synced before, no longer in the collection | Kept; only reported, with the reason the collection gives |
+
+The collection decides the experiment fields (type, alias, organism, project,
+Experiment ID, contrast, condition, timepoint, cell type, tissue, researcher,
+dates, genome build, source, accession, sample and subject IDs). A value you
+edited in the app is kept as long as the collection does not change that
+field. When both changed, the preview lists the field as a conflict, and
+`--apply` uses the collection's value. Notes and tags stay yours; the
+collection only adds tags it has not given before.
+
+A new dataset is listed but not marked `*` when its file is identical to an
+entry already in the database under another ID (imported before the
+collection), or when the collection says it renamed an entry you have.
+Importing it would add the same dataset twice.
+
+A content update names any saved meta-analysis result that uses the dataset
+as an input; **Recompute from Recipe** will then report that input as changed.
+A copy from an older release than the one already synced is not applied
+(`--allow-older` applies it anyway). After a sync the downloaded copy can be
+deleted. The database keeps what it needs for the next sync. If the app is
+open while you sync, click **🔄 Refresh** in the Database Browser afterwards.
 
 ### `compare`
 
