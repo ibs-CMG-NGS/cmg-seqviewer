@@ -331,6 +331,9 @@ def cmd_datasets_annotate(args: argparse.Namespace) -> int:
     return 0
 
 
+_MOVE_LABELS = {"mapping": "mapping CSV", "renamed": "renamed in the collection",
+                "sha256": "same file"}
+
 _SYNC_LABELS = {
     "new": "new", "content_updated": "content updated", "metadata_updated": "metadata updated",
     "unchanged": "unchanged", "not_in_copy": "not in this copy",
@@ -346,16 +349,26 @@ def _print_sync_plan(plan, result) -> None:
         print(f"WARNING: {warning}")
     counts = plan.counts()
     print("  ".join(f"{_SYNC_LABELS[k]}: {n}" for k, n in counts.items()))
+    if plan.moves:
+        by_basis = {}
+        for move in plan.moves:
+            by_basis[move["basis"]] = by_basis.get(move["basis"], 0) + 1
+        print(f"existing entries paired with collection datasets: {len(plan.moves)} ("
+              + ", ".join(f"{_MOVE_LABELS[b]} {n}" for b, n in by_basis.items())
+              + "); their IDs move to the collection's, old IDs still work")
     conflicts = sum(len(i.conflicts) for i in plan.items)
     if conflicts:
         print(f"conflicts (edited in the app and changed in the collection): {conflicts}; "
               "the collection value is applied")
     for item in plan.items:
-        if item.status in ("unchanged", "not_in_copy"):
+        if item.status in ("unchanged", "not_in_copy") and not item.move_from:
             continue
         mark = "*" if item.selected else " "
         print(f"{mark} [{_SYNC_LABELS[item.status]}] {item.dataset_id}\t{item.alias}\t"
               f"({item.project})")
+        if item.move_from:
+            print(f"      ID move: {item.move_from} -> {item.dataset_id} "
+                  f"({_MOVE_LABELS.get(item.move_basis, item.move_basis)})")
         if item.detail:
             print(f"      {item.detail}")
         if item.rows:
@@ -382,18 +395,23 @@ def _print_sync_plan(plan, result) -> None:
               "Review, then re-run with --apply)")
         return
     print(f"imported: {len(result['imported'])}  replaced: {len(result['replaced'])}  "
-          f"metadata updated: {len(result['updated'])}  records refreshed: {result['recorded']}")
+          f"metadata updated: {len(result['updated'])}  records refreshed: {result['recorded']}"
+          f"  IDs moved: {len(result['moved'])}")
+    if result.get("backup"):
+        print(f"metadata.json before the ID move: {result['backup']}")
     for fail in result["failed"]:
         print(f"FAILED: {fail['dataset_id']} {fail['alias']}: {fail['error']}")
 
 
 def cmd_datasets_sync_collection(args: argparse.Namespace) -> int:
     """Preview (default) or apply a sync from a local collection copy."""
-    from services.collection_sync import CollectionCopy, CollectionError, apply, preview
+    from services.collection_sync import (CollectionCopy, CollectionError, apply, preview,
+                                          read_mapping)
     manager = _database_service(args).db
     try:
+        mapping = read_mapping(args.mapping) if args.mapping else None
         with CollectionCopy([Path(p) for p in args.copy]) as copy:
-            plan = preview(manager, copy)
+            plan = preview(manager, copy, mapping=mapping)
             result = None
             if args.apply:
                 if plan.older_release and not args.allow_older:
@@ -1269,6 +1287,8 @@ def build_parser() -> argparse.ArgumentParser:
                            help="database 디렉터리 (기본: 앱 데이터 경로)")
     p_ds_sync.add_argument("--apply", action="store_true",
                            help="미리보기의 기본 선택('*')을 반영 (없으면 출력만)")
+    p_ds_sync.add_argument("--mapping", default=None,
+                           help="예전 ID ↔ 컬렉션 ID 매핑 CSV (열: dataset_id, collection_dataset_id)")
     p_ds_sync.add_argument("--allow-older", action="store_true",
                            help="이미 맞춘 릴리스보다 오래된 사본도 반영")
     p_ds_sync.add_argument("--json", action="store_true", help="JSON으로 출력")

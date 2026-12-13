@@ -15,11 +15,18 @@ updates metadata and writes a sync record on each entry
 compares against, so the copy can be deleted after a sync, and an in-app edit
 can be told apart from a collection change. Nothing is ever deleted: a dataset
 that left the collection is only reported.
+
+Entries imported before the collection carry other IDs. The preview pairs them
+with their collection dataset (P2: mapping CSV, the collection's own renames,
+or an identical file) and :func:`apply` moves them to the collection ID, keeping
+the old ID in ``previous_ids`` so saved project files and meta recipes still
+find them. metadata.json is backed up first.
 """
 
 from __future__ import annotations
 
 import copy as _copy
+import csv
 import hashlib
 import json
 import os
@@ -65,6 +72,9 @@ INVALID = "invalid"
 DROPPED = "dropped"
 #: Preview order.
 STATUSES = (NEW, CONTENT, METADATA, UNCHANGED, NOT_IN_COPY, NOT_READY, INVALID, DROPPED)
+
+#: How an existing entry was paired with a collection dataset, in priority order.
+MOVE_BASES = ("mapping", "renamed", "sha256")
 
 
 class CollectionError(Exception):
@@ -332,6 +342,8 @@ class SyncItem:
     saved_results: List[str] = field(default_factory=list)   # stored meta results using this input
     duplicate_of: str = ""   # existing entry holding the same file under another ID
     no_record: bool = False  # in the database without a sync record
+    move_from: str = ""      # existing entry moved to this collection ID (P2)
+    move_basis: str = ""     # one of MOVE_BASES
     selected: bool = False
     _meta: Optional[PreloadedDatasetMetadata] = field(default=None, repr=False)
     _folder: str = field(default="", repr=False)
@@ -346,7 +358,8 @@ class SyncItem:
         out = {"dataset_id": self.dataset_id, "alias": self.alias, "project": self.project,
                "status": self.status, "selected": self.selected}
         for key in ("detail", "changes", "kept_local", "new_tags", "rows", "columns_added",
-                    "columns_removed", "saved_results", "duplicate_of", "no_record"):
+                    "columns_removed", "saved_results", "duplicate_of", "no_record",
+                    "move_from", "move_basis"):
             value = getattr(self, key)
             if value:
                 out[key] = value
@@ -362,6 +375,7 @@ class SyncPlan:
     older_release: bool
     items: List[SyncItem]
     warnings: List[str] = field(default_factory=list)
+    moves: List[Dict[str, str]] = field(default_factory=list)   # every pair found: from, to, basis
 
     def counts(self) -> Dict[str, int]:
         out = {s: 0 for s in STATUSES}
@@ -374,7 +388,8 @@ class SyncPlan:
                 "generated": self.generated, "last_synced_release": self.last_synced_release,
                 "older_release": self.older_release, "counts": self.counts(),
                 "conflicts": sum(len(i.conflicts) for i in self.items),
-                "warnings": list(self.warnings), "items": [i.to_dict() for i in self.items]}
+                "warnings": list(self.warnings), "moves": list(self.moves),
+                "items": [i.to_dict() for i in self.items]}
 
 
 def _record(meta: PreloadedDatasetMetadata, name: str) -> Dict[str, Any]:
@@ -425,7 +440,8 @@ def _set_value(local: PreloadedDatasetMetadata, source: PreloadedDatasetMetadata
 def _field_changes(local, cmeta, record) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Managed-field differences. With a record: collection-only change → update,
     user-only change → kept, both → conflict. Without one we cannot tell who
-    changed a value, so every difference is a conflict (default: collection value)."""
+    changed a value, so a difference is a conflict (default: collection value),
+    except where the database value is empty (filling it overwrites nothing)."""
     previous = record.get("fields") if record else None
     changes, kept = [], []
     for name in MANAGED_FIELDS:
@@ -433,7 +449,7 @@ def _field_changes(local, cmeta, record) -> Tuple[List[Dict[str, Any]], List[str
         if mine == theirs:
             continue
         if not isinstance(previous, dict) or name not in previous:
-            kind = "conflict"
+            kind = "update" if mine in ("", []) else "conflict"
         elif mine == previous[name]:
             kind = "update"
         elif theirs == previous[name]:
@@ -497,9 +513,97 @@ def _project_entries(copy: CollectionCopy) -> List[Dict[str, Any]]:
     return out
 
 
-def preview(db, copy: CollectionCopy) -> SyncPlan:
+def read_mapping(path) -> List[Tuple[str, str]]:
+    """(database ID, collection ID) rows of a mapping CSV with the columns
+    ``dataset_id`` and ``collection_dataset_id`` (other columns are ignored;
+    rows without a collection ID are skipped)."""
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            if not {"dataset_id", "collection_dataset_id"} <= set(reader.fieldnames or []):
+                raise CollectionError(
+                    f"{path}: a mapping needs the columns dataset_id and collection_dataset_id")
+            rows = [(str(r.get("dataset_id") or "").strip(),
+                     str(r.get("collection_dataset_id") or "").strip()) for r in reader]
+    except OSError as e:
+        raise CollectionError(f"{path}: cannot read the mapping ({e})")
+    return [(a, b) for a, b in rows if a and b]
+
+
+def _pair_entries(db, name: str, entries: Dict[str, Dict[str, Any]],
+                  retired: Dict[str, Dict[str, Any]], mapping) -> Tuple[Dict[str, Tuple[Any, str]], List[str]]:
+    """Existing entries that are a collection dataset under another ID.
+
+    Claims come from the mapping CSV, then the collection's ``retired`` renames,
+    then identical files (sha256). A higher claim wins; within one kind, a
+    collection ID claimed by several entries, or an entry matching several
+    collection IDs, is not paired. Returns ({collection ID: (entry, basis)}, problems)."""
+    by_id = {m.dataset_id: m for m in db.metadata_list}
+    claims: Dict[str, List[Tuple[str, Any]]] = {basis: [] for basis in MOVE_BASES}
+    problems: List[str] = []
+    for local_id, cid in mapping or []:
+        local = db.get_metadata(local_id)
+        if local is None:
+            problems.append(f"mapping: {local_id} is not in the database")
+        elif local.dataset_id == cid:
+            continue   # moved already
+        elif cid not in entries:
+            problems.append(f"mapping: {cid} is not in collection.json")
+        elif cid in by_id:
+            problems.append(f"mapping: {cid} is already in the database")
+        elif _record(local, name):
+            problems.append(f"mapping: {local_id} was already synced from the collection")
+        else:
+            claims["mapping"].append((cid, local))
+    for old_id, why in retired.items():
+        cid, local = str(why.get("replaced_by") or ""), by_id.get(old_id)
+        if local is not None and cid in entries and cid not in by_id:
+            claims["renamed"].append((cid, local))
+    by_sha: Dict[str, List[str]] = {}
+    for cid, entry in entries.items():
+        if cid not in by_id:
+            by_sha.setdefault(str(entry["sha256"]), []).append(cid)
+    sizes = {entry.get("size") for entry in entries.values()}
+    for m in db.metadata_list:
+        if m.dataset_id in entries or _record(m, name) or not by_sha:
+            continue
+        path = db._find_dataset_file(m.file_path)
+        if path is None or (None not in sizes and path.stat().st_size not in sizes):
+            continue   # cannot be the same file: skip hashing it
+        fp = db.input_fingerprint(m.dataset_id)
+        for cid in by_sha.get(fp["file_sha256"], []) if fp else []:
+            claims["sha256"].append((cid, m))
+
+    pairs: Dict[str, Tuple[Any, str]] = {}
+    taken: set = set()
+    for basis in MOVE_BASES:
+        open_claims = [(cid, m) for cid, m in claims[basis]
+                       if cid not in pairs and m.dataset_id not in taken]
+        per_cid: Dict[str, set] = {}
+        per_local: Dict[str, set] = {}
+        for cid, m in open_claims:
+            per_cid.setdefault(cid, set()).add(m.dataset_id)
+            per_local.setdefault(m.dataset_id, set()).add(cid)
+        for cid, m in open_claims:
+            if len(per_cid[cid]) > 1:
+                msg = (f"{basis}: several entries match collection dataset {cid} "
+                       f"({', '.join(sorted(per_cid[cid]))}); none moved")
+            elif len(per_local[m.dataset_id]) > 1:
+                msg = (f"{basis}: entry {m.dataset_id} matches several collection datasets "
+                       f"({', '.join(sorted(per_local[m.dataset_id]))}); not moved")
+            else:
+                pairs[cid] = (m, basis)
+                taken.add(m.dataset_id)
+                continue
+            if msg not in problems:
+                problems.append(msg)
+    return pairs, problems
+
+
+def preview(db, copy: CollectionCopy, mapping: Optional[Sequence[Tuple[str, str]]] = None) -> SyncPlan:
     """Sort every dataset of the copy (and every entry that left the collection)
-    into a status. Changes nothing."""
+    into a status. Changes nothing. ``mapping``: (database ID, collection ID)
+    pairs from :func:`read_mapping` for entries imported before the collection."""
     from utils.database_manager import _folder_fallback, _normalize_manifest_item
 
     name = copy.name
@@ -518,6 +622,13 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
                if isinstance(r, dict) and r.get("dataset_id")}
     replaces = {str(r.get("replaced_by")): r for r in retired.values() if r.get("replaced_by")}
 
+    projects = _project_entries(copy)
+    entries = {str(e["dataset_id"]): e for p in projects for e in p["datasets"]
+               if str(e.get("sha256") or "")}
+    pairs, problems = _pair_entries(db, name, entries, retired, mapping)
+    warnings.extend(problems)
+    moved_from = {m.dataset_id for m, _ in pairs.values()}
+
     used_by: Dict[str, List[str]] = {}
     for m in db.metadata_list:
         if m.dataset_type == DatasetType.META_ANALYSIS:
@@ -532,7 +643,7 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
         if sha_owner is None:
             sha_owner = {}
             for m in db.metadata_list:
-                if not _record(m, name):
+                if not _record(m, name) and m.dataset_id not in moved_from:
                     fp = db.input_fingerprint(m.dataset_id)
                     if fp:
                         sha_owner.setdefault(fp["file_sha256"], m)
@@ -540,7 +651,7 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
 
     items: List[SyncItem] = []
     indexed: set = set()
-    for proj in _project_entries(copy):
+    for proj in projects:
         pid, folder = proj["id"], proj["folder"]
 
         def bad(entry, status, detail):
@@ -606,6 +717,9 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
                             _file_rel=_data_rel(copy, folder, cmeta.file_path) or "")
             rel = item._file_rel or None
             local = by_id.get(did)
+            if local is None and did in pairs:
+                local, item.move_basis = pairs[did]
+                item.move_from = local.dataset_id
             if local is None:
                 issue = _file_problem(copy, rel, entry)
                 if issue:
@@ -614,7 +728,7 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
                     item.status, item.selected = NEW, True
                     twin = same_file_entry(item._sha256)
                     old = replaces.get(did)
-                    if old is not None and str(old["dataset_id"]) in by_id:
+                    if old is not None and str(old["dataset_id"]) in by_id:   # not paired: ambiguous
                         item.duplicate_of = str(old["dataset_id"])
                         item.selected = False
                         item.detail = (f"the collection renamed entry "
@@ -634,7 +748,7 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
             if record:
                 local_sha = str(record.get("sha256") or "")
             else:
-                fp = db.input_fingerprint(did)
+                fp = db.input_fingerprint(local.dataset_id)
                 local_sha = fp["file_sha256"] if fp else ""
             item.changes, item.kept_local = _field_changes(local, cmeta, record)
             item.new_tags = _new_tags(local, cmeta, record)
@@ -650,14 +764,17 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
                 item.rows = {"database": db_rows, "collection": new_rows}
                 item.columns_added = [c for c in new_cols if c not in db_cols]
                 item.columns_removed = [c for c in db_cols if c not in new_cols]
-                item.saved_results = list(used_by.get(did, []))
+                ids = {did, local.dataset_id, *local.previous_ids}
+                item.saved_results = sorted({a for i in ids for a in used_by.get(i, [])})
             elif item.changes or item.new_tags:
                 item.status, item.selected = METADATA, True
+            if item.move_from:
+                item.selected = True   # unchanged too: the move itself is the change
             items.append(item)
 
     for m in db.metadata_list:
         rec = _record(m, name)
-        if rec and m.dataset_id not in indexed:
+        if rec and m.dataset_id not in indexed and m.dataset_id not in moved_from:
             why = retired.get(m.dataset_id) or {}
             reason = ", ".join(str(x) for x in (
                 why.get("reason"),
@@ -672,9 +789,11 @@ def preview(db, copy: CollectionCopy) -> SyncPlan:
 
     order = {s: i for i, s in enumerate(STATUSES)}
     items.sort(key=lambda i: (order[i.status], i.project, i.alias))
+    moves = sorted(({"from": m.dataset_id, "to": cid, "basis": basis, "alias": m.alias}
+                    for cid, (m, basis) in pairs.items()), key=lambda r: (r["basis"], r["alias"]))
     return SyncPlan(collection=name, release=copy.release, generated=copy.generated,
                     last_synced_release=last[1] if last else "", older_release=older,
-                    items=items, warnings=warnings)
+                    items=items, warnings=warnings, moves=moves)
 
 
 # ── Apply ─────────────────────────────────────────────────────────────────
@@ -739,13 +858,46 @@ def _apply_content(db, copy: CollectionCopy, item: SyncItem, local, keep, now: s
     local.collection = _make_record(copy, item, now)
 
 
+def _backup_metadata(db) -> str:
+    """Copy metadata.json to <database>/backups/ before IDs change. Returns the path."""
+    src = Path(db.metadata_file)
+    if not src.exists():
+        return ""
+    folder = Path(db.database_dir) / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = folder / f"metadata-before-id-move-{stamp}.json"
+    n = 2
+    while dest.exists():
+        dest = folder / f"metadata-before-id-move-{stamp}-{n}.json"
+        n += 1
+    shutil.copy2(src, dest)
+    return str(dest)
+
+
+def _move_id(by_id: Dict[str, Any], item: SyncItem):
+    local = by_id.get(item.move_from)
+    if local is None:
+        raise CollectionError(f"{item.move_from} is no longer in the database")
+    if item.dataset_id in by_id:
+        raise CollectionError("the collection ID is already in the database")
+    old = local.dataset_id
+    if old not in local.previous_ids:
+        local.previous_ids.append(old)
+    local.dataset_id = item.dataset_id
+    del by_id[old]
+    by_id[local.dataset_id] = local
+    return local
+
+
 def apply(db, copy: CollectionCopy, plan: SyncPlan, selected: Optional[Iterable[str]] = None,
           keep_local: Optional[Dict[str, Iterable[str]]] = None,
           allow_older: bool = False) -> Dict[str, Any]:
     """Apply a preview. ``selected``: dataset IDs to apply (default: the preview's
     default selection). ``keep_local``: dataset ID → fields whose database value
     wins a conflict. Entries that did not change get their sync record refreshed.
-    Saves metadata.json once at the end."""
+    Selected pairs are moved to the collection ID first (metadata.json is backed
+    up before). Saves metadata.json once at the end."""
     if _release_key(plan.release, plan.generated) != _release_key(copy.release, copy.generated):
         raise CollectionError("the preview was made from another copy")
     if plan.older_release and not allow_older:
@@ -755,10 +907,26 @@ def apply(db, copy: CollectionCopy, plan: SyncPlan, selected: Optional[Iterable[
     now = datetime.now().isoformat(timespec="seconds")
     by_id = {m.dataset_id: m for m in db.metadata_list}
     result: Dict[str, Any] = {"imported": [], "replaced": [], "updated": [], "recorded": 0,
-                              "failed": []}
+                              "moved": [], "backup": "", "failed": []}
+    moving = {i.dataset_id for i in plan.items if i.move_from and i.dataset_id in wanted
+              and i.status in (UNCHANGED, CONTENT, METADATA)}
+    if moving:
+        result["backup"] = _backup_metadata(db)
     changed = False
     for item in plan.items:
         local = by_id.get(item.dataset_id)
+        if item.move_from:
+            if item.dataset_id not in moving:
+                continue
+            try:
+                local = _move_id(by_id, item)
+            except Exception as e:  # noqa: BLE001
+                result["failed"].append({"dataset_id": item.dataset_id, "alias": item.alias,
+                                         "error": str(e)})
+                continue
+            result["moved"].append({"from": item.move_from, "to": item.dataset_id,
+                                    "basis": item.move_basis})
+            changed = True
         if item.status == UNCHANGED:
             if local is not None:
                 record = _make_record(copy, item, now)

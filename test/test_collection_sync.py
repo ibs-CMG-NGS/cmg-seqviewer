@@ -151,7 +151,8 @@ def test_first_sync_imports_everything_then_nothing_changes(tmp_path):
     again = DatabaseManager(database_dir=tmp_path / "db")   # record survives a reload
     plan, result = sync(again, col)
     assert set(statuses(plan).values()) == {UNCHANGED}
-    assert result == {"imported": [], "replaced": [], "updated": [], "recorded": 0, "failed": []}
+    assert result == {"imported": [], "replaced": [], "updated": [], "recorded": 0,
+                      "moved": [], "backup": "", "failed": []}
     assert (tmp_path / "db" / "metadata.json").read_text(encoding="utf-8") == stored
 
 
@@ -239,7 +240,7 @@ def test_app_edit_is_kept_until_the_collection_changes_that_field(tmp_path):
     assert item.status == UNCHANGED and item.kept_local == ["experiment_id"]
 
 
-def test_renamed_dataset_is_reported_and_its_new_id_not_imported_twice(tmp_path):
+def test_renamed_dataset_moves_to_its_new_id(tmp_path):
     col1 = build(tmp_path / "r1")
     db = DatabaseManager(database_dir=tmp_path / "db")
     sync(db, col1)
@@ -255,10 +256,16 @@ def test_renamed_dataset_is_reported_and_its_new_id_not_imported_twice(tmp_path)
         "project": P1, "dataset_id": old_id, "file_path": old_file, "reason": "renamed",
         "replaced_by": new_id, "retired_in": "2026-12-20"}])
     plan = look(db, col2)
-    old_item = next(i for i in plan.items if i.dataset_id == old_id)
-    new_item = next(i for i in plan.items if i.dataset_id == new_id)
-    assert old_item.status == DROPPED and "renamed" in old_item.detail and new_id in old_item.detail
-    assert new_item.status == NEW and not new_item.selected and new_item.duplicate_of == old_id
+    assert old_id not in statuses(plan)                     # not reported dropped
+    item = next(i for i in plan.items if i.dataset_id == new_id)
+    assert (item.status, item.move_from, item.move_basis, item.selected) == \
+        (UNCHANGED, old_id, "renamed", True)
+    plan, result = sync(db, col2)
+    assert result["moved"] == [{"from": old_id, "to": new_id, "basis": "renamed"}]
+    meta = db.get_metadata(old_id)                          # old ID still finds it
+    assert meta.dataset_id == new_id and meta.previous_ids == [old_id]
+    assert len(db.metadata_list) == 3
+    assert set(statuses(look(db, col2)).values()) == {UNCHANGED}
 
 
 @pytest.mark.parametrize("older,newer", [
@@ -451,21 +458,135 @@ def test_no_record_difference_is_a_conflict(tmp_path):
                              "kind": "conflict"}]
 
 
-def test_same_file_under_another_id_is_flagged_and_not_selected(tmp_path):
-    col = build(tmp_path / "col")
-    old = tmp_path / "old-run" / P2
-    shutil.copytree(col / "projects" / P2, old)
-    path = old / "seqviewer_manifest.json"
+def _old_delivery(col, project, dest, strip=("dataset_id",), rewrite=None):
+    """An earlier delivery of a project: no fixed IDs (and optionally fewer fields or
+    different files), as entries imported before the collection."""
+    shutil.copytree(col / "projects" / project, dest)
+    path = dest / "seqviewer_manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
     for item in manifest["datasets"]:
-        del item["dataset_id"]                        # older delivery: no fixed ID
+        for key in strip:
+            item.pop(key, None)
     path.write_text(json.dumps(manifest), encoding="utf-8")
+    for file, n in (rewrite or {}).items():
+        _write_de(dest / "datasets" / file, n=n)
+    return dest
+
+
+def test_same_file_under_another_id_moves_to_the_collection_id(tmp_path):
+    col = build(tmp_path / "col")
+    db = DatabaseManager(database_dir=tmp_path / "db")
+    db.import_from_folder(_old_delivery(col, P2, tmp_path / "old-run" / P2))
+    old_id = db.metadata_list[0].dataset_id
+    c = did(P2, "c_vs_ctrl_DE.parquet")
+    plan, result = sync(db, col)
+    item = next(i for i in plan.items if i.dataset_id == c)
+    assert (item.status, item.move_from, item.move_basis) == (UNCHANGED, old_id, "sha256")
+    assert plan.moves == [{"from": old_id, "to": c, "basis": "sha256", "alias": item.alias}]
+    assert len(result["imported"]) == 2 and result["moved"][0]["to"] == c
+    assert len(db.metadata_list) == 3 and db.get_metadata(old_id).dataset_id == c
+    backup = Path(result["backup"])
+    assert backup.parent.name == "backups" and old_id in backup.read_text(encoding="utf-8")
+
+
+def test_mapping_pairs_entries_whose_files_differ(tmp_path):
+    col = build(tmp_path / "col")
+    old = _old_delivery(col, P1, tmp_path / "old-delivery",
+                        strip=("dataset_id", "project_name", "experiment_id"),
+                        rewrite={"a_vs_ctrl_DE.parquet": 4})       # re-run since then
     db = DatabaseManager(database_dir=tmp_path / "db")
     db.import_from_folder(old)
+    old_ids = {m.original_filename: m.dataset_id for m in db.metadata_list}
+    mapping = tmp_path / "backfill.csv"
+    mapping.write_text("dataset_id,alias,collection_dataset_id\n" + "".join(
+        f"{old_ids[f]},x,{did(P1, f)}\n" for f in old_ids), encoding="utf-8")
+    a = did(P1, "a_vs_ctrl_DE.parquet")
+
+    assert cli.main(["datasets", "sync-collection", str(col), "--database-dir",
+                     str(tmp_path / "db"), "--mapping", str(mapping)]) == 0
+    db = DatabaseManager(database_dir=tmp_path / "db")
+    from services.collection_sync import read_mapping
+    plan = look_with(db, col, read_mapping(mapping))
+    item = next(i for i in plan.items if i.dataset_id == a)
+    assert (item.status, item.move_basis) == (CONTENT, "mapping")
+    assert item.rows == {"database": 4, "collection": 3}
+    kinds = {c["field"]: c["kind"] for c in item.changes}
+    assert kinds["project_name"] == "update" and kinds["experiment_id"] == "update"  # were empty
+
+    with CollectionCopy([col]) as copy:
+        result = apply(db, copy, plan)
+    assert len(result["moved"]) == 2 and result["replaced"] == [a]
+    meta = db.get_metadata(old_ids["a_vs_ctrl_DE.parquet"])
+    assert meta.dataset_id == a and meta.experiment_id == P1
+    assert len(db.load_dataset(old_ids["a_vs_ctrl_DE.parquet"]).dataframe) == 3
+
+
+def look_with(db, path, mapping):
+    with CollectionCopy([Path(path)]) as copy:
+        return preview(db, copy, mapping=mapping)
+
+
+def test_old_ids_still_open_projects_and_recipes_after_the_move(tmp_path):
+    from services.meta_recipe import input_changes
+    col = build(tmp_path / "col")
+    db = DatabaseManager(database_dir=tmp_path / "db")
+    db.import_from_folder(_old_delivery(col, P2, tmp_path / "old-run" / P2))
+    old_id = db.metadata_list[0].dataset_id
+    recipe = {"inputs": [{"dataset_id": old_id, "name": "c", **db.input_fingerprint(old_id)}]}
+    sync(db, col)
+
+    again = DatabaseManager(database_dir=tmp_path / "db")      # previous_ids persisted
+    c = did(P2, "c_vs_ctrl_DE.parquet")
+    dataset = again.load_dataset(old_id)                        # what .cmgproj restore calls
+    assert dataset is not None and dataset.metadata["dataset_id"] == c
+    assert [x["status"] for x in input_changes(recipe, again.input_fingerprint)] == ["same"]
+    # re-importing the old delivery does not add it again
+    assert again.import_from_folder(tmp_path / "old-run" / P2)[:2] == (0, 1)
+
+
+def test_ambiguous_pairs_are_not_moved(tmp_path):
+    col = build(tmp_path / "col")
+    db = DatabaseManager(database_dir=tmp_path / "db")
+    old = _old_delivery(col, P2, tmp_path / "old-run" / P2)
+    db.import_from_folder(old)
+    twin = tmp_path / "other-run" / P2
+    shutil.copytree(old, twin)                                  # the same file, another name
+    (twin / "datasets" / "c_vs_ctrl_DE.parquet").rename(twin / "datasets" / "c_copy.parquet")
+    edit_manifest_at(twin, "c_vs_ctrl_DE.parquet", file_path="c_copy.parquet",
+                     original_filename="c_copy.parquet")
+    db.import_from_folder(twin)
+    assert len(db.metadata_list) == 2
     plan, result = sync(db, col)
     item = next(i for i in plan.items if i.dataset_id == did(P2, "c_vs_ctrl_DE.parquet"))
-    assert item.status == NEW and item.duplicate_of and not item.selected
-    assert len(result["imported"]) == 2 and len(db.metadata_list) == 3
+    assert not item.move_from and item.status == NEW and item.duplicate_of and not item.selected
+    assert any("several entries" in w for w in plan.warnings) and not result["moved"]
+
+
+def edit_manifest_at(folder, file, **fields):
+    path = folder / "seqviewer_manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for item in manifest["datasets"]:
+        if item["file_path"] == file:
+            item.update(fields)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_mapping_problems_are_reported(tmp_path):
+    col = build(tmp_path / "col")
+    db = DatabaseManager(database_dir=tmp_path / "db")
+    sync(db, col)
+    a = did(P1, "a_vs_ctrl_DE.parquet")
+    plan = look_with(db, col, [("no-such-entry", a), (a, "no-such-dataset"),
+                               (a, did(P2, "c_vs_ctrl_DE.parquet"))])
+    text = " ".join(plan.warnings)
+    assert "no-such-entry is not in the database" in text
+    assert "no-such-dataset is not in collection.json" in text
+    assert "already in the database" in text and not plan.moves
+    bad = tmp_path / "bad.csv"
+    bad.write_text("id,collection\nx,y\n", encoding="utf-8")
+    from services.collection_sync import read_mapping
+    with pytest.raises(CollectionError, match="columns"):
+        read_mapping(bad)
 
 
 # ── CLI ───────────────────────────────────────────────────────────────────
