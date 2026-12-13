@@ -1468,7 +1468,7 @@ variants</strong> for the GUI/MCP/dev extras.</p>
 </tr>
 <tr>
 <td><code>datasets</code></td>
-<td>List, describe, or load datasets from the pre-loaded database</td>
+<td>List, describe, or load datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection</td>
 </tr>
 <tr>
 <td><code>compare</code></td>
@@ -1794,6 +1794,87 @@ cmg-seqviewer-cli datasets annotate &lt;id&gt; --experiment-id 2026-05-abc-rna/a
 (<code>pct_matrix</code>/<code>gene_index</code>/<code>cell_type_summary</code>) does not travel with it, so
 <code>expression lookup</code> on a file loaded this way degrades to mean-only ranking
 the same way it would on any bare file (see <code>expression</code> below).</p>
+<p><code>datasets sync-collection</code> keeps the database in step with a dataset
+collection: a set of project folders (each one an Import Folder folder,
+Section 3.8) with a <code>collection.json</code> index. Give it a local copy of the
+collection: the downloaded folder, or the downloaded zip file. When a download
+arrives as several zip files, give all of them at once. When you download only
+some project folders from the web, select <code>collection.json</code> together with them.
+Without <code>--apply</code> it only prints a preview:</p>
+<pre><code class="language-bash">cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection.zip
+cmg-seqviewer-cli datasets sync-collection part-001.zip part-002.zip --apply
+cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection --json
+</code></pre>
+<p>Each dataset gets one status. Lines marked <code>*</code> in the preview are what
+<code>--apply</code> does:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>With <code>--apply</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>new</td>
+<td>Not in the database yet</td>
+<td>Imported</td>
+</tr>
+<tr>
+<td>content updated</td>
+<td>The collection's file changed</td>
+<td>File replaced, metadata updated</td>
+</tr>
+<tr>
+<td>metadata updated</td>
+<td>Only the metadata changed</td>
+<td>Metadata updated</td>
+</tr>
+<tr>
+<td>unchanged</td>
+<td>Nothing changed</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>not in this copy</td>
+<td>Listed in <code>collection.json</code>, but its project or file was not downloaded</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>file not ready</td>
+<td>Size or checksum differs from <code>collection.json</code> (download incomplete or damaged)</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>invalid</td>
+<td>The project's manifest is missing or disagrees with <code>collection.json</code></td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>dropped from collection</td>
+<td>Synced before, no longer in the collection</td>
+<td>Kept; only reported, with the reason the collection gives</td>
+</tr>
+</tbody>
+</table>
+<p>The collection decides the experiment fields (type, alias, organism, project,
+Experiment ID, contrast, condition, timepoint, cell type, tissue, researcher,
+dates, genome build, source, accession, sample and subject IDs). A value you
+edited in the app is kept as long as the collection does not change that
+field. When both changed, the preview lists the field as a conflict, and
+<code>--apply</code> uses the collection's value. Notes and tags stay yours; the
+collection only adds tags it has not given before.</p>
+<p>A new dataset is listed but not marked <code>*</code> when its file is identical to an
+entry already in the database under another ID (imported before the
+collection), or when the collection says it renamed an entry you have.
+Importing it would add the same dataset twice.</p>
+<p>A content update names any saved meta-analysis result that uses the dataset
+as an input; <strong>Recompute from Recipe</strong> will then report that input as changed.
+A copy from an older release than the one already synced is not applied
+(<code>--allow-older</code> applies it anyway). After a sync the downloaded copy can be
+deleted. The database keeps what it needs for the next sync. If the app is
+open while you sync, click <strong>🔄 Refresh</strong> in the Database Browser afterwards.</p>
 <h3 id="compare"><code>compare</code><a class="headerlink" href="#compare" title="Permanent link">&para;</a></h3>
 <p>Compares two or more DE datasets using the same <code>StatisticalAnalyzer</code> as the
 GUI. It reports common genes, per-dataset unique genes, and an optional
