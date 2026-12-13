@@ -1804,6 +1804,7 @@ Without <code>--apply</code> it only prints a preview:</p>
 <pre><code class="language-bash">cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection.zip
 cmg-seqviewer-cli datasets sync-collection part-001.zip part-002.zip --apply
 cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection --json
+cmg-seqviewer-cli datasets sync-collection collection.zip --mapping id_mapping.csv
 </code></pre>
 <p>Each dataset gets one status. Lines marked <code>*</code> in the preview are what
 <code>--apply</code> does:</p>
@@ -1865,10 +1866,17 @@ edited in the app is kept as long as the collection does not change that
 field. When both changed, the preview lists the field as a conflict, and
 <code>--apply</code> uses the collection's value. Notes and tags stay yours; the
 collection only adds tags it has not given before.</p>
-<p>A new dataset is listed but not marked <code>*</code> when its file is identical to an
-entry already in the database under another ID (imported before the
-collection), or when the collection says it renamed an entry you have.
-Importing it would add the same dataset twice.</p>
+<p>Entries you imported before the collection carry other IDs. The preview pairs
+each of them with its collection dataset, so it is not imported a second
+time. An entry is paired by a mapping file (<code>--mapping</code>, a CSV with the
+columns <code>dataset_id</code> and <code>collection_dataset_id</code>), by a rename the collection
+lists, or by an identical file. <code>--apply</code> then moves the entry to the
+collection's ID and updates it like any other entry. The old ID keeps working,
+so saved project files and <strong>Recompute from Recipe</strong> still find the dataset.
+Before the first ID move, <code>metadata.json</code> is copied to the <code>backups</code> folder of
+the database. When several entries match one collection dataset, none is
+moved: the dataset is listed as new but not marked <code>*</code>, and a warning names
+the entries.</p>
 <p>A content update names any saved meta-analysis result that uses the dataset
 as an input; <strong>Recompute from Recipe</strong> will then report that input as changed.
 A copy from an older release than the one already synced is not applied
