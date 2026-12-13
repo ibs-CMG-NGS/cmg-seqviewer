@@ -1,7 +1,7 @@
 # 데이터셋 컬렉션 동기화 계획
 
-> 상태: P1 구현 (2026-12-13: 서비스 + CLI `datasets sync-collection`). Q1–Q4·Q7은 권장안으로, Q5·Q8은
-> NGS core 회신(2026-12-13)으로 정함(§9). 다음은 P2(ID 전환). 형식은
+> 상태: P1 구현 (2026-12-13: 서비스 + CLI `datasets sync-collection`), P2 구현 (2026-12-14: ID 전환,
+> `--mapping`). Q1–Q4·Q7은 권장안으로, Q5·Q8은 NGS core 회신(2026-12-13)으로 정함(§9). 다음은 P3(GUI). 형식은
 > [pipeline-integration.md §9.10](../developer/pipeline-integration.md#910-데이터셋-컬렉션-collectionjson).
 > 관련: [pipeline-integration.md §10](../developer/pipeline-integration.md#10-cmg-파이프라인-납품-규약)
 > (CMG 납품 규약), [META_ANALYSIS_ROADMAP.md](META_ANALYSIS_ROADMAP.md) (P5b 입력 파일 기록),
@@ -35,6 +35,9 @@
   - 예전 GO/KEGG 파일은 열 이름이 표준이 아니었다(읽는 단계의 버그, 2026-12-12 수정). 그래서 NGS core는
     "내용 같음"인 것도 컬렉션 파일로 바꾸기를 권한다.
 - DB에 저장된 Meta-analysis 결과는 0개다. 그래서 지금 ID를 바꿔도 깨지는 recipe는 없다.
+- P2 확인(2026-12-14, 실제 DB 사본 + 실제 `collection.json` + 매핑 CSV, 미리보기만): DB 46개 중 43개가 짝지어진다.
+  매핑 CSV 37개, 같은 파일 6개(보완 대상이 아니어서 CSV에 없던 chromVAR·Multi-Group). 남는 3개는 CSV에서
+  컬렉션 ID가 빈 2개와 컬렉션에 없는 Expression Summary 1개. 경고 없음, 원본 `data/`는 그대로.
 - 저장된 프로젝트 파일(`.cmgproj`)은 DB 데이터셋을 `db_dataset_id`로 참조한다. 사용자의 프로젝트 파일은
   앱이 모두 알 수 없으므로, ID를 바꾸면 예전 ID로도 찾을 수 있어야 한다(§5).
 
@@ -183,8 +186,14 @@ NGS core는 "카탈로그가 기준이고, 앱의 Bulk Edit 수정은 컬렉션�
    함께 들어간다. 따로 Bulk Edit할 필요가 없다. 컬렉션에 없는 2개(time-series 클러스터 GO 1개, 출처를 못
    찾은 Multi-Group 1개)는 CSV 값으로 직접 채우거나 그대로 둔다.
 
-ID 전환은 되돌리기 어렵다. 시작 전에 DB 폴더를 백업하고(앱이 자동으로 복사), 미리보기에서 짝을 확인한
-뒤에만 실행한다.
+ID 전환은 되돌리기 어렵다. 그래서 전환 전에 앱이 `metadata.json`(전환이 바꾸는 유일한 파일)을 DB의
+`backups/` 폴더에 복사하고, 미리보기에서 짝을 확인한 뒤에만 실행한다.
+
+구현(P2): 짝 찾기는 동기화 미리보기 안에서 한다. 우선순위는 매핑 CSV, 컬렉션의 이름 변경, 같은 파일
+순이다. 한 컬렉션 ID에 여러 항목이 맞거나, 한 항목이 여러 컬렉션 ID에 맞으면 짝짓지 않고 경고한다.
+짝지은 항목은 "새 항목"이 아니라 기존 항목으로 보고 상태(변화 없음·메타정보 갱신·내용 갱신)를 정하며,
+반영하면 ID를 옮긴 뒤 그 상태대로 갱신한다. 기록이 없는 항목에서 DB 값이 비어 있던 필드는 충돌이 아니라
+갱신으로 본다(보완 CSV 값이 그렇게 들어간다). Import Folder도 예전 ID를 이미 있는 항목으로 본다.
 
 ---
 
@@ -207,7 +216,7 @@ ID 전환은 되돌리기 어렵다. 시작 전에 DB 폴더를 백업하고(앱
 | 단계 | 내용 | 완료 기준 |
 |------|------|-----------|
 | P1 ✅ | `services/collection_sync.py`(Qt 없음): 사본 읽기(폴더·zip·나뉜 zip), 미리보기, 반영(새 항목·내용 갱신·메타정보 갱신), 동기화 기록. CLI `sync-collection` | 합성 컬렉션으로 표의 상태를 모두 테스트. 두 번 연속 동기화하면 두 번째는 변화 없음. 폴더 사본과 zip 사본이 같은 미리보기를 냄. 일부 사본에서 빠진 프로젝트가 "컬렉션에서 빠짐"으로 나오지 않음 |
-| P2 | ID 전환(§5): `sha256` 자동 짝, 매핑 CSV, `previous_ids`와 예전 ID 조회, 자동 백업 | 예전 ID로 저장한 `.cmgproj`와 meta recipe가 전환 뒤에도 열린다. 실제 DB 사본으로 미리보기: 19개 자동, 18개 매핑 |
+| P2 ✅ | ID 전환(§5): `sha256` 자동 짝, 매핑 CSV, `previous_ids`와 예전 ID 조회, 자동 백업 | 예전 ID로 저장한 `.cmgproj`와 meta recipe가 전환 뒤에도 열린다. 실제 DB 사본으로 미리보기: 19개 자동, 18개 매핑 |
 | P3 | GUI Sync Collection 대화상자 + 도움말 | 실제 컬렉션을 DB 사본에 동기화해 화면으로 확인 |
 | P4 (선택) | 프로젝트 정보: 컬렉션 `projects[]`의 제목·요약·모델·조직·그룹·관계를 DB에 프로젝트 기록으로 두고 Database Browser에 표시 | 일반화: 컬렉션 없이도 앱에서 프로젝트 정보를 쓰고 고칠 수 있음 |
 

@@ -1213,6 +1213,7 @@ class DatabaseManager:
 
         if data is not None:
             existing_ids = {m.dataset_id for m in self.metadata_list}
+            existing_ids.update(i for m in self.metadata_list for i in m.previous_ids)
             existing_files = {m.file_path for m in self.metadata_list}
 
             # parquet 파일 검색 경로: metadata.json 옆의 datasets/ 폴더 또는 source_dir 직접
@@ -1873,6 +1874,10 @@ class DatabaseManager:
         """
         for metadata in self.metadata_list:
             if metadata.dataset_id == dataset_id:
+                return metadata
+        # 컬렉션 ID로 옮긴 항목은 예전 ID로도 찾는다 (예전 .cmgproj, meta recipe 입력)
+        for metadata in self.metadata_list:
+            if dataset_id and dataset_id in metadata.previous_ids:
                 return metadata
         return None
     

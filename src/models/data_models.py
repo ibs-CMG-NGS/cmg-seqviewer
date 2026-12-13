@@ -541,6 +541,9 @@ class PreloadedDatasetMetadata:
     # sha256, 그때 컬렉션이 준 필드 값. 다음 동기화가 앱에서 고친 값과 컬렉션이 바꾼 값을
     # 구별하는 데 쓴다. 컬렉션에서 오지 않은 항목은 비어 있다.
     collection: Dict[str, Any] = field(default_factory=dict)
+    # 컬렉션 ID로 옮기기 전의 ID들 (P2 ID 전환). 예전 ID로 저장한 프로젝트 파일(.cmgproj)과
+    # meta recipe가 계속 이 항목을 찾는다 (DatabaseManager.get_metadata).
+    previous_ids: List[str] = field(default_factory=list)
     
     def to_dict(self) -> Dict[str, Any]:
         """딕셔너리로 변환 (JSON 저장용)"""
@@ -584,6 +587,7 @@ class PreloadedDatasetMetadata:
             'distribution_schema': self.distribution_schema,
             'analysis_recipe': self.analysis_recipe,
             'collection': self.collection,
+            'previous_ids': list(self.previous_ids),
         }
 
     def to_disk_dict(self) -> Dict[str, Any]:
@@ -602,7 +606,7 @@ class PreloadedDatasetMetadata:
             out['analysis_recipe'] = recipe
         elif self.dataset_type == DatasetType.UNKNOWN and self.raw_dataset_type:
             out['dataset_type'] = self.raw_dataset_type
-        for key in ('analysis_recipe', 'collection'):
+        for key in ('analysis_recipe', 'collection', 'previous_ids'):
             if not out.get(key):
                 out.pop(key, None)
         for key in OPTIONAL_MANIFEST_FIELDS:
@@ -664,4 +668,5 @@ class PreloadedDatasetMetadata:
             expression_schema=data.get('expression_schema', {}) or {},
             distribution_schema=data.get('distribution_schema', {}) or {},
             collection=dict(data.get('collection') or {}),
+            previous_ids=[str(x) for x in _coerce_list(data.get('previous_ids'))],
         )

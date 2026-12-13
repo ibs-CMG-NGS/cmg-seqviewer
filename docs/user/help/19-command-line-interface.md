@@ -426,6 +426,7 @@ Without `--apply` it only prints a preview:
 cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection.zip
 cmg-seqviewer-cli datasets sync-collection part-001.zip part-002.zip --apply
 cmg-seqviewer-cli datasets sync-collection ~/Downloads/collection --json
+cmg-seqviewer-cli datasets sync-collection collection.zip --mapping id_mapping.csv
 ```
 
 Each dataset gets one status. Lines marked `*` in the preview are what
@@ -450,10 +451,17 @@ field. When both changed, the preview lists the field as a conflict, and
 `--apply` uses the collection's value. Notes and tags stay yours; the
 collection only adds tags it has not given before.
 
-A new dataset is listed but not marked `*` when its file is identical to an
-entry already in the database under another ID (imported before the
-collection), or when the collection says it renamed an entry you have.
-Importing it would add the same dataset twice.
+Entries you imported before the collection carry other IDs. The preview pairs
+each of them with its collection dataset, so it is not imported a second
+time. An entry is paired by a mapping file (`--mapping`, a CSV with the
+columns `dataset_id` and `collection_dataset_id`), by a rename the collection
+lists, or by an identical file. `--apply` then moves the entry to the
+collection's ID and updates it like any other entry. The old ID keeps working,
+so saved project files and **Recompute from Recipe** still find the dataset.
+Before the first ID move, `metadata.json` is copied to the `backups` folder of
+the database. When several entries match one collection dataset, none is
+moved: the dataset is listed as new but not marked `*`, and a warning names
+the entries.
 
 A content update names any saved meta-analysis result that uses the dataset
 as an input; **Recompute from Recipe** will then report that input as changed.
