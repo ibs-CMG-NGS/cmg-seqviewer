@@ -191,6 +191,11 @@ and Expression Summary are supported in the current version.
 7. Filename collisions receive a short UUID suffix
  (e.g. `ctrl_vs_trt_de_a1b2c3d4.parquet`)
 
+Because existing datasets are never overwritten, Import Folder does not bring
+in a newer version of a dataset you already have. For a dataset collection
+(project folders with a `collection.json` index), use **📚 Sync Collection...**
+instead (Section 3.15): it also replaces changed files and updates metadata.
+
 ## 3.9 merge_db.py — CLI Tool for Batch Merging
 
 For server/scripted workflows, use the
@@ -341,6 +346,10 @@ the app version and the date. Its type is shown as `meta_analysis`, and
  not replace the input the result was made from. Recompute still reads the old
  entry (or reports it missing if you deleted it). To see the effect of new
  input data, run the meta-analysis again on the new datasets and save that.
+- **Sync Collection** (Section 3.15) is different: it can replace the file of
+ an input under the same ID. Recompute then reports *input files changed* for
+ that input, and the sync preview names the saved results that use it before
+ you apply.
 - If an input's Experiment ID was changed after the result was saved, the
  recomputation uses the recorded one (so the experiment grouping is the same)
  and says so.
@@ -354,6 +363,92 @@ the app version and the date. Its type is shown as `meta_analysis`, and
 - Recompute only compares: the stored result is not changed.
 - Command line: `meta genes|terms … --save-db <alias>` and
  `meta recompute <dataset_id>` (Section 19).
+
+## 3.15 📚 Sync Collection — Keeping Up with a Dataset Collection
+
+A **dataset collection** is a set of project folders, each one a folder that
+Import Folder can read (Section 3.8), with a `collection.json` index that lists
+every dataset with a checksum. Your lab may share one, for example in a shared
+Drive folder, and announce each new release by email. **Sync Collection**
+brings your database in step with it. It imports new datasets, replaces files
+that changed, and updates metadata. It never deletes anything.
+
+### Getting a copy
+
+- Download the whole collection folder, or the project folders you need
+ **together with `collection.json`**. Without `collection.json` the copy
+ cannot be read.
+- A large download may arrive as several zip files. Keep all of them. You do
+ not need to unzip them.
+- After the sync you can delete the download. The database keeps what it
+ needs for the next sync.
+
+### How to use
+
+1. In the Database Browser, click **📚 Sync Collection...**
+2. Click **Choose Folder...** (the downloaded or extracted folder) or
+ **Choose Zip Files...** (select all the zip files at once).
+3. Review the preview. Nothing has changed yet.
+4. Untick any dataset you do not want, and decide each conflict (see below).
+5. Click **Apply** and confirm.
+
+The dialog remembers where you picked the copy last time. Each dataset's
+details in the Database Browser show the collection release it came from
+(**Collection** row).
+
+### What the preview shows
+
+| Status | Meaning | Apply |
+|---|---|---|
+| New | Not in your database yet | Imports it |
+| Content updated | The collection's file changed (rows and added or removed columns are shown) | Replaces the file and updates the metadata |
+| Metadata updated | Only the metadata changed | Updates the metadata |
+| Unchanged | Nothing changed | Nothing |
+| Not in this copy | Listed in `collection.json`, but its project or file was not downloaded | Skips it |
+| File not ready | The file's size or checksum differs from `collection.json` (download incomplete or damaged) | Skips it; download it again |
+| Invalid | The project's manifest is missing or disagrees with `collection.json` | Skips it |
+| Dropped from collection | You synced it before, but the collection no longer has it | Keeps it; shows the collection's reason |
+
+Unchanged and not-in-copy datasets are hidden unless you tick **Show
+unchanged and not-in-copy datasets**. A content update also names any saved
+meta-analysis result (Section 3.14) that uses the dataset.
+
+### Your edits and conflicts
+
+The collection decides the experiment fields: type, alias, organism,
+project, Experiment ID, contrast, condition, timepoint, cell type, tissue,
+researcher, dates, genome build, source, accession, and sample and subject
+IDs. If you edit one of them in the app, your value is kept as long as the
+collection does not change that field. When both changed, the field is listed
+under **Conflicts**. The collection's value is used unless you tick **Keep my
+value**. To make a correction permanent, ask the collection's maintainer to
+change it in the collection. Notes and tags are always yours. The collection
+only adds tags it has not given before.
+
+### Datasets you imported before the collection
+
+A dataset you imported earlier, before the collection existed, has a different
+ID from the one the collection gives it. The preview pairs it with its
+collection dataset, so the dataset is not imported twice. A dataset is paired
+when its file is identical, when the collection lists it as renamed, or when an
+ID mapping file says so. Your collection's maintainer can give you a mapping
+file. Load it with **ID mapping (optional): Choose CSV...**; it needs the
+columns `dataset_id` and `collection_dataset_id`.
+
+On **Apply**, a paired dataset moves to the collection's ID and is then
+updated like any other. The old ID keeps working, so saved project files and
+**Recompute from Recipe** still find the dataset. Before the first ID move,
+the database's `metadata.json` is copied to its `backups` folder. When several
+of your datasets match one collection dataset, none is moved: the dataset is
+listed as new but not ticked, and a warning names the datasets.
+
+### Other notes
+
+- A copy older than the release you already synced is not applied, because it
+ would undo newer changes. Tick **Apply even though this copy is older** to
+ apply it anyway.
+- The same sync runs from the command line: `datasets sync-collection`
+ (Section 19).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [Cell-Type Composition](20-cell-type-composition.md) · [Expression Distribution](21-expression-distribution.md) · [Expression Summary](22-expression-summary.md)
