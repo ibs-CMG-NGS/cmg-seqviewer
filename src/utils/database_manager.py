@@ -475,6 +475,28 @@ def _parse_project_from_path(source_dir) -> str:
     return project_from_name(Path(source_dir).name)
 
 
+def _folder_fallback(source_dir):
+    """실행 폴더명에서 project / researcher / analysis_date를 읽어, 빈 값만 채우는 함수를
+    돌려준다 (manifest·사용자 값은 덮어쓰지 않는다). 규칙을 따르지 않는 이름은 아무것도
+    채우지 않는다. Import Folder와 컬렉션 동기화가 같이 쓴다."""
+    path_researchers, path_date = _parse_researcher_from_path(source_dir)
+    path_project = _parse_project_from_path(source_dir)
+
+    def apply(meta: PreloadedDatasetMetadata) -> None:
+        if not meta.project_name and path_project:
+            meta.project_name = path_project
+        if not meta.researcher and path_researchers:
+            meta.researcher = list(path_researchers)
+            for initials in path_researchers:
+                if initials and initials not in meta.tags:
+                    meta.tags.append(initials)
+        if not meta.analysis_date and path_date:
+            meta.analysis_date = path_date
+
+    apply.active = bool(path_project or path_researchers or path_date)
+    return apply
+
+
 class DatabaseManager:
     """Pre-loaded 데이터셋 데이터베이스 관리자"""
     
@@ -1165,21 +1187,8 @@ class DatabaseManager:
         skipped_dup = 0
         skipped_no_file = 0
 
-        # 경로명에서 researcher / analysis_date 추론 (metadata·manifest 양쪽 공통 fallback)
-        path_researchers, path_date = _parse_researcher_from_path(source_dir)
-
-        path_project = _parse_project_from_path(source_dir)
-
-        def _apply_path_fallback(meta: PreloadedDatasetMetadata) -> None:
-            if not meta.project_name and path_project:
-                meta.project_name = path_project
-            if not meta.researcher and path_researchers:
-                meta.researcher = list(path_researchers)
-                for initials in path_researchers:
-                    if initials and initials not in meta.tags:
-                        meta.tags.append(initials)
-            if not meta.analysis_date and path_date:
-                meta.analysis_date = path_date
+        # 경로명에서 project / researcher / analysis_date 추론 (metadata·manifest 양쪽 공통 fallback)
+        _apply_path_fallback = _folder_fallback(source_dir)
 
         meta_file = source_dir / "metadata.json"
         manifest_file = source_dir / "seqviewer_manifest.json"
@@ -1210,11 +1219,7 @@ class DatabaseManager:
             source_datasets_dir = source_dir / "datasets"
 
             # chromVAR TF 이름 조회용 tf_variability.csv 동반 복사 (있으면)
-            for var_name in ("tf_variability.csv", "tf_variability.tsv"):
-                src_var = source_datasets_dir / var_name
-                if src_var.exists() and not (self.datasets_dir / var_name).exists():
-                    shutil.copy2(src_var, self.datasets_dir / var_name)
-                    self.logger.info(f"import_from_folder: copied '{var_name}' for chromVAR TF name lookup")
+            self._install_tf_variability(lambda name: source_datasets_dir / name)
 
             for item in data.get('datasets', []):
                 if is_manifest:
@@ -1249,47 +1254,16 @@ class DatabaseManager:
                     skipped_no_file += 1
                     continue
 
-                # 파일명 충돌 방지: 이미 같은 이름의 파일이 dest에 있으면 uuid suffix 부여
-                dest_name = meta.file_path
-                dest_parquet = self.datasets_dir / dest_name
-                if dest_parquet.exists():
-                    stem = Path(dest_name).stem
-                    suffix = str(uuid.uuid4())[:8]
-                    dest_name = f"{stem}_{suffix}.parquet"
-                    dest_parquet = self.datasets_dir / dest_name
-
-                shutil.copy2(src_parquet, dest_parquet)
+                dest_name = self._install_parquet(src_parquet, meta.file_path)
                 meta.file_path = dest_name
 
-                # Expression summary/distribution companion(pct/gene_index/summary)도
-                # 함께 복사하고 manifest의 파일명을 실제 destination 이름으로 갱신한다.
-                for schema_attr in ('expression_schema', 'distribution_schema'):
-                    schema = getattr(meta, schema_attr, None) or {}
-                    companions = schema.get('companion_files') or {}
-                    if not isinstance(companions, dict) or not companions:
-                        continue
-                    updated = {}
-                    for key, cname in companions.items():
-                        cname = Path(str(cname)).name
-                        src_c = source_datasets_dir / cname
-                        if not src_c.exists():
-                            src_c = source_dir / cname
-                        if not src_c.exists():
-                            self.logger.warning(
-                                f"import_from_folder: companion '{cname}' not found "
-                                f"for '{meta.alias}'")
-                            updated[key] = cname
-                            continue
-                        dest_c = self.datasets_dir / cname
-                        if dest_c.exists() and dest_c.stat().st_size != src_c.stat().st_size:
-                            cname = f"{Path(cname).stem}_{str(uuid.uuid4())[:8]}.parquet"
-                            dest_c = self.datasets_dir / cname
-                        if not dest_c.exists():
-                            shutil.copy2(src_c, dest_c)
-                        updated[key] = cname
-                    schema = dict(schema)
-                    schema['companion_files'] = updated
-                    setattr(meta, schema_attr, schema)
+                def _find_companion(cname):
+                    for candidate in (source_datasets_dir / cname, source_dir / cname):
+                        if candidate.exists():
+                            return candidate
+                    return None
+
+                self._install_companions(meta, _find_companion)
 
                 self.metadata_list.append(meta)
                 self._file_source_dirs[meta.file_path] = str(self.datasets_dir)
@@ -1327,7 +1301,7 @@ class DatabaseManager:
 
             # 방금 스캔으로 추가된 항목에만 path 추론 메타데이터 채우기 — DB에 이미 있던
             # 데이터셋은 이 폴더와 상관없으므로 건드리지 않는다
-            if path_project or path_researchers or path_date:
+            if _apply_path_fallback.active:
                 for meta in self.metadata_list:
                     if meta.dataset_id not in ids_before:
                         _apply_path_fallback(meta)
@@ -1336,6 +1310,56 @@ class DatabaseManager:
             self._save_metadata()
 
         return imported, skipped_dup, skipped_no_file
+
+    def _install_parquet(self, src: Path, name: str) -> str:
+        """src를 datasets 폴더에 name으로 복사. 같은 이름이 이미 있으면 uuid 접미사를 붙인
+        새 이름을 쓴다(덮어쓰지 않음). 실제로 쓴 파일명을 돌려준다."""
+        dest_name = Path(name).name
+        dest = self.datasets_dir / dest_name
+        if dest.exists():
+            dest_name = f"{Path(dest_name).stem}_{str(uuid.uuid4())[:8]}.parquet"
+            dest = self.datasets_dir / dest_name
+        shutil.copy2(src, dest)
+        return dest_name
+
+    def _install_companions(self, meta: PreloadedDatasetMetadata, find) -> None:
+        """Expression summary/distribution companion(pct/gene_index/summary)을 복사하고
+        schema의 파일명을 실제로 쓴 이름으로 고친다. ``find(name)`` → 원본 Path 또는 None."""
+        for schema_attr in ('expression_schema', 'distribution_schema'):
+            schema = getattr(meta, schema_attr, None) or {}
+            companions = schema.get('companion_files') or {}
+            if not isinstance(companions, dict) or not companions:
+                continue
+            updated = {}
+            for key, cname in companions.items():
+                cname = Path(str(cname)).name
+                src_c = find(cname)
+                if src_c is None:
+                    self.logger.warning(
+                        f"companion '{cname}' not found for '{meta.alias}'")
+                    updated[key] = cname
+                    continue
+                dest_c = self.datasets_dir / cname
+                if dest_c.exists() and dest_c.stat().st_size != Path(src_c).stat().st_size:
+                    cname = f"{Path(cname).stem}_{str(uuid.uuid4())[:8]}.parquet"
+                    dest_c = self.datasets_dir / cname
+                if not dest_c.exists():
+                    shutil.copy2(src_c, dest_c)
+                updated[key] = cname
+            schema = dict(schema)
+            schema['companion_files'] = updated
+            setattr(meta, schema_attr, schema)
+
+    def _install_tf_variability(self, find) -> None:
+        """chromVAR TF 이름 조회용 tf_variability.csv/.tsv (DB에 아직 없을 때만 복사).
+        ``find(name)`` → 원본 Path 또는 None."""
+        for var_name in ("tf_variability.csv", "tf_variability.tsv"):
+            if (self.datasets_dir / var_name).exists():
+                continue
+            src_var = find(var_name)
+            if src_var is not None and Path(src_var).exists():
+                shutil.copy2(src_var, self.datasets_dir / var_name)
+                self.logger.info(f"copied '{var_name}' for chromVAR TF name lookup")
 
     def import_dataset(self, dataset: Dataset, metadata: PreloadedDatasetMetadata) -> bool:
         """

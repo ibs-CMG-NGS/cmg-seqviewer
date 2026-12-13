@@ -943,6 +943,57 @@ manifest:
   때만 채워집니다.
 - CLI 검증: `cmg-seqviewer-cli load <pseudobulk.parquet> --type expression_distribution --json`
 
+
+### 9.10 데이터셋 컬렉션 (`collection.json`)
+
+실행 폴더 여러 개를 한 번에 나눠 주려면 컬렉션으로 묶습니다. 받는 쪽은 새 결과와 바뀐 결과만
+반영합니다(CLI `datasets sync-collection`, 도움말 19장). 누구나 같은 형식으로 만들 수 있습니다.
+
+```
+<collection>/
+├── collection.json
+└── projects/
+    └── <project>/              ← Import Folder 폴더 (9.1–9.3)
+        ├── seqviewer_manifest.json
+        └── datasets/*.parquet
+```
+
+```json
+{
+  "collection": "Example lab collection",
+  "release": "2026-12-13",
+  "generated": "2026-12-13T03:00:00",
+  "projects": [
+    {
+      "id": "2026-05-abc-mouse-rna",
+      "folder": "projects/2026-05-abc-mouse-rna",
+      "datasets": [
+        {"dataset_id": "…", "file_path": "a_vs_ctrl_DE.parquet", "size": 10243, "sha256": "…"}
+      ]
+    }
+  ],
+  "retired": []
+}
+```
+
+| 키 | 필수 | 뜻 |
+|----|------|----|
+| `collection` | 예 | 컬렉션 이름. 앱은 이 이름으로 같은 컬렉션인지 판단하므로 바꾸지 않습니다 |
+| `release` | 예 | `YYYY-MM-DD`. 같은 날 다시 내면 `.2`, `.3`…을 붙입니다. 앱은 (날짜, 번호)로 순서를 비교합니다(번호가 없으면 1) |
+| `generated` | 권장 | 만든 시각(ISO 8601). 릴리스가 같을 때 보조 기준 |
+| `projects[].folder` | 권장 | 프로젝트 폴더의 상대 경로. 없으면 `projects/<id>` |
+| `projects[].datasets[]` | 예 | 그 폴더 manifest의 모든 데이터셋: `dataset_id`, `file_path`(파일명), `sha256`(필수), `size`(바이트, 권장) |
+| `retired[]` | 선택 | 빠진 데이터셋의 누적 목록: `dataset_id`, `reason`(`renamed`·`removed`·`project_not_included`), `replaced_by`(새 ID), `retired_in`, `note` |
+
+- `collection.json`은 일부 프로젝트만 담은 묶음에서도 언제나 그 릴리스의 전체 목록입니다. 앱은 여기 없는
+  데이터셋만 "컬렉션에서 빠짐"으로 보고, 사본에 없는 프로젝트는 건너뜁니다.
+- 각 프로젝트 manifest와 `collection.json`의 `dataset_id`·`file_path`가 같아야 합니다. 다르면 앱은 그
+  프로젝트를 건너뜁니다.
+- `dataset_id`는 릴리스가 바뀌어도 그대로 둡니다. 파일이 바뀌면 `sha256`만 바뀝니다. 내용이 같아도 다시
+  내보내 바이트가 달라지면 앱은 내용 갱신으로 봅니다.
+- 받는 쪽은 폴더나 zip을 지정합니다. 여러 개로 나뉜 zip은 한 번에 지정하고, zip 안의 최상위 폴더 이름은
+  상관없습니다. 웹에서 프로젝트 폴더만 골라 받을 때는 `collection.json`도 함께 고릅니다.
+
 ---
 
 ## 10. CMG 파이프라인 납품 규약

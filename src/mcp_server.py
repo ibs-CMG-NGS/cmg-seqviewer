@@ -288,9 +288,11 @@ class MCPToolService:
         info["handle"] = handle
         return info
 
+    # "collection": the sync record keeps a copy of the collection's field values
     _DB_IDENTIFYING_FIELDS = ("researcher", "notes", "project_name", "experiment_id",
                               "accession", "samples_case", "samples_control",
-                              "subjects_case", "subjects_control", "samples", "subjects")
+                              "subjects_case", "subjects_control", "samples", "subjects",
+                              "collection")
 
     @staticmethod
     def _withhold_input_names(meta: dict) -> None:

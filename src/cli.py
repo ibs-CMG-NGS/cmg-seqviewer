@@ -23,7 +23,7 @@ Subcommands:
     query       — select columns/rows and print or export
     plot        — render a registered plot type headlessly
     export      — write the loaded table as CSV/TSV/XLSX/Parquet
-    datasets    — list/describe/load the pre-loaded database
+    datasets    — list/describe/load the pre-loaded database; sync-collection
     compare     — compare >=2 DE datasets (common/unique genes)
     meta        — cross-dataset meta-analysis (genes: DE, terms: GO/KEGG)
     enrichment  — GO/KEGG enrichment (dataset/paste/meta source, +GSEA prerank)
@@ -44,6 +44,8 @@ Usage:
     python -m cli datasets list --json
     python -m cli datasets describe <dataset_id> --json
     python -m cli datasets load <dataset_id> --out de.parquet
+    python -m cli datasets sync-collection ~/Downloads/collection.zip   # preview only
+    python -m cli datasets sync-collection part-001.zip part-002.zip --apply
     python -m cli compare a.csv b.csv --json --include-table
     python -m cli meta genes a.csv b.csv c.csv --out meta.csv --json
     python -m cli meta genes --db-id <id1> --db-id <id2> --cross-species --out meta.xlsx
@@ -327,6 +329,91 @@ def cmd_datasets_annotate(args: argparse.Namespace) -> int:
     else:
         print("(suggestions only; nothing saved — review, then re-run with --apply)")
     return 0
+
+
+_SYNC_LABELS = {
+    "new": "new", "content_updated": "content updated", "metadata_updated": "metadata updated",
+    "unchanged": "unchanged", "not_in_copy": "not in this copy",
+    "file_not_ready": "file not ready", "invalid": "invalid", "dropped": "dropped from collection",
+}
+
+
+def _print_sync_plan(plan, result) -> None:
+    print(f"collection: {plan.collection}  release {plan.release or '?'}"
+          f" (generated {plan.generated or '?'})")
+    print(f"last synced release: {plan.last_synced_release or '-'}")
+    for warning in plan.warnings:
+        print(f"WARNING: {warning}")
+    counts = plan.counts()
+    print("  ".join(f"{_SYNC_LABELS[k]}: {n}" for k, n in counts.items()))
+    conflicts = sum(len(i.conflicts) for i in plan.items)
+    if conflicts:
+        print(f"conflicts (edited in the app and changed in the collection): {conflicts}; "
+              "the collection value is applied")
+    for item in plan.items:
+        if item.status in ("unchanged", "not_in_copy"):
+            continue
+        mark = "*" if item.selected else " "
+        print(f"{mark} [{_SYNC_LABELS[item.status]}] {item.dataset_id}\t{item.alias}\t"
+              f"({item.project})")
+        if item.detail:
+            print(f"      {item.detail}")
+        if item.rows:
+            print(f"      rows {item.rows.get('database')} -> {item.rows.get('collection')}")
+        if item.columns_added or item.columns_removed:
+            print(f"      columns added {item.columns_added or '-'}, "
+                  f"removed {item.columns_removed or '-'}")
+        for change in item.changes:
+            note = " (conflict: edited in the app)" if change["kind"] == "conflict" else ""
+            print(f"      {change['field']}: {change['database']!r} -> "
+                  f"{change['collection']!r}{note}")
+        if item.kept_local:
+            print(f"      kept app edits: {', '.join(item.kept_local)}")
+        if item.new_tags:
+            print(f"      new tags: {', '.join(item.new_tags)}")
+        if item.saved_results:
+            print(f"      saved results using it (Recompute will show the input changed): "
+                  f"{', '.join(item.saved_results)}")
+    if counts["not_in_copy"]:
+        print(f"({counts['not_in_copy']} dataset(s) listed in collection.json are not in "
+              "this copy; they are skipped)")
+    if result is None:
+        print("(preview only; nothing changed. '*' = applied by --apply. "
+              "Review, then re-run with --apply)")
+        return
+    print(f"imported: {len(result['imported'])}  replaced: {len(result['replaced'])}  "
+          f"metadata updated: {len(result['updated'])}  records refreshed: {result['recorded']}")
+    for fail in result["failed"]:
+        print(f"FAILED: {fail['dataset_id']} {fail['alias']}: {fail['error']}")
+
+
+def cmd_datasets_sync_collection(args: argparse.Namespace) -> int:
+    """Preview (default) or apply a sync from a local collection copy."""
+    from services.collection_sync import CollectionCopy, CollectionError, apply, preview
+    manager = _database_service(args).db
+    try:
+        with CollectionCopy([Path(p) for p in args.copy]) as copy:
+            plan = preview(manager, copy)
+            result = None
+            if args.apply:
+                if plan.older_release and not args.allow_older:
+                    if not args.json:
+                        _print_sync_plan(plan, None)
+                    print("error: this copy is older than the release already synced; "
+                          "nothing applied (use --allow-older to apply it anyway)",
+                          file=sys.stderr)
+                    return 1
+                result = apply(manager, copy, plan, allow_older=args.allow_older)
+    except CollectionError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        payload = plan.to_dict()
+        payload["applied"] = result
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        _print_sync_plan(plan, result)
+    return 1 if result and result["failed"] else 0
 
 
 def _read_gene_list(path: Optional[str]) -> Optional[list[str]]:
@@ -1172,6 +1259,20 @@ def build_parser() -> argparse.ArgumentParser:
                                help="제안을 저장 (없으면 출력만). 빈 값은 기존 값을 덮어쓰지 않음")
     p_ds_annotate.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_ds_annotate.set_defaults(func=cmd_datasets_annotate)
+
+    p_ds_sync = dsub.add_parser(
+        "sync-collection",
+        help="컬렉션 사본(폴더 또는 zip)과 DB 맞추기: 미리보기, --apply로 반영")
+    p_ds_sync.add_argument("copy", nargs="+",
+                           help="컬렉션 사본: 폴더 하나, 또는 zip 파일(나뉜 zip은 모두)")
+    p_ds_sync.add_argument("--database-dir", default=None,
+                           help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_ds_sync.add_argument("--apply", action="store_true",
+                           help="미리보기의 기본 선택('*')을 반영 (없으면 출력만)")
+    p_ds_sync.add_argument("--allow-older", action="store_true",
+                           help="이미 맞춘 릴리스보다 오래된 사본도 반영")
+    p_ds_sync.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_ds_sync.set_defaults(func=cmd_datasets_sync_collection)
 
     p_compare = sub.add_parser(
         "compare", help="DE 데이터셋 2개 이상의 유전자 overlap 비교")
