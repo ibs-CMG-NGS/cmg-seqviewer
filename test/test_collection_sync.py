@@ -615,3 +615,34 @@ def test_cli_rejects_a_folder_that_is_not_a_copy(tmp_path, capsys):
     assert cli.main(["datasets", "sync-collection", str(tmp_path / "x"),
                      "--database-dir", str(tmp_path / "db")]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_index_keys_the_app_does_not_know_are_ignored(tmp_path):
+    """Catalog extras in collection.json (pipeline-integration §9.10) change nothing:
+    metadata always comes from the project manifests."""
+    plain = build(tmp_path / "plain")
+    extra = tmp_path / "extra"
+    shutil.copytree(plain, extra)
+    index = json.loads((extra / "collection.json").read_text(encoding="utf-8"))
+    index.update(note="release note", not_included=[{"id": "x", "reason": "no data"}])
+    for project in index["projects"]:
+        project.update(title="T", organism="mouse", groups=["A", "B"],
+                       relations=[{"detail": "free text"}])
+        for entry in project["datasets"]:
+            entry.update(alias="index alias", dataset_type="go_analysis",
+                         experiment_id="index/exp", contrast_case="Z", meta_sha256="0" * 64)
+    (extra / "collection.json").write_text(json.dumps(index), encoding="utf-8")
+
+    def summary(plan):
+        return sorted((i.dataset_id, i.status, i.alias, tuple(c["field"] for c in i.changes))
+                      for i in plan.items)
+
+    db_plain = DatabaseManager(database_dir=tmp_path / "db-plain")
+    db_extra = DatabaseManager(database_dir=tmp_path / "db-extra")
+    assert summary(look(db_extra, extra)) == summary(look(db_plain, plain))
+    sync(db_plain, plain)
+    sync(db_extra, extra)
+    assert summary(look(db_extra, extra)) == summary(look(db_plain, plain))
+    meta = db_extra.get_metadata(did(P1, "a_vs_ctrl_DE.parquet"))
+    assert meta.dataset_type == DatasetType.DIFFERENTIAL_EXPRESSION
+    assert (meta.alias, meta.experiment_id, meta.contrast_case) == ("a_vs_ctrl_DE", P1, "A")
