@@ -584,6 +584,89 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#315-sync-collection-keeping-up-with-a-dataset-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.15 📚 Sync Collection — Keeping Up with a Dataset Collection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.15 📚 Sync Collection — Keeping Up with a Dataset Collection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#getting-a-copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting a copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-to-use_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to use
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-preview-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the preview shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-edits-and-conflicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your edits and conflicts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#datasets-you-imported-before-the-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets you imported before the collection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1420,6 +1503,10 @@ and Expression Summary are supported in the current version.</p>
  (e.g. <code>ctrl_vs_trt_de_a1b2c3d4.parquet</code>)</p>
 </li>
 </ol>
+<p>Because existing datasets are never overwritten, Import Folder does not bring
+in a newer version of a dataset you already have. For a dataset collection
+(project folders with a <code>collection.json</code> index), use <strong>📚 Sync Collection...</strong>
+instead (Section 3.15): it also replaces changed files and updates metadata.</p>
 <h2 id="39-merge_dbpy-cli-tool-for-batch-merging">3.9 merge_db.py — CLI Tool for Batch Merging<a class="headerlink" href="#39-merge_dbpy-cli-tool-for-batch-merging" title="Permanent link">&para;</a></h2>
 <p>For server/scripted workflows, use the
  <code>merge_db.py</code> script at the project root:</p>
@@ -1568,6 +1655,10 @@ the app version and the date. Its type is shown as <code>meta_analysis</code>, a
  not replace the input the result was made from. Recompute still reads the old
  entry (or reports it missing if you deleted it). To see the effect of new
  input data, run the meta-analysis again on the new datasets and save that.</li>
+<li><strong>Sync Collection</strong> (Section 3.15) is different: it can replace the file of
+ an input under the same ID. Recompute then reports <em>input files changed</em> for
+ that input, and the sync preview names the saved results that use it before
+ you apply.</li>
 <li>If an input's Experiment ID was changed after the result was saved, the
  recomputation uses the recorded one (so the experiment grouping is the same)
  and says so.</li>
@@ -1581,6 +1672,122 @@ the app version and the date. Its type is shown as <code>meta_analysis</code>, a
 <li>Recompute only compares: the stored result is not changed.</li>
 <li>Command line: <code>meta genes|terms … --save-db &lt;alias&gt;</code> and
  <code>meta recompute &lt;dataset_id&gt;</code> (Section 19).</li>
+</ul>
+<h2 id="315-sync-collection-keeping-up-with-a-dataset-collection">3.15 📚 Sync Collection — Keeping Up with a Dataset Collection<a class="headerlink" href="#315-sync-collection-keeping-up-with-a-dataset-collection" title="Permanent link">&para;</a></h2>
+<p>A <strong>dataset collection</strong> is a set of project folders, each one a folder that
+Import Folder can read (Section 3.8), with a <code>collection.json</code> index that lists
+every dataset with a checksum. Your lab may share one, for example in a shared
+Drive folder, and announce each new release by email. <strong>Sync Collection</strong>
+brings your database in step with it. It imports new datasets, replaces files
+that changed, and updates metadata. It never deletes anything.</p>
+<h3 id="getting-a-copy">Getting a copy<a class="headerlink" href="#getting-a-copy" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Download the whole collection folder, or the project folders you need
+ <strong>together with <code>collection.json</code></strong>. Without <code>collection.json</code> the copy
+ cannot be read.</li>
+<li>A large download may arrive as several zip files. Keep all of them. You do
+ not need to unzip them.</li>
+<li>After the sync you can delete the download. The database keeps what it
+ needs for the next sync.</li>
+</ul>
+<h3 id="how-to-use_1">How to use<a class="headerlink" href="#how-to-use_1" title="Permanent link">&para;</a></h3>
+<ol>
+<li>In the Database Browser, click <strong>📚 Sync Collection...</strong></li>
+<li>Click <strong>Choose Folder...</strong> (the downloaded or extracted folder) or
+ <strong>Choose Zip Files...</strong> (select all the zip files at once).</li>
+<li>Review the preview. Nothing has changed yet.</li>
+<li>Untick any dataset you do not want, and decide each conflict (see below).</li>
+<li>Click <strong>Apply</strong> and confirm.</li>
+</ol>
+<p>The dialog remembers where you picked the copy last time. Each dataset's
+details in the Database Browser show the collection release it came from
+(<strong>Collection</strong> row).</p>
+<h3 id="what-the-preview-shows">What the preview shows<a class="headerlink" href="#what-the-preview-shows" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Apply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New</td>
+<td>Not in your database yet</td>
+<td>Imports it</td>
+</tr>
+<tr>
+<td>Content updated</td>
+<td>The collection's file changed (rows and added or removed columns are shown)</td>
+<td>Replaces the file and updates the metadata</td>
+</tr>
+<tr>
+<td>Metadata updated</td>
+<td>Only the metadata changed</td>
+<td>Updates the metadata</td>
+</tr>
+<tr>
+<td>Unchanged</td>
+<td>Nothing changed</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Not in this copy</td>
+<td>Listed in <code>collection.json</code>, but its project or file was not downloaded</td>
+<td>Skips it</td>
+</tr>
+<tr>
+<td>File not ready</td>
+<td>The file's size or checksum differs from <code>collection.json</code> (download incomplete or damaged)</td>
+<td>Skips it; download it again</td>
+</tr>
+<tr>
+<td>Invalid</td>
+<td>The project's manifest is missing or disagrees with <code>collection.json</code></td>
+<td>Skips it</td>
+</tr>
+<tr>
+<td>Dropped from collection</td>
+<td>You synced it before, but the collection no longer has it</td>
+<td>Keeps it; shows the collection's reason</td>
+</tr>
+</tbody>
+</table>
+<p>Unchanged and not-in-copy datasets are hidden unless you tick <strong>Show
+unchanged and not-in-copy datasets</strong>. A content update also names any saved
+meta-analysis result (Section 3.14) that uses the dataset.</p>
+<h3 id="your-edits-and-conflicts">Your edits and conflicts<a class="headerlink" href="#your-edits-and-conflicts" title="Permanent link">&para;</a></h3>
+<p>The collection decides the experiment fields: type, alias, organism,
+project, Experiment ID, contrast, condition, timepoint, cell type, tissue,
+researcher, dates, genome build, source, accession, and sample and subject
+IDs. If you edit one of them in the app, your value is kept as long as the
+collection does not change that field. When both changed, the field is listed
+under <strong>Conflicts</strong>. The collection's value is used unless you tick <strong>Keep my
+value</strong>. To make a correction permanent, ask the collection's maintainer to
+change it in the collection. Notes and tags are always yours. The collection
+only adds tags it has not given before.</p>
+<h3 id="datasets-you-imported-before-the-collection">Datasets you imported before the collection<a class="headerlink" href="#datasets-you-imported-before-the-collection" title="Permanent link">&para;</a></h3>
+<p>A dataset you imported earlier, before the collection existed, has a different
+ID from the one the collection gives it. The preview pairs it with its
+collection dataset, so the dataset is not imported twice. A dataset is paired
+when its file is identical, when the collection lists it as renamed, or when an
+ID mapping file says so. Your collection's maintainer can give you a mapping
+file. Load it with <strong>ID mapping (optional): Choose CSV...</strong>; it needs the
+columns <code>dataset_id</code> and <code>collection_dataset_id</code>.</p>
+<p>On <strong>Apply</strong>, a paired dataset moves to the collection's ID and is then
+updated like any other. The old ID keeps working, so saved project files and
+<strong>Recompute from Recipe</strong> still find the dataset. Before the first ID move,
+the database's <code>metadata.json</code> is copied to its <code>backups</code> folder. When several
+of your datasets match one collection dataset, none is moved: the dataset is
+listed as new but not ticked, and a warning names the datasets.</p>
+<h3 id="other-notes">Other notes<a class="headerlink" href="#other-notes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A copy older than the release you already synced is not applied, because it
+ would undo newer changes. Tick <strong>Apply even though this copy is older</strong> to
+ apply it anyway.</li>
+<li>The same sync runs from the command line: <code>datasets sync-collection</code>
+ (Section 19).</li>
 </ul>
 <hr />
 <p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../20-cell-type-composition/">Cell-Type Composition</a> · <a href="../21-expression-distribution/">Expression Distribution</a> · <a href="../22-expression-summary/">Expression Summary</a></p>
