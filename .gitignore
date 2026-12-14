@@ -173,7 +173,12 @@ test_db.py
 .pybiomart.sqlite
 Filtered_common_deg_heatmap_bundle/
 cmg-smoke.spec
-data/2025-ljh-hiy-mouse-atac/
+# Pipeline run folders copied into data/ (YYYY-…), and real result files: the
+# repository is public, so example/test data must be synthetic.
+data/[0-9][0-9][0-9][0-9]-*/
+examples/**/*.parquet
+examples/**/*.json
+docs/**/*.parquet
 
 # MkDocs build output (docs.yml builds+deploys this to gh-pages)
 /site/
