@@ -445,10 +445,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#61-end-to-end-workflow-example-acute-1d-data" class="md-nav__link">
+  <a href="#61-end-to-end-workflow-example" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6.1 End-to-end workflow example (Acute 1D data)
+        6.1 End-to-end workflow example
       
     </span>
   </a>
@@ -1049,20 +1049,22 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.</p>
  <strong>Analysis → GO/KEGG Enrichment Analysis...</strong></li>
 <li>Choose the input source tab (Current DE / Paste / Meta-analysis /
  Multi-Group), thresholds,
- species (Human/Mouse), libraries, and engine mode</li>
+ species (Human/Mouse), libraries, and engine mode. The species follows the
+ selected DE or Multi-Group dataset (its Organism, or else its Ensembl gene
+ IDs); you can still change it</li>
 <li>On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations</li>
 </ol>
 <p><img alt="Enrichment Analysis dialog" src="../assets/06-enrichment-dialog%402x.png" />
-<em>Enrichment Analysis dialog with the Paste Gene List source selected.</em></p>
-<h2 id="61-end-to-end-workflow-example-acute-1d-data">6.1 End-to-end workflow example (Acute 1D data)<a class="headerlink" href="#61-end-to-end-workflow-example-acute-1d-data" title="Permanent link">&para;</a></h2>
-<p>A complete round trip with the bundled example data, from DE results to a
-published dot plot.</p>
+<em>Enrichment Analysis dialog on the Current DE Dataset tab; Species follows the mouse dataset.</em></p>
+<h2 id="61-end-to-end-workflow-example">6.1 End-to-end workflow example<a class="headerlink" href="#61-end-to-end-workflow-example" title="Permanent link">&para;</a></h2>
+<p>A complete round trip from a DE result to a published dot plot. The names below
+(<code>LPS 24h vs Ctrl</code>, a mouse dataset) are from the demo data in the screenshots;
+use any DE dataset of your own.</p>
 <ol>
 <li>
-<p><strong>Load the DE result.</strong> Use <em>File → Load Data...</em> and pick
- <code>examples/Acute_1D_vs_Control_DA.parquet</code> (already registered by the database
- auto-loader in most installs; you can also use any loaded DE dataset).</p>
+<p><strong>Load the DE result</strong> from the Database Browser (<strong>Ctrl+B</strong>) or with
+ <em>File → Load Data...</em>.</p>
 </li>
 <li>
 <p><strong>Open the analysis dialog.</strong> <code>Analysis → GO/KEGG Enrichment Analysis...</code>
@@ -1071,9 +1073,9 @@ published dot plot.</p>
 <li>
 <p><strong>Choose the source and thresholds</strong> (Current DE tab):</p>
 </li>
-<li>DE Dataset: <code>Acute 1D vs Control</code></li>
+<li>DE Dataset: <code>LPS 24h vs Ctrl DE</code></li>
 <li>|log2FC| ≥ 1.0, adj_pvalue ≤ 0.05, Direction: <strong>TOTAL only</strong></li>
-<li>Species: Human (default); Libraries: GO BP/CC/MF + KEGG</li>
+<li>Species: Mouse (set from the dataset); Libraries: GO BP/CC/MF + KEGG</li>
 </ol>
 <p>The <strong>Direction</strong> dropdown has four choices: <strong>TOTAL only</strong> (all significant
  genes regardless of sign), <strong>UP</strong>, <strong>DOWN</strong>, or <strong>UP + DOWN + TOTAL</strong> (runs
@@ -1095,7 +1097,7 @@ published dot plot.</p>
 <li>
 <p><strong>Run.</strong> The progress bar advances through DEG extraction → mapping →
  enrichment → standardization. On success the dialog shows
- <code>Done: N terms (engine=...)</code> and registers <strong><code>Enrichment: Acute 1D vs Control</code></strong>
+ <code>Done: N terms (engine=...)</code> and registers <strong><code>Enrichment: LPS 24h vs Ctrl DE</code></strong>
  under <em>GO_ANALYSIS</em>.</p>
 </li>
 <li>
