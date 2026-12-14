@@ -8,29 +8,31 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.
  **Analysis → GO/KEGG Enrichment Analysis...**
 2. Choose the input source tab (Current DE / Paste / Meta-analysis /
  Multi-Group), thresholds,
- species (Human/Mouse), libraries, and engine mode
+ species (Human/Mouse), libraries, and engine mode. The species follows the
+ selected DE or Multi-Group dataset (its Organism, or else its Ensembl gene
+ IDs); you can still change it
 3. On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations
 
 ![Enrichment Analysis dialog](assets/06-enrichment-dialog@2x.png)
-*Enrichment Analysis dialog with the Paste Gene List source selected.*
+*Enrichment Analysis dialog on the Current DE Dataset tab; Species follows the mouse dataset.*
 
-## 6.1 End-to-end workflow example (Acute 1D data)
+## 6.1 End-to-end workflow example
 
-A complete round trip with the bundled example data, from DE results to a
-published dot plot.
+A complete round trip from a DE result to a published dot plot. The names below
+(`LPS 24h vs Ctrl`, a mouse dataset) are from the demo data in the screenshots;
+use any DE dataset of your own.
 
-1. **Load the DE result.** Use *File → Load Data...* and pick
- `examples/Acute_1D_vs_Control_DA.parquet` (already registered by the database
- auto-loader in most installs; you can also use any loaded DE dataset).
+1. **Load the DE result** from the Database Browser (**Ctrl+B**) or with
+ *File → Load Data...*.
 
 2. **Open the analysis dialog.** `Analysis → GO/KEGG Enrichment Analysis...`
  (enabled whenever a DE dataset is present).
 
 3. **Choose the source and thresholds** (Current DE tab):
- - DE Dataset: `Acute 1D vs Control`
+ - DE Dataset: `LPS 24h vs Ctrl DE`
  - |log2FC| ≥ 1.0, adj_pvalue ≤ 0.05, Direction: **TOTAL only**
- - Species: Human (default); Libraries: GO BP/CC/MF + KEGG
+ - Species: Mouse (set from the dataset); Libraries: GO BP/CC/MF + KEGG
 
  The **Direction** dropdown has four choices: **TOTAL only** (all significant
  genes regardless of sign), **UP**, **DOWN**, or **UP + DOWN + TOTAL** (runs
@@ -50,7 +52,7 @@ published dot plot.
 
 5. **Run.** The progress bar advances through DEG extraction → mapping →
  enrichment → standardization. On success the dialog shows
- `Done: N terms (engine=...)` and registers **`Enrichment: Acute 1D vs Control`**
+ `Done: N terms (engine=...)` and registers **`Enrichment: LPS 24h vs Ctrl DE`**
  under *GO_ANALYSIS*.
 
 6. **Visualize with the existing tools** (the new dataset feeds the same pipeline

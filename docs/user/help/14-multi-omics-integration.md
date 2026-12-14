@@ -175,8 +175,9 @@ Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:
 
 ## 14.11 Example scenario
 
-1. Load an RNA-seq DE result (`Acute_1D_vs_Control_DA.parquet`) and an ATAC-seq
-   peak result for the same comparison (shared `symbol`/`nearest_gene` identifiers).
+1. Load an RNA-seq DE result and an ATAC-seq peak result for the same comparison
+   (e.g. `LPS 24h vs Ctrl DE` and `LPS 24h vs Ctrl DA`; shared `symbol`/`nearest_gene`
+   identifiers).
 2. Open the **Multi-Omics Workbench** and select the two datasets.
 3. Keep the default concordance method and thresholds; run the integration.
 ![Concordance Heatmap](assets/14-multi-omics-concordance@2x.png)

@@ -155,6 +155,8 @@ class EnrichmentAnalysisDialog(QDialog):
         self._custom_background: Optional[List[str]] = None
 
         root.addWidget(opts)
+        self.dataset_combo.currentIndexChanged.connect(self._follow_dataset_species)
+        self.source_tabs.currentChanged.connect(self._follow_dataset_species)
 
         # ---- 실행/진행 ----
         action_row = QHBoxLayout()
@@ -349,6 +351,8 @@ class EnrichmentAnalysisDialog(QDialog):
     def _on_mg_dataset_changed(self, *_):
         from services.module_service import (dataset_genes, is_unassigned, module_column,
                                              module_summary, significance_column, MIN_SET_SIZE)
+        if hasattr(self, "species_combo"):
+            self._follow_dataset_species()
         self.mg_table.setRowCount(0)
         ds = self._mg_dataset()
         df = ds.dataframe if ds is not None else None
@@ -571,6 +575,32 @@ class EnrichmentAnalysisDialog(QDialog):
 
     def _species(self) -> str:
         return self.species_combo.currentData()
+
+    def _source_dataset(self) -> Optional[Dataset]:
+        """The dataset of the active source tab (Current DE / Multi-Group), else None."""
+        tab = self.source_tabs.currentIndex()
+        if tab == 0:
+            name = self.dataset_combo.currentData()
+            return self.presenter.datasets.get(name) if (self.presenter and name) else None
+        if tab == MULTI_GROUP_TAB:
+            return self._mg_dataset()
+        return None
+
+    def _follow_dataset_species(self, *_):
+        """Species follows the selected dataset: its organism, or else its gene IDs.
+
+        Runs when the dataset or the source tab changes, so the user can still pick
+        another species afterwards. A dataset of another species (or one that gives no
+        clue) leaves the choice as it is.
+        """
+        ds = self._source_dataset()
+        if ds is None:
+            return
+        from utils.ortholog_mapper import OrthologMapper
+        organism = OrthologMapper.detect_organism(ds.dataframe, getattr(ds, "metadata", None))
+        idx = self.species_combo.findData(organism) if organism else -1
+        if idx >= 0:
+            self.species_combo.setCurrentIndex(idx)
 
     def _selected_libraries(self) -> List[str]:
         return [key for key, cb in self.lib_checks.items() if cb.isChecked()]

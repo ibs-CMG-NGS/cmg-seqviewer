@@ -457,7 +457,7 @@ class Shots:
         from gui.enrichment_analysis_dialog import EnrichmentAnalysisDialog
         win = self.main_window()
         dlg = EnrichmentAnalysisDialog(win)
-        dlg.species_combo.setCurrentIndex(dlg.species_combo.findData("mouse"))
+        assert dlg._species() == "mouse"            # follows the mouse dataset
         dlg.show()
         settle(self.app)
         dlg.resize(860, 600)

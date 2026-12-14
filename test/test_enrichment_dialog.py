@@ -495,3 +495,65 @@ def test_one_sided_checkbox_extra(qtbot, dlg_factory):
     assert req is not None
     req.extra["one_sided"] = dlg.one_sided_check.isChecked()   # _on_run_clicked에서 적용되는 경로 재현
     assert req.extra["one_sided"] is True
+
+
+# --------------------------------------------------------------------------
+# Species follows the selected dataset
+# --------------------------------------------------------------------------
+
+def _de(name, ids, organism=None):
+    df = pd.DataFrame({"gene_id": ids, "symbol": [f"G{i}" for i in range(len(ids))],
+                       "log2fc": [2.0, -1.5, 1.2][:len(ids)],
+                       "adj_pvalue": [0.01, 0.02, 0.03][:len(ids)]})
+    return Dataset(name=name, dataset_type=DatasetType.DIFFERENTIAL_EXPRESSION, dataframe=df,
+                   metadata={"organism": organism} if organism else {})
+
+
+def _species_dialog(qtbot, *datasets):
+    mw = StubMainWindow()
+    for ds in datasets:
+        mw.presenter.datasets[ds.name] = ds
+    dlg = EnrichmentAnalysisDialog(mw)
+    qtbot.addWidget(dlg)
+    return dlg
+
+
+def _pick(dlg, name):
+    dlg.dataset_combo.setCurrentIndex(dlg.dataset_combo.findData(name))
+
+
+def test_species_follows_the_selected_de_dataset(qtbot):
+    mouse = _de("Mouse DE", ["a", "b", "c"], organism="Mus musculus")
+    by_ids = _de("Mouse by IDs", ["ENSMUSG00000000001", "ENSMUSG00000000002"])  # no organism
+    human = _de("Human DE", ["ENSG00000000003", "ENSG00000000005"], organism="Homo sapiens")
+    dlg = _species_dialog(qtbot, mouse, by_ids, human)
+    _pick(dlg, "Mouse DE")
+    assert dlg._species() == "mouse"
+    _pick(dlg, "Human DE")
+    assert dlg._species() == "human"
+    _pick(dlg, "Mouse by IDs")                  # no metadata: the gene IDs decide
+    assert dlg._species() == "mouse"
+    _pick(dlg, "DE1")                           # gives no clue: the choice stays
+    assert dlg._species() == "mouse"
+
+
+def test_species_choice_can_still_be_changed(qtbot):
+    dlg = _species_dialog(qtbot, _de("Mouse DE", ["a", "b"], organism="mouse"))
+    _pick(dlg, "Mouse DE")
+    assert dlg._species() == "mouse"
+    dlg.species_combo.setCurrentIndex(dlg.species_combo.findData("human"))
+    dlg.source_tabs.setCurrentIndex(1)          # Paste Gene List: no dataset, no change
+    assert dlg._species() == "human"
+
+
+def test_species_follows_the_multi_group_dataset(qtbot):
+    from gui.enrichment_analysis_dialog import MULTI_GROUP_TAB
+    df = pd.DataFrame({"gene_id": [f"ENSMUSG{i:011d}" for i in range(6)],
+                       "symbol": [f"M{i}" for i in range(6)], "cluster_id": [1, 1, 1, 2, 2, 2],
+                       "padj": [0.01] * 6, "S1": range(6), "S2": range(6), "S3": range(6)})
+    mg = Dataset(name="Modules", dataset_type=DatasetType.MULTI_GROUP, dataframe=df,
+                 metadata={})
+    dlg = _species_dialog(qtbot, mg)
+    assert dlg._species() == "human"            # Current DE tab: DE1 gives no clue
+    dlg.source_tabs.setCurrentIndex(MULTI_GROUP_TAB)
+    assert dlg._species() == "mouse"

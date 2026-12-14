@@ -8,6 +8,7 @@ import pandas as pd
 import numpy as np
 from typing import List, Dict, Set, Tuple, Optional
 import logging
+from scipy import sparse
 from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import squareform
 
@@ -41,26 +42,25 @@ class GOClustering:
         n_terms = len(gene_sets)
         self.logger.info(f"Calculating Jaccard similarity matrix for {n_terms} terms...")
         
-        # Vectorization을 위해 binary matrix 생성
-        # 모든 유전자 추출
+        # term × gene 0/1 matrix (sparse: a term holds a few genes out of thousands)
         all_genes = sorted(set().union(*gene_sets))
         gene_to_idx = {gene: idx for idx, gene in enumerate(all_genes)}
         n_genes = len(all_genes)
-        
-        # Binary matrix: [n_terms, n_genes]
-        binary_matrix = np.zeros((n_terms, n_genes), dtype=np.int8)
-        
+        rows, cols = [], []
         for term_idx, gene_set in enumerate(gene_sets):
             for gene in gene_set:
-                gene_idx = gene_to_idx[gene]
-                binary_matrix[term_idx, gene_idx] = 1
-        
-        # Jaccard distance를 pairwise로 계산 (numpy 구현)
+                rows.append(term_idx)
+                cols.append(gene_to_idx[gene])
+        # The overlap counts need a wide integer type: an int8 matrix product wrapped
+        # around at 128 shared genes, so large terms never clustered together.
+        binary_matrix = sparse.csr_matrix(
+            (np.ones(len(rows), dtype=np.int32), (rows, cols)), shape=(n_terms, n_genes))
+
         # Jaccard distance = 1 - |A ∩ B| / |A ∪ B|
         # binary matrix에서: intersection = dot product, union = sum(a) + sum(b) - dot
-        intersection = binary_matrix @ binary_matrix.T          # (n_terms, n_terms)
-        row_sums     = binary_matrix.sum(axis=1, keepdims=True)  # (n_terms, 1)
-        union        = row_sums + row_sums.T - intersection      # (n_terms, n_terms)
+        intersection = (binary_matrix @ binary_matrix.T).toarray()              # (n_terms, n_terms)
+        row_sums     = np.asarray(binary_matrix.sum(axis=1)).reshape(-1, 1)     # (n_terms, 1)
+        union        = row_sums + row_sums.T - intersection                     # (n_terms, n_terms)
         with np.errstate(invalid='ignore', divide='ignore'):
             jaccard_distance = np.where(union == 0, 1.0, 1.0 - intersection / union)
         jaccard_similarity = 1.0 - jaccard_distance
