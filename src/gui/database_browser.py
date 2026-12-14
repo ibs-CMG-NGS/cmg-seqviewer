@@ -547,7 +547,7 @@ class DatabaseBrowserDialog(QDialog):
     def _update_selection_status(self):
         """선택된 항목 수 표시 업데이트"""
         stats = self.db_manager.get_statistics()
-        total = stats.get('dataset_count', 0)
+        total = stats.get('total_datasets', 0)
         
         if len(self.selected_ids) == 0:
             status_text = f"Total: {total} dataset(s)"

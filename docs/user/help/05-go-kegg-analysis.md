@@ -53,7 +53,7 @@ Jaccard-similarity hierarchical clustering merges redundant GO terms:
 
 6. Run **Run Clustering** and inspect the 5 result tabs:
 
- ![GO Network Visualization](assets/05-go-network.png)
+ ![GO Network Visualization](assets/05-go-network@2x.png)
 
  - **Network Visualization:** per-cluster Jaccard network grid; click a cell to zoom in the Cluster Detail tab
 
@@ -101,7 +101,7 @@ immediately to the Network Visualization grid.
 
 ### Dot Plot:
 
-![GO Dot Plot](assets/05-go-dot-plot.png)
+![GO Dot Plot](assets/05-go-dot-plot@2x.png)
 
 16. Select **Visualization → GO/KEGG Dot Plot**
 
@@ -113,7 +113,7 @@ immediately to the Network Visualization grid.
 
 ### Bar Chart:
 
-![GO Bar Chart](assets/05-go-bar-chart.png)
+![GO Bar Chart](assets/05-go-bar-chart@2x.png)
 
 20. Select **Visualization → GO/KEGG Bar Chart**
 
@@ -123,7 +123,7 @@ immediately to the Network Visualization grid.
 
 ### Cluster Dot Plot:
 
-![GO Clustering](assets/05-go-clustering.png)
+![GO Clustering](assets/05-go-clustering@2x.png)
 
 23. Select **Visualization → GO/KEGG Cluster Dot Plot**
 
@@ -154,18 +154,16 @@ dot plot.
 
 4. **Visualize** — the four views share the same registered dataset:
 
- - *Visualization → GO/KEGG Dot Plot* — ![Dot Plot](assets/05-go-dot-plot.png)
- - *Visualization → GO/KEGG Bar Chart* — ![Bar Chart](assets/05-go-bar-chart.png)
- - *Visualization → GO/KEGG Cluster Dot Plot* (requires the Clustered tab) — ![Clustering](assets/05-go-clustering.png)
- - The **Network Visualization** tab inside the clustering dialog — ![Network](assets/05-go-network.png)
+ - *Visualization → GO/KEGG Dot Plot* — ![Dot Plot](assets/05-go-dot-plot@2x.png)
+ - *Visualization → GO/KEGG Bar Chart* — ![Bar Chart](assets/05-go-bar-chart@2x.png)
+ - *Visualization → GO/KEGG Cluster Dot Plot* (requires the Clustered tab) — ![Clustering](assets/05-go-clustering@2x.png)
+ - The **Network Visualization** tab inside the clustering dialog — ![Network](assets/05-go-network@2x.png)
 
 5. **Export**: *Export* the active tab to Excel/CSV/Parquet or save the figure
  (PNG/SVG/PDF) from the plot panels.
 
-> **Screenshot note**: the figures above are rendered by the app on demo data.
-> For release documentation, replace them with captures from the deployed
-> (Windows/macOS) build — keep the same file names under
-> `docs/user/help/assets/` so the markdown references stay valid.
+> **Screenshot note**: the pictures in this help are the app's own windows,
+> drawn on synthetic demo data (a mouse LPS time course), not on real results.
 
 
 ## 5.7 Common Workflows

@@ -85,7 +85,10 @@ project opens. Export the table for long-term storage; the CLI's
 
 F1 opens the viewer that renders `docs/user/help/*.md` (one file per section,
 English). Edit the markdown files directly; images live in
-`docs/user/help/assets/`. The long-form documentation is
+`docs/user/help/assets/`. The screenshots are drawn on synthetic demo data
+by `scripts/make_screenshots.py` (run it on Linux or WSL after changing a
+pictured window). An image named `name@2x.png` is shown at half its pixel
+size, so it stays sharp on high-DPI screens. The long-form documentation is
 `docs/user/user-guide.md`. See the **README/planning** docs for the overhaul
 design (`docs/planning/archive/HELP_SYSTEM_OVERHAUL_PLAN.md`).
 

@@ -276,8 +276,10 @@ class ExpressionSummaryDialog(BasePlotDialog):
 
     def _fit_figure_to_canvas(self) -> None:
         try:
-            w = self.canvas.width() / max(self.figure.dpi, 1)
-            h = self.canvas.height() / max(self.figure.dpi, 1)
+            # figure.dpi includes the screen's device pixel ratio; widget sizes are logical pixels
+            dpi = max(self.figure.dpi / self.canvas.device_pixel_ratio, 1)
+            w = self.canvas.width() / dpi
+            h = self.canvas.height() / dpi
             if w > 2 and h > 2:
                 self.figure.set_size_inches(w, h)
         except Exception:

@@ -1047,7 +1047,9 @@ class GOClusteringDialog(QDialog):
             if self.min_cluster_size <= len(members) <= self.max_cluster_size
         )
         grid_rows   = max(1, ceil(n_valid / GRID_COLS))
-        dpi         = self.figure.get_dpi()
+        # figure.dpi includes the screen's device pixel ratio; widget sizes are
+        # logical pixels
+        dpi         = self.figure.get_dpi() / self.canvas.device_pixel_ratio
         # 뷰포트 가로 픽셀 → 인치 (스크롤바 너비 약 20px 제외)
         viewport_w  = self.canvas_scroll.viewport().width() - 20
         fig_w_in    = max(8.0, viewport_w / dpi)

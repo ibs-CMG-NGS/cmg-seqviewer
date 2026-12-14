@@ -179,7 +179,7 @@ Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:
    peak result for the same comparison (shared `symbol`/`nearest_gene` identifiers).
 2. Open the **Multi-Omics Workbench** and select the two datasets.
 3. Keep the default concordance method and thresholds; run the integration.
-![Concordance Heatmap](assets/14-multi-omics-concordance.png)
+![Concordance Heatmap](assets/14-multi-omics-concordance@2x.png)
 
 4. Inspect the **Integrated Result Columns** (per-gene direction, pooled
    significance, concordance category) and the *Integrated Volcano* /

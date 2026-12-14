@@ -147,3 +147,6 @@ def test_database_browser_shows_the_collection_release(tmp_path, qtbot, boxes, i
     qtbot.addWidget(browser)
     browser._show_details(did(P1, "a_vs_ctrl_DE.parquet"))
     assert browser.detail_collection.text() == "Test lab collection, release 2026-12-13"
+    # the status line counts the datasets in the database
+    assert browser.stats_label.text().startswith(f"Total: {len(db.metadata_list)} dataset(s)")
+    assert len(db.metadata_list) > 0
