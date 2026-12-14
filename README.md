@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.6.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.7.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -32,7 +32,16 @@
 
 ---
 
-## Latest Update: v1.6.0 (Dec 2026)
+## Latest Update: v1.7.0 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.7.0.md)
+- [NEW] **📚 Sync Collection** (Database Browser): bring the database in step with a downloaded dataset collection (a folder or zip files with `collection.json`). A preview lists new, changed and unchanged datasets; Apply imports new ones, replaces changed files after checking their checksums, and updates metadata. Nothing is deleted, and your edits are kept unless the collection changed the same field.
+- [NEW] **Entries imported before a collection move to its IDs** (matched by identical file or an ID mapping CSV); the old IDs keep working, so saved projects and Recompute from Recipe still find them
+- [NEW] CLI `datasets sync-collection <folder|zip>... [--apply] [--mapping]`
+- [FIX] Import Folder: the run-folder naming rule fills project / researcher / date only for the datasets being imported (it used to fill other entries too), and the manifest's source, accession and sample / subject ID fields are kept
+- [DOC] Collection format (pipeline integration §9.10); help 3.15
+
+### Previous: v1.6.0 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.6.0.md)
 - [CHANGE] **Compare and Meta-analysis are separate tools**: Compare (Analysis → Compare Datasets, or ▶ Compare… under the Datasets tree) puts datasets side by side; Meta-analysis (Analysis → 🧮 Meta-analysis…) combines *different experiments*, with **Stouffer FDR** (direction-aware) as the default significance and one representative comparison per experiment. Re-run meta-analysis results from v1.5.4 or earlier before reporting them.
@@ -779,7 +788,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.6.0}
+  version = {1.7.0}
 }
 ```
 
