@@ -415,8 +415,9 @@ The exported file is a plain table — Expression Summary companion data
 the same way it would on any bare file (see `expression` below).
 
 `datasets sync-collection` keeps the database in step with a dataset
-collection: a set of project folders (each one an Import Folder folder,
-Section 3.8) with a `collection.json` index. Give it a local copy of the
+collection, the same as the Database Browser's **📚 Sync Collection...**
+(Section 3.15). A collection is a set of project folders (each one an Import
+Folder folder, Section 3.8) with a `collection.json` index. Give it a local copy of the
 collection: the downloaded folder, or the downloaded zip file. When a download
 arrives as several zip files, give all of them at once. When you download only
 some project folders from the web, select `collection.json` together with them.

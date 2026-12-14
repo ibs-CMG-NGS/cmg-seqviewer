@@ -1,7 +1,8 @@
 # 데이터셋 컬렉션 동기화 계획
 
 > 상태: P1 구현 (2026-12-13: 서비스 + CLI `datasets sync-collection`), P2 구현 (2026-12-14: ID 전환,
-> `--mapping`). Q1–Q4·Q7은 권장안으로, Q5·Q8은 NGS core 회신(2026-12-13)으로 정함(§9). 다음은 P3(GUI). 형식은
+> `--mapping`), P3 구현 (2026-12-14: Database Browser → 📚 Sync Collection..., 도움말 3.15). Q1–Q4·Q7은
+> 권장안으로, Q5·Q8은 NGS core 회신(2026-12-13)으로 정함(§9). P4(프로젝트 정보)는 선택. 형식은
 > [pipeline-integration.md §9.10](../developer/pipeline-integration.md#910-데이터셋-컬렉션-collectionjson).
 > 관련: [pipeline-integration.md §10](../developer/pipeline-integration.md#10-cmg-파이프라인-납품-규약)
 > (CMG 납품 규약), [META_ANALYSIS_ROADMAP.md](META_ANALYSIS_ROADMAP.md) (P5b 입력 파일 기록),
@@ -199,7 +200,7 @@ ID 전환은 되돌리기 어렵다. 그래서 전환 전에 앱이 `metadata.js
 
 ## 6. 화면과 명령
 
-- **GUI:** Database Browser → **🔄 Sync Collection...**
+- **GUI:** Database Browser → **📚 Sync Collection...** (🔄은 Refresh가 쓰고 있어 📚)
   - 컬렉션 사본(폴더, 또는 zip 하나나 여러 개)을 고른다. 마지막 위치를 기억한다.
   - 미리보기 표: 상태별 묶음, 항목마다 체크박스, 갱신 항목의 행 수·컬럼 차이, 로컬 수정 충돌.
   - 첫 동기화에서 기존 항목이 있으면 ID 전환 단계(§5)를 먼저 보여 준다.
@@ -217,7 +218,7 @@ ID 전환은 되돌리기 어렵다. 그래서 전환 전에 앱이 `metadata.js
 |------|------|-----------|
 | P1 ✅ | `services/collection_sync.py`(Qt 없음): 사본 읽기(폴더·zip·나뉜 zip), 미리보기, 반영(새 항목·내용 갱신·메타정보 갱신), 동기화 기록. CLI `sync-collection` | 합성 컬렉션으로 표의 상태를 모두 테스트. 두 번 연속 동기화하면 두 번째는 변화 없음. 폴더 사본과 zip 사본이 같은 미리보기를 냄. 일부 사본에서 빠진 프로젝트가 "컬렉션에서 빠짐"으로 나오지 않음 |
 | P2 ✅ | ID 전환(§5): `sha256` 자동 짝, 매핑 CSV, `previous_ids`와 예전 ID 조회, 자동 백업 | 예전 ID로 저장한 `.cmgproj`와 meta recipe가 전환 뒤에도 열린다. 실제 DB 사본으로 미리보기: 19개 자동, 18개 매핑 |
-| P3 | GUI Sync Collection 대화상자 + 도움말 | 실제 컬렉션을 DB 사본에 동기화해 화면으로 확인 |
+| P3 ✅ (실제 사본 확인은 남음) | GUI Sync Collection 대화상자 + 도움말 | 실제 컬렉션을 DB 사본에 동기화해 화면으로 확인 |
 | P4 (선택) | 프로젝트 정보: 컬렉션 `projects[]`의 제목·요약·모델·조직·그룹·관계를 DB에 프로젝트 기록으로 두고 Database Browser에 표시 | 일반화: 컬렉션 없이도 앱에서 프로젝트 정보를 쓰고 고칠 수 있음 |
 
 P1·P2가 끝나면 실제 사용자 DB를 컬렉션으로 옮길 수 있다(사용자가 직접 실행).

@@ -112,6 +112,14 @@ class DatabaseBrowserDialog(QDialog):
         import_folder_btn.clicked.connect(self._on_import_folder)
         search_layout.addWidget(import_folder_btn)
 
+        # Sync Collection 버튼 (컬렉션 사본과 DB 맞추기)
+        sync_btn = QPushButton("📚 Sync Collection...")
+        sync_btn.setToolTip(
+            "Bring the database in step with a downloaded dataset collection\n"
+            "(a folder or zip files with collection.json): new and changed datasets only.")
+        sync_btn.clicked.connect(self._on_sync_collection)
+        search_layout.addWidget(sync_btn)
+
         # Export All 버튼
         export_all_btn = QPushButton("📤 Export All")
         export_all_btn.setToolTip(
@@ -231,6 +239,10 @@ class DatabaseBrowserDialog(QDialog):
         self.detail_experiment = QLabel("-")
         self.detail_experiment.setWordWrap(True)
         detail_form.addRow("Experiment:", self.detail_experiment)
+
+        self.detail_collection = QLabel("-")
+        self.detail_collection.setWordWrap(True)
+        detail_form.addRow("Collection:", self.detail_collection)
         
         self.detail_notes = QTextEdit()
         self.detail_notes.setReadOnly(True)
@@ -575,6 +587,10 @@ class DatabaseBrowserDialog(QDialog):
             if metadata.contrast_case and metadata.contrast_control:
                 exp_parts.append(f"{metadata.contrast_case} vs {metadata.contrast_control}")
             self.detail_experiment.setText(" · ".join(exp_parts) or "(not set)")
+            record = metadata.collection or {}
+            self.detail_collection.setText(
+                f"{record.get('name', '')}, release {record.get('release') or '?'}"
+                if record.get("name") else "-")
             
             self.detail_notes.setText(metadata.notes or "(No notes)")
     
@@ -591,6 +607,7 @@ class DatabaseBrowserDialog(QDialog):
         self.detail_stats.setText("-")
         self.detail_import_date.setText("-")
         self.detail_experiment.setText("-")
+        self.detail_collection.setText("-")
         self.detail_notes.setText("")
     
     def _on_load_selected(self):
@@ -812,6 +829,12 @@ class DatabaseBrowserDialog(QDialog):
         return ["", "ℹ️ Some imported datasets are missing fields used by Meta-analysis "
                 f"({', '.join(parts)}).",
                 "Use '🧪 Suggest Experiments...' to review and fill them in."]
+
+    def _on_sync_collection(self):
+        from gui.collection_sync_dialog import CollectionSyncDialog
+        dialog = CollectionSyncDialog(self.db_manager, self)
+        dialog.sync_applied.connect(lambda _result: self._load_datasets())
+        dialog.exec()
 
     def _on_suggest_experiments(self):
         from gui.experiment_suggest_dialog import ExperimentSuggestDialog
