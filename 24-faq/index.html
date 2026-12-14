@@ -1201,7 +1201,10 @@ project opens. Export the table for long-term storage; the CLI's
 <h2 id="2411-the-in-app-help-how-is-it-maintained">24.11 The in-app help — how is it maintained?<a class="headerlink" href="#2411-the-in-app-help-how-is-it-maintained" title="Permanent link">&para;</a></h2>
 <p>F1 opens the viewer that renders <code>docs/user/help/*.md</code> (one file per section,
 English). Edit the markdown files directly; images live in
-<code>docs/user/help/assets/</code>. The long-form documentation is
+<code>docs/user/help/assets/</code>. The screenshots are drawn on synthetic demo data
+by <code>scripts/make_screenshots.py</code> (run it on Linux or WSL after changing a
+pictured window). An image named <code>name@2x.png</code> is shown at half its pixel
+size, so it stays sharp on high-DPI screens. The long-form documentation is
 <code>docs/user/user-guide.md</code>. See the <strong>README/planning</strong> docs for the overhaul
 design (<code>docs/planning/archive/HELP_SYSTEM_OVERHAUL_PLAN.md</code>).</p>
 <h2 id="2412-can-i-run-cmg-seqviewer-without-opening-the-gui-eg-on-a-server">24.12 Can I run CMG-SeqViewer without opening the GUI — e.g. on a server?<a class="headerlink" href="#2412-can-i-run-cmg-seqviewer-without-opening-the-gui-eg-on-a-server" title="Permanent link">&para;</a></h2>
@@ -1293,6 +1296,8 @@ made from files opened directly are saved, but cannot be recomputed.</p>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/hidpi-images.js"></script>
       
     
   </body>
