@@ -33,8 +33,8 @@ All sections of this guide (numbers match the first/second-level headings; click
 
 ## 1.1 Overview
 
-![Main Window](assets/01-main-window.png)
-*Main window with a loaded DE dataset (GO/KEGG Enrichment Analysis is enabled in the Analysis menu).*
+![Main Window](assets/01-main-window@2x.png)
+*Main window with six datasets loaded: the Datasets panel on the left and a DE table on the right.*
 
 
 CMG-SeqViewer is a comprehensive tool for analyzing and visualizing

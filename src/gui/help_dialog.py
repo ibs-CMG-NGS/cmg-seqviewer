@@ -5,20 +5,33 @@ Help dialog — Markdown 기반 F1 도움말 뷰어 (docs/user/help/*.md — wik
 - 콘텐츠 1원본: `docs/user/help/NN-slug.md` (섹션별 markdown, 파일명 번호 정렬).
 - 뷰어: TOC(파일 `#` 제목) + 검색 필터 + `QTextBrowser.setMarkdown()` (PyQt6 네이티브 md/GFM 표 렌더).
 - 경로 해석: 개발 = repo `docs/user/help/`; frozen = 번들 datas 후보; 부재 시 안내 문구.
+- 이미지: `name@2x.png`는 2배 해상도 캡처다. 표시 크기를 절반(논리 픽셀)으로 맞추고, 창보다
+  넓은 이미지는 창 폭에 맞춘다. 화면 배율(devicePixelRatio)에 맞게 미리 부드럽게 줄여 넣으므로
+  100%·150%·200% 화면 모두에서 선명하다 (Qt markdown은 <img width>를 무시한다).
 """
 
 from pathlib import Path
 import re
 import sys
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, QUrl
+from PyQt6.QtGui import (QColor, QFont, QIcon, QImage, QPainter, QPixmap, QTextCursor,
+                         QTextDocument, QTextFormat)
 from PyQt6.QtWidgets import (
     QDialog, QHBoxLayout, QLineEdit, QListWidget, QPushButton, QSplitter,
     QTextBrowser, QVBoxLayout,
 )
 
 HELP_DIR_NAME = "help"
+_SCALE_SUFFIX = re.compile(r"@(\d+(?:\.\d+)?)x$")
+_SOURCE_PROPERTY = QTextFormat.Property.UserProperty + 1   # original image name
+_FIT_SCHEME = "help-image"
+
+
+def image_scale(path: Path) -> float:
+    """`name@2x.png` → 0.5: the image is drawn at this fraction of its pixel size."""
+    m = _SCALE_SUFFIX.search(Path(path).stem)
+    return 1.0 / float(m.group(1)) if m and float(m.group(1)) > 0 else 1.0
 
 
 def create_help_icon() -> QIcon:
@@ -77,6 +90,13 @@ class HelpDialog(QDialog):
         self._files: list[Path] = []       # 파일명 오름차순
         self._titles: list[str] = []
         self._contents: list[str] = []
+        self._images: dict[str, QImage] = {}      # original image cache (per dialog)
+        self._fit_count = 0
+        self._fitted_width = -1
+        self._refit_timer = QTimer(self)
+        self._refit_timer.setSingleShot(True)
+        self._refit_timer.setInterval(120)
+        self._refit_timer.timeout.connect(self._refit_if_width_changed)
         self._init_ui()
         self._load_content()
 
@@ -112,6 +132,7 @@ class HelpDialog(QDialog):
             self.content_browser.document().setBaseUrl(
                 __import__("PyQt6.QtCore", fromlist=["QUrl"]).QUrl.fromLocalFile(
                     str(self.help_dir) + "/"))
+        self.content_browser.viewport().installEventFilter(self)
         splitter.addWidget(self.content_browser)
 
         splitter.setStretchFactor(0, 1)
@@ -166,7 +187,7 @@ class HelpDialog(QDialog):
         if not candidate.is_file() or candidate.suffix != ".md":
             return
         text = candidate.read_text(encoding="utf-8")
-        self.content_browser.setMarkdown(text)
+        self._show_markdown(text)
         # TOC에서 해당 섹션 선택 (도움말 파일일 때만)
         for i, f in enumerate(self._files):
             if f.resolve() == candidate.resolve():
@@ -232,7 +253,94 @@ class HelpDialog(QDialog):
 
     def _on_toc_selection_changed(self, index: int):
         if 0 <= index < len(self._contents):
-            self.content_browser.setMarkdown(self._contents[index])
+            self._show_markdown(self._contents[index])
+
+    # --------------------------------------------------------------- images
+
+    def _show_markdown(self, text: str) -> None:
+        self.content_browser.setMarkdown(text)
+        self._fit_images()
+
+    def eventFilter(self, obj, event):
+        if obj is self.content_browser.viewport() and event.type() == QEvent.Type.Resize:
+            self._refit_timer.start()
+        return super().eventFilter(obj, event)
+
+    def _available_width(self) -> float:
+        doc = self.content_browser.document()
+        return max(200.0, self.content_browser.viewport().width() - 2 * doc.documentMargin() - 8)
+
+    def _refit_if_width_changed(self) -> None:
+        if round(self._available_width()) != self._fitted_width:
+            self._fit_images()
+
+    def _fit_images(self) -> None:
+        """Show each image at its logical size (``@2x`` → half), no wider than the
+        view, pre-scaled smoothly for the screen's pixel ratio."""
+        doc = self.content_browser.document()
+        avail = self._available_width()
+        self._fitted_width = round(avail)
+        dpr = self.content_browser.devicePixelRatioF() or 1.0
+        found = []
+        block = doc.begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                frag = it.fragment()
+                if frag.isValid() and frag.charFormat().isImageFormat():
+                    found.append((frag.position(), frag.length(),
+                                  frag.charFormat().toImageFormat()))
+                it += 1
+            block = block.next()
+        for pos, length, fmt in found:
+            source = fmt.property(_SOURCE_PROPERTY) or fmt.name()
+            url = doc.baseUrl().resolved(QUrl(source))
+            if not url.isLocalFile():
+                continue
+            path = Path(url.toLocalFile())
+            image = self._images.get(str(path))
+            if image is None:
+                image = QImage(str(path)) if path.is_file() else QImage()
+                self._images[str(path)] = image
+            if image.isNull():
+                continue
+            scale = image_scale(path)
+            width, height = image.width() * scale, image.height() * scale
+            if width > avail:
+                height, width = height * avail / width, avail
+            pixels = QSize(max(1, round(width * dpr)), max(1, round(height * dpr)))
+            shown = image if pixels == image.size() else image.scaled(
+                pixels, Qt.AspectRatioMode.IgnoreAspectRatio,
+                Qt.TransformationMode.SmoothTransformation)
+            shown.setDevicePixelRatio(dpr)
+            self._fit_count += 1
+            key = QUrl(f"{_FIT_SCHEME}:/{self._fit_count}")
+            doc.addResource(QTextDocument.ResourceType.ImageResource.value, key, shown)
+            fmt.setProperty(_SOURCE_PROPERTY, source)
+            fmt.setName(key.toString())
+            fmt.setWidth(width)
+            fmt.setHeight(height)
+            cursor = QTextCursor(doc)
+            cursor.setPosition(pos)
+            cursor.setPosition(pos + length, QTextCursor.MoveMode.KeepAnchor)
+            cursor.setCharFormat(fmt)
+
+    def image_sizes(self) -> list[tuple[str, float, float]]:
+        """(source name, shown width, shown height) of the images on the page (tests)."""
+        doc = self.content_browser.document()
+        out = []
+        block = doc.begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                fmt = it.fragment().charFormat()
+                if fmt.isImageFormat():
+                    img = fmt.toImageFormat()
+                    out.append((img.property(_SOURCE_PROPERTY) or img.name(),
+                                img.width(), img.height()))
+                it += 1
+            block = block.next()
+        return out
 
     # ----------------------------------------------------------------- misc
 

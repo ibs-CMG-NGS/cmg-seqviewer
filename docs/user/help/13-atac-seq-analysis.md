@@ -209,7 +209,7 @@ A concrete round trip with a pairwise ATAC-seq experiment (e.g. `Chronic_200uM v
 3. **Filter** (*Filter Panel → Statistical tab*): FDR < 0.05, direction UP/DOWN,
    log2FC threshold — the filter applies to `adj_pvalue`/`log2fc`/`direction`.
 
-![Genomic Distribution](assets/13-atac-genomic-distribution.png)
+![Genomic Distribution](assets/13-atac-genomic-distribution@2x.png)
 
 4. **Explore the peak-centric views**: *Visualization → Genomic Distribution* and
    *TSS Distance* to spot promoter enrichment; *Integrated Volcano* to combine

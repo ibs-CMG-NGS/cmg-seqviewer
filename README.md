@@ -14,9 +14,9 @@
 
 📖 **[Online user guide](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)** — the same content as the in-app F1 help, browsable without installing.
 
-![CMG-SeqViewer main window](docs/images/main-window.png)
+![CMG-SeqViewer main window](docs/images/main-window@2x.png)
 
-*Main window — dataset tree, filter/compare panel, and the Excel-like data view.*
+*Main window — the dataset tree (the Filter panel opens in the same place) and the Excel-like data view.*
 
 ---
 
@@ -24,11 +24,12 @@
 
 | Volcano plot | Venn diagram |
 |---|---|
-| ![Volcano plot](docs/images/volcano-plot.png) | ![Venn diagram](docs/images/venn-diagram.png) |
+| ![Volcano plot](docs/images/volcano-plot@2x.png) | ![Venn diagram](docs/images/venn-diagram@2x.png) |
 | Interactive DE/DA visualization with adjustable thresholds | Gene / peak overlap across multiple datasets |
 
-> Screenshots live in [`docs/images/`](docs/images/). To refresh them, capture the
-> relevant window (PNG) and overwrite the file of the same name.
+> Screenshots live in [`docs/images/`](docs/images/) and use synthetic demo data.
+> To refresh them (and the help screenshots), run
+> `venv/bin/python scripts/make_screenshots.py` on Linux or WSL.
 
 ---
 

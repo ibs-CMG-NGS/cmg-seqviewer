@@ -11,20 +11,24 @@ CMG-SeqViewer maintains a **built-in Parquet database** that stores frequently
 Go to **File → 📚 Database → Browse Pre-loaded Datasets...**
  (or press **Ctrl+B**).
 
+![Database Browser](assets/03-database-browser@2x.png)
+
 The browser shows all registered datasets with columns:
 
 - **Alias** – friendly name you assigned
 
 - **Type** – DE, GO/KEGG, Multi-Group, ATAC, Composition, or Expression Summary
 
-- **Rows / Genes / Sig. Genes** – quick statistics
+- **Researcher / Condition / Organism** – metadata
 
-- **Organism / Cell Type** – optional metadata
+- **Sig. Genes** – number of significant genes
 
-- **Import Date**
+- **Analysis Date / Import Date / Tags**
 
-Click any column header to sort. Use the **Search** box and
- **Cell Type / Organism** dropdowns to filter the list.
+Click any column header to sort. Use the **Search** box and the
+ **Type / Organism / Researcher / Cell Type** dropdowns to filter the list.
+Click a dataset to see all its details on the right (Statistics, Experiment,
+Collection, Notes).
 
 ## 3.2 Loading a Dataset from the Database
 
@@ -397,6 +401,8 @@ details in the Database Browser show the collection release it came from
 (**Collection** row).
 
 ### What the preview shows
+
+![Sync Collection preview](assets/03-sync-collection@2x.png)
 
 | Status | Meaning | Apply |
 |---|---|---|

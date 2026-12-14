@@ -33,6 +33,11 @@ theme:
     - search.suggest
     - toc.integrate
 
+# Screenshots are name@2x.png (scripts/make_screenshots.py); show them at half
+# their pixel size like the F1 dialog does.
+extra_javascript:
+  - javascripts/hidpi-images.js
+
 markdown_extensions:
   - tables
   - toc:

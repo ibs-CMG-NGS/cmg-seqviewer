@@ -36,7 +36,7 @@ group-level patterns.
    writes them into the DE parquet) — e.g. `3D_vs_CONTROL` style entries with
    `Control / 24h / 3D / ...` sample columns.
 
-![Multi-Group Heatmap](assets/15-multi-group-heatmap.png)
+![Multi-Group Heatmap](assets/15-multi-group-heatmap@2x.png)
 
 2. Open *Visualization → Multi-Group Heatmap*; the dialog lists the detected
    sample columns.

@@ -12,7 +12,7 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.
 3. On completion an "Enrichment: …" Dataset is registered and can be reused in the
  existing Bar / Dot / Clustering / Network visualizations
 
-![Enrichment Analysis dialog](assets/06-enrichment-dialog.png)
+![Enrichment Analysis dialog](assets/06-enrichment-dialog@2x.png)
 *Enrichment Analysis dialog with the Paste Gene List source selected.*
 
 ## 6.1 End-to-end workflow example (Acute 1D data)
@@ -160,7 +160,7 @@ pipeline — a table with a module / cluster column (`cluster_id`, `module`,
  is special about this module". It uses the local GO engine (GOATOOLS), so
  KEGG (online only) is skipped. Choose *As in Common Options* to use a
  background file or the engine's default instead.
-![Multi-Group: Modules tab](assets/06-multi-group-tab.png)
+![Multi-Group: Modules tab](assets/06-multi-group-tab@2x.png)
 *Multi-Group: Modules tab — one enrichment per ticked module, background = all
 genes of the dataset (synthetic example).*
 

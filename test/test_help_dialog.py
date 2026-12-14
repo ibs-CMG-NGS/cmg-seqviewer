@@ -122,6 +122,43 @@ class TestHelpImages:
         qtbot.wait(0)
         assert "<img" in dlg.content_browser.toHtml().lower()
 
+    def test_image_scale_from_name(self):
+        from gui.help_dialog import image_scale
+        assert image_scale(Path("a/shot@2x.png")) == 0.5
+        assert image_scale(Path("shot@1.5x.png")) == pytest.approx(2 / 3)
+        assert image_scale(Path("plain.png")) == 1.0
+
+    def test_hidpi_images_show_at_logical_size_and_fit_the_view(self, qtbot, tmp_path):
+        """@2x captures are shown at half their pixel size; wider ones fit the view."""
+        from PyQt6.QtGui import QColor, QImage
+        (tmp_path / "assets").mkdir()
+        for name, w, h in (("shot@2x.png", 800, 120), ("plain.png", 400, 60),
+                           ("huge.png", 3000, 300)):
+            img = QImage(w, h, QImage.Format.Format_RGB32)
+            img.fill(QColor("white"))
+            img.save(str(tmp_path / "assets" / name))
+        (tmp_path / "01-x.md").write_text(
+            "# X\n\n![a](assets/shot@2x.png)\n\n![b](assets/plain.png)\n\n"
+            "![c](assets/huge.png)\n", encoding="utf-8")
+        dlg = HelpDialog(help_dir=tmp_path)
+        qtbot.addWidget(dlg)
+        dlg.resize(1000, 600)
+        dlg.show()
+        qtbot.waitExposed(dlg)
+        dlg._fit_images()
+        sizes = {n.rsplit("/", 1)[-1]: (w, h) for n, w, h in dlg.image_sizes()}
+        assert sizes["shot@2x.png"] == pytest.approx((400, 60), abs=1)
+        assert sizes["plain.png"] == pytest.approx((400, 60), abs=1)
+        width, height = sizes["huge.png"]
+        assert width <= dlg.content_browser.viewport().width()
+        assert height == pytest.approx(width / 10, abs=1)
+
+        dlg.resize(700, 600)                      # narrower window: refit
+        qtbot.waitUntil(lambda: dlg._fitted_width == round(dlg._available_width()))
+        sizes = {n.rsplit("/", 1)[-1]: (w, h) for n, w, h in dlg.image_sizes()}
+        assert sizes["huge.png"][0] < width
+        assert sizes["shot@2x.png"] == pytest.approx((400, 60), abs=1)
+
 
 class TestHelpStructure:
     def test_last_section_is_faq(self):
