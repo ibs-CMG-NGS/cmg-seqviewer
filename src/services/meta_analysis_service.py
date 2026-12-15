@@ -147,7 +147,7 @@ class MetaAnalysisService:
                 except Exception as e:
                     self.logger.error(f"Ortholog mapping failed for {ds.name}: {e}")
                     raise MetaAnalysisError("Ortholog Mapping Error",
-                                            f"{ds.name} 매핑 실패:\n{e}", level="critical") from e
+                                            f"{ds.name}: ortholog mapping failed:\n{e}", level="critical") from e
                 eff.append(dataclasses.replace(ds, dataframe=mdf, metadata=dict(ds.metadata)))
                 lines.append(f"• {ds.name}: {org} → human  "
                              f"{stat['mapped']:,}/{stat['n_in']:,} mapped "
@@ -160,11 +160,12 @@ class MetaAnalysisService:
         self.logger.info("Cross-species harmonization:\n  " + "\n  ".join(lines))
         if any_mapped:
             notice = Notice("information", "Cross-species Harmonization",
-                            "비인간 데이터셋을 human ortholog로 통일했습니다:\n\n" + "\n".join(lines))
+                            "Non-human datasets were mapped to their human orthologs:\n\n" + "\n".join(lines))
         else:
             notice = Notice("warning", "Cross-species Harmonization",
-                            "human 이외의 종이 감지되지 않아 remap이 일어나지 않았습니다.\n"
-                            "(gene_id가 Ensembl ID(ENSMUSG 등)인지 확인)\n\n" + "\n".join(lines))
+                            "No non-human dataset was detected, so no gene was remapped.\n"
+                            "(Check the datasets' organism, or that gene_id holds Ensembl "
+                            "IDs such as ENSMUSG…)\n\n" + "\n".join(lines))
         return eff, [notice]
 
     @staticmethod

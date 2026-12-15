@@ -372,7 +372,7 @@ class GOClusteringDialog(QDialog):
         
         howto_text = QLabel(
             "<ol style='margin-left: -20px;'>"
-            "<li><b>Set Similarity Threshold</b> — 0.7 recommended (higher = fewer, tighter clusters)</li>"
+            "<li><b>Set Similarity Threshold</b> — 0.7 recommended (higher = tighter clusters, more singletons)</li>"
             "<li><b>Set Min Terms</b> — minimum members for a valid cluster (default 2)</li>"
             "<li><b>Click 'Run Clustering'</b> — Jaccard similarity + hierarchical clustering</li>"
             "<li><b>Explore grid</b> — click a cluster cell to see its detail network</li>"
@@ -1046,15 +1046,19 @@ class GOClusteringDialog(QDialog):
             1 for members in self.clusters.values()
             if self.min_cluster_size <= len(members) <= self.max_cluster_size
         )
-        grid_rows   = max(1, ceil(n_valid / GRID_COLS))
+        grid_cols   = max(1, min(GRID_COLS, n_valid))
+        grid_rows   = max(1, ceil(n_valid / grid_cols))
         # figure.dpi includes the screen's device pixel ratio; widget sizes are
         # logical pixels
         dpi         = self.figure.get_dpi() / self.canvas.device_pixel_ratio
         # 뷰포트 가로 픽셀 → 인치 (스크롤바 너비 약 20px 제외)
         viewport_w  = self.canvas_scroll.viewport().width() - 20
         fig_w_in    = max(8.0, viewport_w / dpi)
-        # 행 하나당 약 3.5인치 (2줄 헤더 + 노드 영역), 최소 6인치
-        fig_h_in    = max(6.0, grid_rows * 3.5)
+        # The cells are square (set_aspect('equal') below), so the grid is as tall
+        # as its rows of cells: a fixed height per row left wide blank bands above
+        # and below the grid. A cell is at most 4.5 inches (few clusters).
+        cell_in     = min(fig_w_in / grid_cols, 4.5)
+        fig_h_in    = grid_rows * cell_in + 0.3
 
         self.figure.set_size_inches(fig_w_in, fig_h_in)
         # 캔버스 고정 높이 업데이트 (QScrollArea가 세로 스크롤 담당)
