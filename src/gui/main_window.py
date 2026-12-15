@@ -1913,10 +1913,9 @@ class MainWindow(QMainWindow):
     def _on_meta_analysis(self):
         """Analysis → Meta-analysis: 설정 대화상자 → 실험 간 meta 분석 시트."""
         from gui.meta_analysis_dialog import MetaAnalysisDialog
-        criteria = self.filter_panel.get_filter_criteria()
-        dialog = MetaAnalysisDialog(self.presenter.datasets, self,
-                                    log2fc_min=criteria.log2fc_min,
-                                    adj_pvalue_max=criteria.adj_pvalue_max)
+        # every gene by default: the cutoffs only choose the listed rows (the meta
+        # FDR always uses every measured gene), so the DE filter is not carried over
+        dialog = MetaAnalysisDialog(self.presenter.datasets, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self._run_meta_analysis(dialog.selected_names(), dialog.params())

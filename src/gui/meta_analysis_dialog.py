@@ -39,7 +39,7 @@ _INTRO = (
 
 class MetaAnalysisDialog(QDialog):
     def __init__(self, datasets: Dict[str, Dataset], parent=None,
-                 log2fc_min: float = 1.0, adj_pvalue_max: float = 0.05):
+                 log2fc_min: float = 0.0, adj_pvalue_max: float = 1.0):
         super().__init__(parent)
         self.setWindowTitle("Meta-analysis (across experiments)")
         self.resize(640, 640)
@@ -103,7 +103,7 @@ class MetaAnalysisDialog(QDialog):
         self.log2fc_spin.setDecimals(2)
         self.log2fc_spin.setSingleStep(0.1)
         self.log2fc_spin.setValue(log2fc_min)
-        form.addRow("Genes enter the table if |log2FC| ≥", self.log2fc_spin)
+        form.addRow("List genes with |log2FC| ≥", self.log2fc_spin)
         self.padj_spin = QDoubleSpinBox()
         self.padj_spin.setRange(0.0, 1.0)
         self.padj_spin.setDecimals(4)
@@ -114,8 +114,9 @@ class MetaAnalysisDialog(QDialog):
         form.addRow(self.common_only_check)
         self.cross_species_check = QCheckBox("Cross-species harmonization (→ human orthologs)")
         form.addRow(self.cross_species_check)
-        note = QLabel("Meta statistics use each dataset's full table, not only the genes "
-                      "that passed the cutoffs.")
+        note = QLabel("The meta statistics and their FDR use every gene the datasets "
+                      "measured; these cutoffs only choose which genes are listed "
+                      "(0 and 1 list every gene).")
         note.setWordWrap(True)
         note.setStyleSheet("color: #666;")
         form.addRow(note)
@@ -127,7 +128,7 @@ class MetaAnalysisDialog(QDialog):
         self.term_ids_edit = QPlainTextEdit()
         self.term_ids_edit.setPlaceholderText(
             "Optional — term IDs, one per line or comma-separated\n"
-            "(e.g. GO:0006955, hsa04110). Leave empty to use every term\n"
+            "(e.g. GO:0006955, hsa04110). Leave empty to list every term\n"
             "significant in at least one dataset.")
         self.term_ids_edit.setMaximumHeight(90)
         form.addRow("Term IDs", self.term_ids_edit)
@@ -136,7 +137,12 @@ class MetaAnalysisDialog(QDialog):
         self.term_fdr_spin.setDecimals(4)
         self.term_fdr_spin.setSingleStep(0.01)
         self.term_fdr_spin.setValue(0.05)
-        form.addRow("If empty: terms with FDR ≤", self.term_fdr_spin)
+        form.addRow("If empty: list terms with FDR ≤", self.term_fdr_spin)
+        term_note = QLabel("The meta FDR uses every term of the combined lists; this "
+                           "only chooses which terms are listed.")
+        term_note.setWordWrap(True)
+        term_note.setStyleSheet("color: #666;")
+        form.addRow(term_note)
         self.include_truncated_check = QCheckBox(
             "Include GO lists that keep only significant terms (biased)")
         self.include_truncated_check.setToolTip(

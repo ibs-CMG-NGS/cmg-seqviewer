@@ -350,10 +350,7 @@ class Shots:
         dlg = MetaAnalysisDialog(win.presenter.datasets, win)
         dlg.set_checked(THREE_STUDIES)
         dlg.cross_species_check.setChecked(True)
-        # every measured gene enters the table (1a.3): FDR over all genes, and the
-        # per-study columns are filled in for each gene
-        dlg.log2fc_spin.setValue(0.0)
-        dlg.padj_spin.setValue(1.0)
+        assert (dlg.log2fc_spin.value(), dlg.padj_spin.value()) == (0.0, 1.0)   # every gene
         dlg.show()
         settle(self.app)
         dlg.resize(700, 700)

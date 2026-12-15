@@ -137,6 +137,15 @@ def test_recompute_uses_recorded_experiment_id_and_says_so(gene_db):
     assert len(notes) == 1 and "DE_B" in notes[0] and "regrouped" in notes[0]
 
 
+def test_recipe_saved_before_the_genome_wide_fdr_says_why_it_differs(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    recipe = json.loads(json.dumps(manager.get_metadata(gene_db.stored_id).analysis_recipe))
+    assert recipe["recipe_version"] == mr.RECIPE_VERSION == 2
+    recipe["recipe_version"] = 1
+    _, notes = mr.recompute(recipe, manager.load_dataset)
+    assert len(notes) == 1 and "every measured gene" in notes[0]
+
+
 def test_recompute_refuses_missing_or_file_inputs(gene_db):
     manager = DatabaseManager(database_dir=gene_db.db)
     recipe = manager.get_metadata(gene_db.stored_id).analysis_recipe

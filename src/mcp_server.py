@@ -525,8 +525,8 @@ class MCPToolService:
     def meta_genes(
         self,
         handles: list[str],
-        log2fc_min: float = 1.0,
-        adj_pvalue_max: float = 0.05,
+        log2fc_min: float = 0.0,
+        adj_pvalue_max: float = 1.0,
         common_only: bool = False,
         include_unique: bool = True,
         cross_species: bool = False,
@@ -538,9 +538,10 @@ class MCPToolService:
         representatives: Optional[list[str]] = None,
     ) -> dict:
         """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
-        Meta-analysis, Genes). Genes passing |log2FC| >= log2fc_min and
-        padj <= adj_pvalue_max in any dataset are combined with Fisher, Stouffer
-        and random-effects over each dataset's full table. Handles sharing a
+        Meta-analysis, Genes). Every gene the datasets measured is combined with
+        Fisher, Stouffer and random-effects, and the meta FDR is over all of them;
+        log2fc_min / adj_pvalue_max (default 0 / 1: every gene) only choose which
+        genes are listed (a gene passing in any dataset). Handles sharing a
         recorded experiment_id count as one experiment: the one listed in
         representatives (handles) is used, else the first.
         """

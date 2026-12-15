@@ -1347,10 +1347,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
     _meta_common(p_mg)
-    p_mg.add_argument("--log2fc-min", type=float, default=1.0,
-                      help="|log2FC| 하한 (default: 1.0)")
-    p_mg.add_argument("--adj-pvalue-max", type=float, default=0.05,
-                      help="adj p-value 상한 (default: 0.05)")
+    p_mg.add_argument("--log2fc-min", type=float, default=0.0,
+                      help="표에 나열할 유전자의 |log2FC| 하한 (default: 0 = 모든 유전자). "
+                           "meta 통계와 FDR은 항상 측정된 모든 유전자로 계산")
+    p_mg.add_argument("--adj-pvalue-max", type=float, default=1.0,
+                      help="표에 나열할 유전자의 adj p-value 상한 (default: 1)")
     p_mg.add_argument("--common-only", action="store_true",
                       help="모든 데이터셋에서 통과한 유전자만")
     p_mg.add_argument("--no-unique", action="store_true",

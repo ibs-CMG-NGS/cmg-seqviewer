@@ -167,16 +167,15 @@ log2FC with its confidence interval and heterogeneity (I²).
  experiment: pick which comparison represents it under
  **Representative comparison per experiment** (default: the first ticked).
  The others stay in the table for reference but are not combined.
-3. Genes: set which genes enter the table (|log2FC| and padj in any dataset),
- *intersection only*, and *cross-species harmonization* (mouse/rat/macaque/
- marmoset → human orthologs). The meta statistics always use each dataset's
- full table, not only the genes that passed. The meta FDR columns, however,
- are computed over the genes in the table, so the entry cutoffs change them.
- For a genome-wide analysis set |log2FC| ≥ 0 and padj ≤ 1: every measured gene
- is tested, and each dataset's log2FC and padj are shown for every gene (with
- the default cutoffs they are blank where a gene did not pass).
- Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
- in at least one dataset. GO results that keep **only significant terms** are
+3. Genes: choose which genes are listed (|log2FC| and padj in any dataset;
+ default 0 and 1, every gene), *intersection only*, and *cross-species
+ harmonization* (mouse/rat/macaque/marmoset → human orthologs). The meta
+ statistics and their FDR always use every gene the datasets measured,
+ whatever the cutoffs: raising them only shortens the list, and a notice says
+ how many significant genes the shorter list leaves out.
+ Terms: enter term IDs, or leave empty to list every term with FDR ≤ the
+ cutoff in at least one dataset. The meta FDR uses every term of the combined
+ lists either way. GO results that keep **only significant terms** are
  left out of the combination by default (a term missing from such a list may
  still have been tested, so including it favours terms that happened to be
  significant); tick *Include GO lists that keep only significant terms* to
@@ -235,16 +234,24 @@ recommended.
 | `meta_effect_log2fc`, `meta_ci_low`/`meta_ci_high`, `meta_pvalue_re`, `meta_fdr_re` | Random-effects pooled log2FC, 95% CI, p and FDR (genes with an SE column) |
 | `meta_i2` | Heterogeneity between experiments (%) |
 | `meta_loo_max_delta`, `meta_loo_dataset` | 3+ experiments: the largest change of the pooled log2FC when one experiment is left out, and which one — a large value means one experiment drives the result |
+| `<dataset>_log2FC`, `<dataset>_padj`, `<dataset>_lfcSE` | That dataset's own values for the gene, whether or not it passed the cutoffs; blank when the dataset did not measure the gene (or it has no 1:1 human ortholog). `lfcSE` only for datasets that have one |
 
 A hit found in 2 of 5 experiments is weaker evidence than one found in 5 of 5,
 and a `discordant` hit that is still Stouffer-significant is driven by the
 experiments that agree — check the per-dataset columns.
 
-**Changed in this version:** significance defaults to `meta_fdr_stouffer`
-instead of `meta_fdr_fisher` (Meta Volcano, meta-signature enrichment, CLI /
-AI-agent counts); comparisons sharing an Experiment ID count once; and
-significant-only GO lists are left out of term meta-analysis by default. The
-columns that existed before keep their meaning.
+**Changed in this version:** the meta FDR is computed over every measured
+gene or term, not only over the listed rows (which made it too small, and left
+out genes that change moderately in every experiment); the cutoffs default to
+0 and 1, so every gene is listed; and each dataset's columns show its own
+values for every listed gene. A result saved earlier gives different FDRs and
+filled-in dataset columns when recomputed (Section 3.14); its p-values and
+effects stay the same.
+
+Earlier: significance defaults to `meta_fdr_stouffer` instead of
+`meta_fdr_fisher` (Meta Volcano, meta-signature enrichment, CLI / AI-agent
+counts); comparisons sharing an Experiment ID count once; and significant-only
+GO lists are left out of term meta-analysis by default.
 
 The same analysis is available from the command line (`meta genes` /
 `meta terms`, Section 19) and to AI agents (`meta_genes` / `meta_terms`,

@@ -507,9 +507,12 @@ cmg-seqviewer-cli meta terms go_a.csv go_b.csv --out meta_terms.csv
 cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
 ```
 
-`meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes enter the
-table), `--common-only`, `--no-unique`, and `--cross-species` (mouse/rat/
-macaque/marmoset → human orthologs). Inputs that share a recorded Experiment ID
+`meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes are listed:
+those passing in any dataset; default 0 and 1, every gene), `--common-only`,
+`--no-unique`, and `--cross-species` (mouse/rat/macaque/marmoset → human
+orthologs). The meta statistics and their FDR always use every gene the inputs
+measured, whatever the cutoffs; `meta terms` likewise uses every term of the
+combined lists. Inputs that share a recorded Experiment ID
 count as one experiment; `--representative` (a dataset name, input file or
 `--db-id`, repeatable) picks which comparison represents it, default the first.
 `meta terms` leaves GO lists that keep only significant terms out of the

@@ -132,18 +132,18 @@ def go_datasets() -> dict:
 def check_golden(name: str, df: pd.DataFrame, drop_meta: bool = False):
     """Compare ``df`` with a golden CSV.
 
-    ``drop_meta``: the golden minus its ``meta_*`` columns — the Compare
-    (merge-only) table must equal the meta-analysis table without them.
+    ``drop_meta``: the Compare (merge-only) table, golden ``<name>_compare.csv``.
+    It is not the meta table minus its ``meta_*`` columns: when experiments are
+    combined, the meta table shows every dataset's own values for each listed
+    gene (and its lfcSE), Compare only the values that passed the cutoffs.
     """
-    path = GOLDEN_DIR / f"{name}.csv"
-    if REGEN and not drop_meta:
+    path = GOLDEN_DIR / f"{name}{'_compare' if drop_meta else ''}.csv"
+    if REGEN:
         GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
         df.to_csv(path, index=False, float_format="%.17g")
         return
     assert path.exists(), f"golden missing: {path} (run with CMG_REGEN_META_GOLDEN=1)"
     expected = pd.read_csv(path, keep_default_na=True)
-    if drop_meta:
-        expected = expected[[c for c in expected.columns if not str(c).startswith("meta_")]]
     actual = pd.read_csv(io.StringIO(df.to_csv(index=False, float_format="%.17g")))
     if not drop_meta:
         # P4 added columns; every pre-P4 column must keep its position order and values

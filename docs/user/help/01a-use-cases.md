@@ -214,12 +214,12 @@ experiment (Section 11.7).
  *LPS 6h vs Ctrl DE*, the dialog notes that two comparisons share an
  experiment ID, and only the one chosen under **Representative comparison per
  experiment** is combined.
-3. Set **Genes enter the table if |log2FC| ≥ 0** and **… and padj ≤ 1**. Every
- measured gene then enters the table, which has three effects: the meta FDR is
- computed over all genes, each study's log2FC and padj are shown for every
- gene, and genes that change modestly but consistently in all studies are
- found. With the default (1.0 and 0.05) only the genes that passed in at least
- one study are tested, here 331 instead of 4000.
+3. Keep **List genes with |log2FC| ≥ 0** and **… and padj ≤ 1** (the
+ defaults), so every gene is listed. The meta statistics and their FDR always
+ use every measured gene, whatever these cutoffs: raising them only shortens
+ the list. With 1 and 0.05, for example, 331 of the 4000 genes are listed, and
+ a notice says that 56 significant genes are left out. Those change by about
+ 0.8 log2FC in every study, so no single study calls them.
 4. Tick **Cross-species harmonization (→ human orthologs)**. The mouse genes
  are mapped to their human orthologs, so mouse *Traf1* and human *TRAF1* become
  one row.
@@ -229,8 +229,7 @@ experiment (Section 11.7).
  → 🌋 Meta Volcano Plot (Meta-analysis sheet)**.
 
 ![Meta-analysis dialog](assets/01a-meta-analysis-dialog@2x.png)
-*Three independent studies, every gene entering the table, mouse genes mapped
-to human.*
+*Three independent studies, every gene listed, mouse genes mapped to human.*
 
 ![Meta Volcano](assets/01a-meta-volcano@2x.png)
 *Pooled log2FC (random effects) against the Stouffer FDR. Red and blue: the
@@ -282,9 +281,9 @@ human gene; the dialog warns about this.
  so treat the result as preliminary; the dialog notes this.
 - Reading `concordant` as significant. It only means the same sign in every
  study.
-- Reading a blank per-study cell as "not changed". With the default entry
- cutoffs, a blank cell means the gene did not pass the cutoff in that study.
- With the 0 / 1 cutoffs above it means the gene was not measured there.
+- Reading a blank per-study cell as "not changed". It means the study did not
+ measure the gene (or the gene has no 1:1 human ortholog); every measured value
+ is shown, significant or not.
 - Not saving the result. Press **Ctrl+I** on the sheet to save it with its
  settings; **Recompute from Recipe** checks later that it still comes out the
  same (Section 3.14).
