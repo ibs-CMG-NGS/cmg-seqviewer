@@ -388,7 +388,9 @@ peaks annotated with their nearest gene).
  you change them.
 4. Click **Apply**. A *Multi-Omics* tab opens with one row per gene and its
  concordance category.
-5. Use the plots under **Visualization → 🔗 RNA-ATAC Integration**, and **File →
+5. To list the concordant genes, open the Filter panel's **📊 Statistical** tab,
+ choose **Category: Concordant (up + down) (47)** and click **Apply Filter**.
+6. Use the plots under **Visualization → 🔗 RNA-ATAC Integration**, and **File →
  Export Multi-Omics Results (Excel)...** for one sheet per category.
 
 ![RNA + ATAC Workbench](assets/01a-rna-atac-workbench@2x.png)
@@ -419,9 +421,10 @@ peaks.*
  one. **Promoter Only** (TSS window, default 2,000 bp) is stricter.
 - Gene names that do not match. The ATAC `nearest_gene` must use the same
  symbols as the RNA table (same species and annotation).
-- Enriching the concordant genes without a background. Copy them from the
- export's *Concordant_UP* sheet to the enrichment dialog's **Paste Gene List**
- tab, and load a background file with the genes of the RNA table.
+- Enriching the concordant genes without a background. Filter the sheet to
+ *Concordant, both up* (step 5) or use the export's *Concordant_UP* sheet,
+ paste the symbols into the enrichment dialog's **Paste Gene List** tab, and
+ load a background file with the genes of the RNA table.
 
 Reference: [14.3 Step-by-Step Workflow](14-multi-omics-integration.md#143-step-by-step-workflow),
 [14.6 Concordance Categories](14-multi-omics-integration.md#146-concordance-categories),

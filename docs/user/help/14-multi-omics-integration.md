@@ -128,6 +128,16 @@ Each gene is assigned one of seven concordance labels:
 
 18. `regulatory_status` — human-readable regulatory interpretation
 
+**Filtering by category.** With the integrated tab active, the Filter
+panel's **📊 Statistical** tab shows **RNA-ATAC Integration Filtering** with one
+**Category** list: *Concordant (up + down)*, *Concordant, both up*,
+*Concordant, both down*, *Discordant (both kinds)*, *Discordant, RNA up*
+(RNA up, ATAC down), *Discordant, RNA down*, *RNA only*, *ATAC only* and
+*Not significant*, each with its gene count. **Apply Filter** opens the genes
+of that category as a new tab, which works like any other filtered sheet
+(export, copy, Gene List, visualizations). The categories follow the cutoffs
+applied in the Workbench; to change them, open the Workbench again.
+
 ## 14.8 Visualizations (Multi-Omics only)
 
 When a Multi-Omics integrated tab is active, the following are available

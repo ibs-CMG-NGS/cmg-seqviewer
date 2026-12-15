@@ -307,6 +307,29 @@ class FilterPanel(QWidget):
         self.go_filter_widget.setVisible(False)  # 기본 숨김; update_for_dataset에서 제어
         stats_layout.addWidget(self.go_filter_widget)
 
+        # === RNA-ATAC integrated sheet: concordance category ===
+        self.mo_filter_widget = QWidget()
+        mo_layout = QVBoxLayout(self.mo_filter_widget)
+        mo_layout.setContentsMargins(0, 0, 0, 0)
+        mo_layout.setSpacing(4)
+        mo_layout.addWidget(QLabel("<b>RNA-ATAC Integration Filtering:</b>"))
+        mo_form = self._make_form()
+        self.mo_concordance_combo = QComboBox()
+        self.mo_concordance_combo.setToolTip(
+            "Keep the genes of one concordance category (gene counts in brackets).\n"
+            "Concordant: RNA and ATAC change in the same direction; Discordant, RNA up:\n"
+            "RNA up and ATAC down (RNA down: the reverse). The categories come from\n"
+            "the cutoffs set in the RNA + ATAC Workbench; change them there.")
+        self.mo_concordance_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.mo_concordance_combo.setMinimumContentsLength(18)
+        self.mo_concordance_combo.setMinimumWidth(_FIELD_W)
+        mo_form.addRow("Category", self.mo_concordance_combo)
+        mo_layout.addLayout(mo_form)
+        self._fill_concordance_combo(None)
+        stats_layout.addWidget(self.mo_filter_widget)
+        self.mo_filter_widget.setVisible(False)  # 기본 숨김; update_for_dataset에서 제어
+
         # === ATAC-seq Filtering Section ===
         self.atac_filter_widget = QWidget()
         atac_outer_layout = QVBoxLayout(self.atac_filter_widget)
@@ -647,7 +670,29 @@ class FilterPanel(QWidget):
             atac_distance_max=self._get_atac_int(self.atac_distance_input),
             atac_peak_width_min=self._get_atac_int(self.atac_width_min_input),
             atac_peak_width_max=self._get_atac_int(self.atac_width_max_input),
+            mo_concordance=self.mo_concordance_combo.currentData() or "All",
         )
+
+    def _fill_concordance_combo(self, df) -> None:
+        """Concordance choices, with each one's gene count when a sheet is given."""
+        from models.multi_omics_dataset import (
+            CONCORDANCE_FILTERS, IntegratedColumns, concordance_categories)
+        counts = None
+        if df is not None and IntegratedColumns.CONCORDANCE in df.columns:
+            counts = df[IntegratedColumns.CONCORDANCE].astype(str).value_counts()
+        combo = self.mo_concordance_combo
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        for key, label in CONCORDANCE_FILTERS:
+            if counts is not None:
+                cats = concordance_categories(key)
+                n = int(counts.sum()) if not cats else int(sum(counts.get(c, 0) for c in cats))
+                label = f"{label} ({n})"
+            combo.addItem(label, key)
+        idx = combo.findData(current) if current else -1
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
     
     def _get_go_fdr_value(self) -> float:
         """GO FDR 입력값을 float로 변환"""
@@ -734,10 +779,17 @@ class FilterPanel(QWidget):
                          dataset.dataset_type == DatasetType.EXPRESSION_SUMMARY)
         is_distribution = (dataset is not None and
                            dataset.dataset_type == DatasetType.EXPRESSION_DISTRIBUTION)
+        is_multi_omics = (dataset is not None and
+                          dataset.dataset_type == DatasetType.MULTI_OMICS)
 
-        # Statistical 탭: DE/DA 섹션 — GO/composition/expression/distribution일 때 숨김
+        # Statistical 탭: DE/DA 섹션 — GO/composition/expression/distribution/통합 시트일 때 숨김
         self.de_filter_widget.setVisible(
-            not (is_go or is_composition or is_expression or is_distribution))
+            not (is_go or is_composition or is_expression or is_distribution
+                 or is_multi_omics))
+        # RNA-ATAC 통합 시트: concordance 범주
+        self.mo_filter_widget.setVisible(is_multi_omics)
+        if is_multi_omics:
+            self._fill_concordance_combo(dataset.dataframe)
         # Statistical 탭: GO/KEGG 섹션 — GO 또는 composition일 때 표시
         # (composition은 FDR 입력만 재사용하고 나머지 GO 전용 행은 숨긴다)
         self.go_filter_widget.setVisible(is_go or is_composition)

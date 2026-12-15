@@ -1687,6 +1687,17 @@ class MainWindow(QMainWindow):
                     
                     new_tab_name = f"Filtered: {tab_name} - p≤{criteria.adj_pvalue_max}, |FC|≥{criteria.log2fc_min}{direction_str}"
                 
+                elif dataset_type == DatasetType.MULTI_OMICS:
+                    # RNA-ATAC 통합 시트: concordance 범주 (presenter 와 같은 엔진)
+                    from models.data_models import Dataset as _Dataset
+                    from models.multi_omics_dataset import CONCORDANCE_FILTERS
+                    key = getattr(criteria, 'mo_concordance', 'All') or 'All'
+                    filtered_df = self.presenter.filter_engine.filter_multi_omics_by_concordance(
+                        _Dataset(name=tab_name, dataset_type=DatasetType.MULTI_OMICS,
+                                 dataframe=filtered_df), key)
+                    new_tab_name = (f"Filtered: {tab_name} - "
+                                    f"{dict(CONCORDANCE_FILTERS).get(key, key)}")
+
                 elif dataset_type == DatasetType.COMPOSITION:
                     # Cell-type composition: FDR 기준
                     stat_col = 'fdr' if 'fdr' in filtered_df.columns else (

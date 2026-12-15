@@ -66,6 +66,9 @@ class FilterEngine:
             return self.filter_composition_by_statistics(
                 dataset, fdr_max=criteria.fdr_max
             )
+        if dataset_type == DatasetType.MULTI_OMICS:
+            return self.filter_multi_omics_by_concordance(
+                dataset, getattr(criteria, "mo_concordance", "All"))
         if dataset_type == DatasetType.ATAC_SEQ:
             return self.filter_atac_by_statistics(
                 dataset,
@@ -368,6 +371,18 @@ class FilterEngine:
             f"Composition filter: {len(df)}/{len(dataset.dataframe)} rows "
             f"(fdr≤{fdr_max})"
         )
+        return df
+
+    def filter_multi_omics_by_concordance(self, dataset: Dataset, key: str) -> pd.DataFrame:
+        """RNA-ATAC integrated sheet: the genes of one concordance category (or
+        group); "All" keeps every row."""
+        from models.multi_omics_dataset import IntegratedColumns, concordance_categories
+        df = dataset.dataframe.copy()
+        cats = concordance_categories(key)
+        col = IntegratedColumns.CONCORDANCE
+        if cats and col in df.columns:
+            df = df[df[col].astype(str).isin(cats)]
+        self.logger.info(f"RNA-ATAC filter: {len(df)}/{len(dataset.dataframe)} rows ({key})")
         return df
 
     def filter_atac_by_statistics(

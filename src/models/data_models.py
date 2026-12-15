@@ -387,6 +387,10 @@ class FilterCriteria:
     atac_peak_width_min: Optional[int] = None      # peak_width >= N bp
     atac_peak_width_max: Optional[int] = None      # peak_width <= N bp
 
+    # Statistical 모드용 (RNA-ATAC 통합 시트): "All", "concordant", "discordant" 또는
+    # ConcordanceCategory 값 하나 (Concordant_Both_UP 등)
+    mo_concordance: str = "All"
+
     # Gene List 모드용
     gene_list: Optional[List[str]] = None
     term_id_list: Optional[List[str]] = None  # GO Term ID 리스트 (GO:0006955 형식)
@@ -421,6 +425,7 @@ class FilterCriteria:
             'atac_distance_max': self.atac_distance_max,
             'atac_peak_width_min': self.atac_peak_width_min,
             'atac_peak_width_max': self.atac_peak_width_max,
+            'mo_concordance': self.mo_concordance,
         }
     
     @classmethod
