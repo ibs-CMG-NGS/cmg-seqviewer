@@ -39,6 +39,14 @@ def render_go_comparison_dot(fig, df, params):
     from matplotlib.lines import Line2D
 
     df = df.copy() if df is not None else pd.DataFrame()
+    # a term-level meta table has one row per term and gene set (UP / DOWN / TOTAL):
+    # keep those rows apart, labelled "term (UP)"
+    if ('gene_set' in df.columns and 'term_id' in df.columns
+            and df['term_id'].duplicated().any()):
+        gs = df['gene_set'].astype(str)
+        df['term_id'] = df['term_id'].astype(str) + '|' + gs
+        if 'description' in df.columns:
+            df['description'] = df['description'].astype(str) + ' (' + gs + ')'
     dataset_names = params.get('dataset_names', [])
     safe_names = params.get('safe_names', [])
     display_names = params.get('display_names', []) or [str(n) for n in dataset_names]

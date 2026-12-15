@@ -26,8 +26,11 @@ from models.data_models import Dataset, DatasetType, META_RECIPE_KIND
 
 #: 2: the meta FDR is computed over every measured gene / term (v1: over the
 #: listed rows only) and the per-dataset columns show every dataset's own values
-RECIPE_VERSION = 2
+#: 3: GO terms are matched within their gene set (UP / DOWN / TOTAL), one row
+#: per term and gene set (v2: the first row of each term ID, whatever its set)
+RECIPE_VERSION = 3
 FDR_OVER_ALL_SINCE = 2
+TERMS_BY_GENE_SET_SINCE = 3
 
 #: gene_meta / term_meta keyword arguments kept in ``recipe["params"]``
 GENE_PARAMS = ("log2fc_min", "adj_pvalue_max", "common_only", "include_unique",
@@ -221,6 +224,13 @@ def recompute(recipe: Dict[str, Any], load: Callable[[str], Optional[Dataset]],
         raise MetaRecipeError("Input datasets not found in the database:\n  "
                               + "\n  ".join(missing))
 
+    if version < TERMS_BY_GENE_SET_SINCE and level != "gene":
+        notes.append(
+            "Saved by an earlier version, which matched GO terms by their ID only: for a "
+            "GO dataset with UP / DOWN / TOTAL rows it used the first row of each term, "
+            "whichever gene set that was. Terms are now matched within their gene set "
+            "(one row per term and gene set), so a dataset with gene sets gives more "
+            "rows and different values.")
     if version < FDR_OVER_ALL_SINCE and (recipe.get("params") or {}).get("meta_stats", True):
         notes.append(
             "Saved by an earlier version, which computed the meta FDR over the listed "
