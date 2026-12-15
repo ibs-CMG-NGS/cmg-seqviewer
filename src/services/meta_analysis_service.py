@@ -547,6 +547,11 @@ class MetaAnalysisService:
         a term meta-analysis (a missing term is "not significant", not "not
         tested"), so they are left out of the combination unless
         ``include_truncated``; their columns stay in the table.
+
+        A term is matched within its gene set: a GO dataset with UP / DOWN / TOTAL
+        rows (pipeline ``UP_BP`` …, in-app ``UP`` …) gives one row per term and
+        gene set, and only the same gene set is combined across datasets. A
+        dataset without gene sets counts as TOTAL (one list of every DEG).
         """
         datasets = list(datasets)
         non_go = [d.name for d in datasets if d.dataset_type != DatasetType.GO_ANALYSIS]
@@ -591,22 +596,38 @@ class MetaAnalysisService:
         dataset_names = [d.name for d in datasets]
         safe_names = self._safe_names(dataset_names)
 
-        term_meta: Dict[str, Dict[str, str]] = {}
+        # key = (term_id, gene set): UP terms are combined with UP terms only
+        has_sets = any(d.dataframe is not None and StandardColumns.GENE_SET in d.dataframe.columns
+                       for d in datasets)
+
+        def _keys(df) -> List[Tuple[str, str]]:
+            tids = df[tid_col].astype(str).str.strip()
+            if StandardColumns.GENE_SET in df.columns:
+                sets = [_gene_set_key(v) for v in df[StandardColumns.GENE_SET]]
+            else:
+                sets = ["TOTAL"] * len(df)
+            return list(zip(tids, sets))
+
+        term_meta: Dict[Tuple[str, str], Dict[str, str]] = {}
         for ds in datasets:
             df = ds.dataframe
             if df is None or tid_col not in df.columns:
                 continue
-            for _, row in df.iterrows():
-                tid = str(row[tid_col]).strip()
-                if not tid or tid == "nan":
+            for key, row in zip(_keys(df), df.to_dict("records")):
+                tid = key[0]
+                if not tid or tid == "nan" or tid.upper() not in requested_ids:
                     continue
-                if tid.upper() not in requested_ids:
-                    continue
-                if tid not in term_meta:
-                    term_meta[tid] = {
-                        "description": str(row[desc_col]) if desc_col in df.columns else tid,
-                        "ontology": str(row[ont_col]) if ont_col in df.columns else "",
+                if key not in term_meta:
+                    term_meta[key] = {
+                        "description": str(row.get(desc_col)) if desc_col in df.columns else tid,
+                        "ontology": str(row.get(ont_col)) if ont_col in df.columns else "",
                     }
+        if has_sets:      # a term's gene sets together, UP / DOWN / TOTAL first
+            first_seen: Dict[str, int] = {}
+            for k in term_meta:
+                first_seen.setdefault(k[0], len(first_seen))
+            term_meta = dict(sorted(term_meta.items(), key=lambda kv: (
+                first_seen[kv[0][0]], _GENE_SET_ORDER.get(kv[0][1], 9), kv[0][1])))
 
         if not term_meta:
             found_any = False
@@ -625,22 +646,24 @@ class MetaAnalysisService:
                     "Check that the term IDs match the format in your datasets.")
             raise MetaAnalysisError("No Terms", "No GO/KEGG terms found in selected datasets.")
 
-        # first row per term of each dataset
-        first: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        # the row of each (term, gene set) in each dataset
+        first: Dict[str, Dict[Tuple[str, str], Dict[str, Any]]] = {}
         for ds in datasets:
             df = ds.dataframe
-            lookup: Dict[str, Dict[str, Any]] = {}
+            lookup: Dict[Tuple[str, str], Dict[str, Any]] = {}
             if df is not None and tid_col in df.columns:
-                keys = df[tid_col].astype(str).str.strip()
-                for key, rec in zip(keys, df.to_dict("records")):
+                for key, rec in zip(_keys(df), df.to_dict("records")):
                     lookup.setdefault(key, rec)
             first[ds.name] = lookup
 
         rows = []
-        for tid, meta in term_meta.items():
+        for key, meta in term_meta.items():
+            tid = key[0]
             row = {"term_id": tid, "description": meta["description"], "ontology": meta["ontology"]}
+            if has_sets:
+                row["gene_set"] = key[1]
             for ds, safe in zip(datasets, safe_names):
-                rec = first[ds.name].get(tid)
+                rec = first[ds.name].get(key)
                 if rec is None:
                     row[f"{safe}_fe"] = None
                     row[f"{safe}_fdr"] = None
@@ -658,7 +681,8 @@ class MetaAnalysisService:
             # the listed terms only would be too small
             shown = set(term_meta)
             tids = list(term_meta) + sorted(
-                {t for u in units for t in first[u.used] if t and t != "nan" and t not in shown},
+                {t for u in units for t in first[u.used]
+                 if t[0] and t[0] != "nan" and t not in shown},
                 key=str)
             P = np.full((len(tids), len(units)), np.nan)
             L = np.full_like(P, np.nan)
@@ -696,7 +720,7 @@ class MetaAnalysisService:
         if n_hidden:
             notices.append(hidden_hits_notice(n_hidden, "term"))
 
-        base_cols = ["term_id", "description", "ontology"]
+        base_cols = ["term_id", "gene_set", "description", "ontology"]
         ds_cols = []
         for safe in safe_names:
             ds_cols += [f"{safe}_fe", f"{safe}_fdr", f"{safe}_gene_count"]
@@ -712,6 +736,7 @@ class MetaAnalysisService:
             dataset_names=dataset_names,
             notices=notices,
             summary={"safe_names": safe_names, "n_terms": len(result_df),
+                     "gene_sets": sorted({k[1] for k in term_meta}) if has_sets else [],
                      "n_requested": len(requested_ids),
                      "n_tested": n_tested, "hidden_significant": n_hidden,
                      "meta_stats": meta_stats,
@@ -721,6 +746,21 @@ class MetaAnalysisService:
                     "representatives": [u.used for u in units if len(u.members) > 1],
                     "include_truncated": bool(include_truncated)},
         )
+
+
+_GENE_SET_ORDER = {"UP": 0, "DOWN": 1, "TOTAL": 2}
+
+
+def _gene_set_key(value) -> str:
+    """A GO row's gene set, for matching across datasets: UP / DOWN / TOTAL from
+    pipeline (UP_BP, DOWN_KEGG …) and in-app (UP, DOWN, TOTAL) labels; an empty
+    value counts as TOTAL; any other label (Module 3 …) is kept as it is."""
+    text = "" if value is None or (isinstance(value, float) and np.isnan(value)) else str(value)
+    text = text.strip()
+    head = text.upper().split("_", 1)[0]
+    if head in _GENE_SET_ORDER:
+        return head
+    return text or "TOTAL"
 
 
 # ---------------------------------------------------------------- shared control

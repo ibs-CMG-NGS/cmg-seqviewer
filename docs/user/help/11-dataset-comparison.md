@@ -175,7 +175,11 @@ log2FC with its confidence interval and heterogeneity (I²).
  how many significant genes the shorter list leaves out.
  Terms: enter term IDs, or leave empty to list every term with FDR ≤ the
  cutoff in at least one dataset. The meta FDR uses every term of the combined
- lists either way. GO results that keep **only significant terms** are
+ lists either way. A term is matched **within its gene set**: for GO results
+ with UP / DOWN / TOTAL rows (pipeline `UP_BP` …, in-app `UP` …) the table has
+ one row per term and gene set (column `gene_set`), and UP is combined only
+ with UP. A GO result without gene sets counts as TOTAL. Use the Filter panel's
+ **Gene Set** to keep one gene set. GO results that keep **only significant terms** are
  left out of the combination by default (a term missing from such a list may
  still have been tested, so including it favours terms that happened to be
  significant); tick *Include GO lists that keep only significant terms* to
@@ -262,8 +266,9 @@ and the direction.
 - **Export Data** saves the plotted values; the figure bundle redraws it
  (change `gene` in its plot parameters for another gene).
 
-**Changed in this version:** the meta FDR is computed over every measured
-gene or term, not only over the listed rows (which made it too small, and left
+**Changed in this version:** GO terms are matched within their gene set (an
+earlier version used the first row of each term ID, whichever gene set it was);
+the meta FDR is computed over every measured gene or term, not only over the listed rows (which made it too small, and left
 out genes that change moderately in every experiment); the cutoffs default to
 0 and 1, so every gene is listed; and each dataset's columns show its own
 values for every listed gene. A result saved earlier gives different FDRs and

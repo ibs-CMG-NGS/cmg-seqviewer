@@ -162,3 +162,71 @@ def test_service_runs_without_pyqt6():
     assert out.returncode == 0, out.stderr
     n_gene, n_term = map(int, out.stdout.split())
     assert n_gene > 0 and n_term > 0
+
+
+def _go(name, rows, exp, with_sets=True):
+    cols = ["term_id", "gene_set", "description", "ontology", "pvalue", "fdr",
+            "fold_enrichment", "gene_count"]
+    df = pd.DataFrame(rows, columns=cols)
+    if not with_sets:
+        df = df.drop(columns="gene_set")
+    return Dataset(name=name, dataset_type=DatasetType.GO_ANALYSIS, dataframe=df,
+                   metadata={"organism": "human", "experiment_id": exp})
+
+
+def test_term_meta_matches_a_term_within_its_gene_set(svc):
+    """A GO dataset with UP / DOWN / TOTAL rows: each gene set is its own row and
+    is combined with the same gene set only (pipeline UP_BP = in-app UP)."""
+    a = _go("A", [("GO:1", "UP_BP", "t1", "BP", 1e-8, 1e-6, 4.0, 20),
+                  ("GO:1", "DOWN_BP", "t1", "BP", 0.6, 0.9, 1.1, 2),
+                  ("GO:1", "TOTAL_BP", "t1", "BP", 1e-4, 1e-3, 2.0, 22),
+                  ("GO:2", "UP_BP", "t2", "BP", 0.5, 0.8, 1.2, 3)], "a")
+    b = _go("B", [("GO:1", "DOWN", "t1", "BP", 0.7, 0.9, 1.0, 1),     # DOWN first in B
+                  ("GO:1", "UP", "t1", "BP", 1e-7, 1e-5, 3.5, 15),
+                  ("GO:2", "UP", "t2", "BP", 0.4, 0.7, 1.3, 4)], "b")
+    t = svc.term_meta([a, b], ["GO:1", "GO:2"]).table
+    assert list(zip(t["term_id"], t["gene_set"])) == [
+        ("GO:1", "UP"), ("GO:1", "DOWN"), ("GO:1", "TOTAL"), ("GO:2", "UP")]
+    up = t.iloc[0]
+    assert (up["A_fe"], up["B_fe"]) == (4.0, 3.5)            # UP with UP, not B's first row
+    assert up["meta_found_in"] == "2/2" and up["meta_pvalue_fisher"] < 1e-12
+    assert t.iloc[1]["B_fe"] == 1.0 and pd.isna(t.iloc[2]["B_fe"])   # B has no TOTAL
+    # a GO list without gene sets is one list of every DEG: it counts as TOTAL
+    c = _go("C", [("GO:1", None, "t1", "BP", 1e-3, 1e-2, 1.8, 10)], "c", with_sets=False)
+    t2 = svc.term_meta([a, c], ["GO:1"]).table.set_index("gene_set")
+    assert t2.loc["TOTAL", "C_fe"] == 1.8 and pd.isna(t2.loc["UP", "C_fe"])
+    # without any gene_set column the table has none (as before)
+    assert "gene_set" not in svc.term_meta([c, c.__class__(
+        name="D", dataset_type=DatasetType.GO_ANALYSIS, dataframe=c.dataframe,
+        metadata={"organism": "human", "experiment_id": "d"})], ["GO:1"]).table.columns
+
+
+def test_term_recipe_saved_before_gene_set_matching_says_so():
+    from services import meta_recipe as mr
+    ds = go_datasets()
+    inputs = [ds["GO_1"], ds["GO_2"]]
+    r = MetaAnalysisService().term_meta(inputs, GO_TERMS[:5], include_truncated=True)
+    recipe = mr.build_recipe(r, inputs)
+    assert recipe["recipe_version"] == 3
+    recipe["recipe_version"] = 2
+    for i, d in zip(recipe["inputs"], inputs):
+        i["dataset_id"] = d.name
+    _, notes = mr.recompute(recipe, {d.name: d for d in inputs}.get)
+    assert len(notes) == 1 and "gene set" in notes[0]
+
+
+def test_comparison_dot_plot_keeps_a_terms_gene_sets_apart(svc):
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    from plots.go_comparison_dot import render_go_comparison_dot
+    a = _go("A", [("GO:1", "UP", "t1", "BP", 1e-8, 1e-6, 4.0, 20),
+                  ("GO:1", "DOWN", "t1", "BP", 1e-3, 1e-2, 2.0, 5)], "a")
+    b = _go("B", [("GO:1", "UP", "t1", "BP", 1e-7, 1e-5, 3.5, 15)], "b")
+    r = svc.term_meta([a, b], ["GO:1"])
+    fig = Figure()
+    long_df = render_go_comparison_dot(fig, r.table, {
+        "dataset_names": ["A", "B"], "safe_names": r.summary["safe_names"]})
+    labels = {t.get_text() for t in fig.axes[0].get_yticklabels()}
+    assert labels == {"t1 (UP)", "t1 (DOWN)"}
+    assert long_df["fe"].notna().sum() == 3
