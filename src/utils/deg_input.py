@@ -241,7 +241,8 @@ def extract_meta_signature(
       meta_pvalue_fisher에 BH 직접 적용).
     - 효과크기: meta_log2fc_mean 우선, 없으면 meta_log2fe_mean (변종 폴백).
     - 방향: 효과크기 부호 (UP>0 / DOWN<0). require_direction_concordant=True이고
-      'meta_direction' 컬럼이 있으면 부호 불일치 행 제거 (대소문자 무관).
+      'meta_direction' 컬럼이 있으면 concordant 행만 남김 (meta 분석이 쓰는 값
+      concordant/discordant; UP/DOWN 표기는 효과 부호와 일치할 때 통과, 대소문자 무관).
     - ranked: 'meta_z' 있으면 z, 없으면 -log10(meta_pvalue_stouffer, 구버전은 fisher) × sign(effect).
     """
     if "symbol" not in dataframe.columns:
@@ -255,7 +256,10 @@ def extract_meta_signature(
     if require_direction_concordant and _META_DIRECTION in df.columns:
         concordant_applied = True
         mdir = df[_META_DIRECTION].astype(str).str.strip().str.upper().to_numpy()
-        concordant = ((effect > 0) & (mdir == "UP")) | ((effect < 0) & (mdir == "DOWN"))
+        # the meta-analysis writes concordant / discordant; UP / DOWN that agrees
+        # with the effect's sign is also accepted
+        concordant = ((mdir == "CONCORDANT")
+                      | ((effect > 0) & (mdir == "UP")) | ((effect < 0) & (mdir == "DOWN")))
         keep &= concordant
 
     valid_sym = (

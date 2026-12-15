@@ -300,6 +300,17 @@ class TestExtractMetaSignature:
         assert conc.meta["direction_concordant_applied"] is True
         assert conc.meta["direction_concordant_required"] is True
 
+    def test_concordant_filter_reads_meta_analysis_values(self):
+        # what MetaAnalysisService writes: concordant / discordant
+        df = pd.DataFrame({
+            "symbol": ["A", "B", "C", "D"],
+            "meta_fdr_stouffer": [0.001, 0.001, 0.001, 0.2],
+            "meta_log2fc_mean": [1.5, -0.5, 2.0, 3.0],
+            "meta_direction": ["concordant", "concordant", "discordant", "concordant"],
+        })
+        conc = extract_meta_signature(df, 0.05, require_direction_concordant=True)
+        assert conc.symbols == ["A", "B"]          # C discordant, D not significant
+
     def test_concordant_no_column_keeps_rows(self):
         df = pd.DataFrame({
             "symbol": ["A", "B"],
