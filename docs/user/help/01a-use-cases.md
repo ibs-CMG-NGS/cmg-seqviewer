@@ -170,9 +170,9 @@ the local engine skips it.*
  the result (1a.1), which groups each broad term with its specific relatives.
  The dot plot always shows the top terms by FDR; **Sort by** only changes
  their order.
-- The colour scale runs from FDR 0 to 0.05. When every term is far below 0.05,
- as here, all dots look pale. The row order (sorted by FDR) still shows which
- terms are strongest.
+- The colour is -log10(FDR), scaled from the weakest to the strongest term
+ shown: the reddest dots are the most significant. To compare two dot plots,
+ untick **Auto range** and give both the same range.
 - A short DOWN list means fewer genes went down, not that nothing happened.
 
 **Common mistakes**

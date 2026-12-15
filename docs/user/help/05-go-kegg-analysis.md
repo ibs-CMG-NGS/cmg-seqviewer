@@ -120,11 +120,15 @@ immediately to the Network Visualization grid.
 
 16. Select **Visualization → GO/KEGG Dot Plot**
 
-17. Dot size: gene ratio, gene count, or fixed
+17. Dot size: gene count, gene ratio or fold enrichment
 
-18. Dot color: FDR, p-value, or q-value
+18. Dot colour: -log10(FDR), red = more significant. With **Auto range
+ (plotted terms)** ticked (the default) the colour bar runs from the least to
+ the most significant term shown, so an FDR of 1e-3 and one of 1e-20 get
+ different colours. Untick it to set the range yourself (in -log10 units:
+ 1.3 = FDR 0.05, 10 = FDR 1e-10), e.g. to give two plots the same scale.
 
-19. Shows top N enriched terms
+19. Shows the top N terms by FDR; **Sort by** only changes their order
 
 ### Bar Chart:
 

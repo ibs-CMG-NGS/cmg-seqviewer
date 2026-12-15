@@ -6,8 +6,7 @@ from typing import Optional
 import pandas as pd
 import numpy as np
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QGroupBox,
-    QWidget, QSpinBox, QComboBox, QPushButton,
+    QVBoxLayout, QGroupBox, QSpinBox, QComboBox, QCheckBox,
     QDoubleSpinBox, QMessageBox, QFormLayout
 )
 from PyQt6.QtCore import Qt
@@ -77,30 +76,32 @@ class GODotPlotDialog(BasePlotDialog):
         self.palette_combo.currentTextChanged.connect(self._update_plot)
         colorbar_layout.addRow("Color Palette:", self.palette_combo)
 
+        # colour = -log10(FDR); by default the range follows the plotted terms, so
+        # FDRs of 1e-3 and 1e-20 get different colours
+        self.color_auto_check = QCheckBox("Auto range (plotted terms)")
+        self.color_auto_check.setChecked(True)
+        self.color_auto_check.setToolTip(
+            "Colour = -log10(FDR); red = more significant. Untick to set the range.")
+        self.color_auto_check.toggled.connect(self._on_color_auto_toggled)
+        colorbar_layout.addRow("Colour: -log10(FDR)", self.color_auto_check)
+
         self.color_min_spin = QDoubleSpinBox()
-        self.color_min_spin.setRange(0, 1)
-        self.color_min_spin.setDecimals(4)
-        self.color_min_spin.setValue(0)
-        self.color_min_spin.setSingleStep(0.01)
+        self.color_min_spin.setRange(0, 300)
+        self.color_min_spin.setDecimals(2)
+        self.color_min_spin.setValue(1.3)
+        self.color_min_spin.setSingleStep(0.5)
         self.color_min_spin.valueChanged.connect(self._update_plot)
-        colorbar_layout.addRow("FDR Min:", self.color_min_spin)
+        colorbar_layout.addRow("-log10(FDR) Min:", self.color_min_spin)
 
         self.color_max_spin = QDoubleSpinBox()
-        self.color_max_spin.setRange(0, 1)
-        self.color_max_spin.setDecimals(4)
-        self.color_max_spin.setValue(0.05)
-        self.color_max_spin.setSingleStep(0.01)
+        self.color_max_spin.setRange(0, 300)
+        self.color_max_spin.setDecimals(2)
+        self.color_max_spin.setValue(10.0)
+        self.color_max_spin.setSingleStep(0.5)
         self.color_max_spin.valueChanged.connect(self._update_plot)
-        color_auto_btn = QPushButton("Auto")
-        color_auto_btn.setMaximumWidth(60)
-        color_auto_btn.clicked.connect(self._auto_color_range)
-        fdr_max_row = QWidget()
-        fdr_max_rl = QHBoxLayout(fdr_max_row)
-        fdr_max_rl.setContentsMargins(0, 0, 0, 0)
-        fdr_max_rl.setSpacing(4)
-        fdr_max_rl.addWidget(self.color_max_spin)
-        fdr_max_rl.addWidget(color_auto_btn)
-        colorbar_layout.addRow("FDR Max:", fdr_max_row)
+        colorbar_layout.addRow("-log10(FDR) Max:", self.color_max_spin)
+        self.color_min_spin.setEnabled(False)
+        self.color_max_spin.setEnabled(False)
         colorbar_group.setLayout(colorbar_layout)
         layout.addWidget(colorbar_group)
 
@@ -138,6 +139,8 @@ class GODotPlotDialog(BasePlotDialog):
             'size_mode': self.size_combo.currentText(),
             'sort_by': self.sort_combo.currentText(),
             'palette': self.palette_combo.currentText(),
+            'color_scale': '-log10(FDR)',
+            'color_auto': self.color_auto_check.isChecked(),
             'color_min': self.color_min_spin.value(),
             'color_max': self.color_max_spin.value(),
             'xlabel_text': getattr(self, '_xlabel_text', self.x_axis_combo.currentText()),
@@ -194,14 +197,20 @@ class GODotPlotDialog(BasePlotDialog):
                 return df[StandardColumns.GENE_COUNT] / max_count
         return pd.Series(0.5, index=df.index)
 
-    def _auto_color_range(self):
-        df = self._get_filtered_data()
-        if StandardColumns.FDR in df.columns:
-            fdr_values = df[StandardColumns.FDR].dropna()
-            if len(fdr_values) > 0:
-                self.color_min_spin.setValue(float(fdr_values.min()))
-                self.color_max_spin.setValue(float(fdr_values.max()))
-                self._update_plot()
+    def _on_color_auto_toggled(self, auto: bool):
+        """Unticking starts the manual range from the plotted terms' range."""
+        df = self._plotted_df
+        if not auto and df is not None and StandardColumns.FDR in df.columns:
+            vals = -np.log10(pd.to_numeric(df[StandardColumns.FDR], errors='coerce')
+                             .dropna().clip(lower=1e-300))
+            if len(vals):
+                for spin, v in ((self.color_min_spin, vals.min()), (self.color_max_spin, vals.max())):
+                    spin.blockSignals(True)
+                    spin.setValue(round(float(v), 2))
+                    spin.blockSignals(False)
+        self.color_min_spin.setEnabled(not auto)
+        self.color_max_spin.setEnabled(not auto)
+        self._update_plot()
 
     # ── Plot ──────────────────────────────────────────────────────────────
 
