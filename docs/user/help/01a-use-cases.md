@@ -431,4 +431,4 @@ Reference: [14.3 Step-by-Step Workflow](14-multi-omics-integration.md#143-step-b
 [14.10 Typical Biological Interpretation](14-multi-omics-integration.md#1410-typical-biological-interpretation).
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [5. GO/KEGG Analysis](05-go-kegg-analysis.md) · [11. Dataset Comparison](11-dataset-comparison.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [5. GO/KEGG Analysis](05-go-kegg-analysis.md) · [11. Dataset Comparison](11-dataset-comparison.md)

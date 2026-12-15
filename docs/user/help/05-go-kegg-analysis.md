@@ -226,4 +226,4 @@ GO:0008150
 - Filtered results can be passed directly to the GO Term Comparison workflow.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [6.3 Engine modes](06-go-enrichment-analysis.md#63-engine-modes-summary)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [6.3 Engine modes](06-go-enrichment-analysis.md#63-engine-modes-summary)

@@ -202,4 +202,4 @@ A worked example on a time course is
 [1a.4](01a-use-cases.md#1a4-what-does-each-time-course-module-do-module-enrichment).
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

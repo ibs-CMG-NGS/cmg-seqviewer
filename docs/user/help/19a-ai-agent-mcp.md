@@ -359,4 +359,4 @@ handle hashes, policy, and response sizes — not row values or absolute paths.
 ---
 **See also**: [Command-Line Interface](19-command-line-interface.md) ·
 [Export, Clipboard, and Bundle](10-export-clipboard.md) ·
-[FAQ](24-faq.md) · [User Guide](../user-guide.md)
+[FAQ](24-faq.md) · [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md)

@@ -163,4 +163,4 @@ write.csv(cbind(as.data.frame(res), as.data.frame(ncnts)),
                 secondary sources of variation (batch effects, sex, etc.)
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

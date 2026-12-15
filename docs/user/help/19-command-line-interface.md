@@ -782,4 +782,4 @@ cmg-seqviewer-cli meta link meta=results/meta.csv ts=study1_timeseries.csv \
 - **GUI is unavailable** — that is expected; all commands above run headlessly.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [AI Agent / MCP](19a-ai-agent-mcp.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [AI Agent / MCP](19a-ai-agent-mcp.md)

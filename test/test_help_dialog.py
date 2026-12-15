@@ -188,7 +188,9 @@ class TestHelpStructure:
         for f in sorted(REPO_HELP.glob("*.md")):
             t = f.read_text(encoding="utf-8")
             assert "**See also**" in t, f.name                       # ③ 상호 링크
-            assert "../user-guide.md" in t, f.name
+            assert ("(https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/"
+                    "docs/user/user-guide.md)") in t, f.name
+            assert "](../" not in t, f.name    # nothing outside docs/user/help (not bundled)
         faq = (REPO_HELP / "24-faq.md").read_text(encoding="utf-8")
         assert "See also" in faq and "24-faq.md)" not in faq         # 자기참조 없음
 

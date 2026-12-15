@@ -203,4 +203,4 @@ A worked example with the categories read on the demo data is
 [1a.5](01a-use-cases.md#1a5-which-expression-changes-have-chromatin-support-rna-atac).
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

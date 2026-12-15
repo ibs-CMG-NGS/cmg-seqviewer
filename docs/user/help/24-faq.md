@@ -127,4 +127,4 @@ again and tells you whether the new table is identical to the stored one
 made from files opened directly are saved, but cannot be recomputed.
 
 ---
-**See also**: [User Guide](../user-guide.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md)

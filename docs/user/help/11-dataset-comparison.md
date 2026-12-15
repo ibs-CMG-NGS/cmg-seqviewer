@@ -352,4 +352,4 @@ same linking is available from the command line (`meta link`, Section 19) and
 to AI agents (`link_results`, Section 19a).
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

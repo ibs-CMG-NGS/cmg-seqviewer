@@ -123,4 +123,4 @@ All menus are always accessible. The application will show appropriate error mes
 - **Help:** About dialog and user documentation
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

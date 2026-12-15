@@ -145,4 +145,4 @@ Open the dataset in the Database Browser, then choose
   cell-level expression data.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [Dataset Database](03-dataset-database.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [Dataset Database](03-dataset-database.md)
