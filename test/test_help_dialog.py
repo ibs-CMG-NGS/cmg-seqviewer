@@ -235,3 +235,29 @@ class TestHelpNavigation:
         row = dlg.toc_list.currentRow()
         assert "Engine modes" in dlg.content_browser.document().toPlainText()
         assert dlg.section_titles()[row].startswith("6. GO/KEGG Enrichment")
+
+    def test_clicked_link_to_a_section_of_another_page(self, qtbot):
+        # a click hands over the link as written: relative, with its #fragment
+        from PyQt6.QtCore import QUrl
+        dlg = HelpDialog(help_dir=REPO_HELP)
+        qtbot.addWidget(dlg)
+        dlg.show()
+        dlg._on_anchor_clicked(QUrl("01a-use-cases.md#1a3-which-changes-hold-across-"
+                                    "studies-and-species-meta-analysis"))
+        qtbot.wait(0)
+        assert dlg.section_titles()[dlg.toc_list.currentRow()].startswith("1a. Use Cases")
+        assert dlg.content_browser.textCursor().block().text().startswith("1a.3 ")
+        dlg._on_anchor_clicked(QUrl("#1a5-which-expression-changes-have-chromatin-support-rna-atac"))
+        qtbot.wait(0)
+        assert dlg.content_browser.textCursor().block().text().startswith("1a.5 ")
+
+    def test_use_case_links_point_at_existing_headings(self):
+        import re
+        slugs = {f.name: {HelpDialog._slug_of(h) for h in
+                          re.findall(r"^#+ (.+)$", f.read_text(encoding="utf-8"), re.M)}
+                 for f in REPO_HELP.glob("*.md")}
+        links = []
+        for f in REPO_HELP.glob("*.md"):
+            links += re.findall(r"\]\(([0-9][\w-]*\.md)#([\w-]+)\)", f.read_text(encoding="utf-8"))
+        assert any(name == "01a-use-cases.md" for name, _ in links)
+        assert [(n, a) for n, a in links if a not in slugs[n]] == []

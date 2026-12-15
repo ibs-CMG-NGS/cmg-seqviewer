@@ -180,7 +180,13 @@ class HelpDialog(QDialog):
         if url.isLocalFile():
             candidate = Path(url.toLocalFile())
         else:
-            raw = url.path() if not url.isRelative() else url.toString()
+            # A click gives the link as written: relative, with its #fragment.
+            # path() leaves the fragment out; toString() kept it, so a link to a
+            # section of another page ("06-….md#63-…") matched no file.
+            raw = url.path()
+            if not raw and url.fragment():          # "#section" on this page
+                self._scroll_to_heading(url.fragment())
+                return
             candidate = self.help_dir / raw
             if not candidate.exists():
                 candidate = (self.help_dir.parent / raw)   # ../user-guide.md 등 docs 루트
