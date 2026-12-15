@@ -777,6 +777,8 @@ def _build_regeneration_script(source_stem: str, plot_type: str, plot_params: Ma
         return _build_integrated_volcano_plot_script(source_stem, params_repr)
     elif plot_type.lower() == "meta_volcano":
         return _build_meta_volcano_plot_script(source_stem, params_repr)
+    elif plot_type.lower() == "meta_forest":
+        return _build_meta_forest_plot_script(source_stem, params_repr)
     elif plot_type.lower() == "count_summary":
         return _build_count_summary_plot_script(source_stem, params_repr)
     elif plot_type.lower() == "annotation_comparison":
@@ -1535,6 +1537,42 @@ fig = Figure(figsize=(8, 7))
 ax = fig.add_subplot(111)
 render_meta_volcano(ax, df, plot_params)
 fig.tight_layout()
+
+fig.savefig(root / "outputs" / "{source_stem}.png", dpi=300, bbox_inches="tight")
+fig.savefig(root / "outputs" / "{source_stem}.pdf", bbox_inches="tight")
+fig.savefig(root / "outputs" / "{source_stem}.svg", bbox_inches="tight")
+'''
+
+
+def _build_meta_forest_plot_script(source_stem: str, params_repr: str) -> str:
+    render_src = _render_source("meta_forest", "render_meta_forest")
+    if render_src is None:
+        return _build_generic_plot_script(source_stem, "meta_forest", params_repr)
+
+    return f'''"""Recreate the Meta-analysis forest plot from this bundle.
+
+render_meta_forest 은 cmg-seqviewer 화면 렌더링과 동일한 함수를 inline 한 것이다.
+plot_params["gene"] 를 바꾸면 다른 유전자를 그린다.
+"""
+from pathlib import Path
+import matplotlib
+matplotlib.use("Agg")
+import numpy as np
+import pandas as pd
+from matplotlib.figure import Figure
+
+# ── inlined from src/plots/meta_forest.py ──────────────────────────────
+{render_src}
+# ───────────────────────────────────────────────────────────────────────
+
+root = Path(__file__).resolve().parents[1]
+plot_params = {params_repr}
+
+df = pd.read_csv(root / "inputs" / "data.csv")
+fig = Figure(figsize=(8, 5.5))
+ax = fig.add_subplot(111)
+render_meta_forest(ax, df, plot_params)
+fig.tight_layout(rect=(0, 0, 0.80, 1))
 
 fig.savefig(root / "outputs" / "{source_stem}.png", dpi=300, bbox_inches="tight")
 fig.savefig(root / "outputs" / "{source_stem}.pdf", bbox_inches="tight")

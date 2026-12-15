@@ -447,3 +447,26 @@ def test_database_browser_recompute_reports_identical(qtbot, gene_db, monkeypatc
     browser._on_recompute_selected()
     assert shown[0][0] == "info" and "Identical" in shown[0][1]
     assert shown[1][0] == "details" and "4 input datasets" in shown[1][1]
+
+
+def test_forest_plot_opens_on_the_selected_gene_and_marks_unused_comparisons(window, gene_db,
+                                                                            monkeypatch):
+    import gui.meta_forest_dialog as mfd
+    win = window
+    for ds in gene_db.inputs:
+        win.presenter.datasets[ds.name] = ds
+    win._run_meta_analysis([ds.name for ds in gene_db.inputs],
+                           {"level": "genes", "log2fc_min": 0.5, "cross_species": True,
+                            "representatives": ["DE_A"]})
+    view = win.data_tabs.currentWidget()
+    df = view.model().dataframe()
+    view.setCurrentIndex(view.model().index(3, 0))
+    seen = []
+    monkeypatch.setattr(mfd.MetaForestDialog, "exec", lambda self: seen.append(self))
+    win._on_meta_forest_requested()
+    assert seen, win.boxes
+    dlg = seen[0]
+    assert dlg.gene_combo.currentText() == df.iloc[3]["symbol"]
+    assert dlg._not_combined == ["DE_B"]          # DE_B shares exp-ab; DE_A represents it
+    combined = {r["dataset"]: r["combined"] for r in dlg._rows}
+    assert (combined["DE_A"], combined["DE_B"]) == (True, False)

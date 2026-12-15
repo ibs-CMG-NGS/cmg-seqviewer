@@ -345,6 +345,7 @@ class Shots:
         """1a.3: meta-analysis of three independent studies, two species."""
         from gui.enrichment_analysis_dialog import EnrichmentAnalysisDialog
         from gui.meta_analysis_dialog import MetaAnalysisDialog
+        from gui.meta_forest_dialog import MetaForestDialog
         from gui.meta_volcano_dialog import MetaVolcanoDialog
         win = self.load_studies()
         dlg = MetaAnalysisDialog(win.presenter.datasets, win)
@@ -365,6 +366,9 @@ class Shots:
               f"{len(sig)} with Stouffer FDR < 0.05, "
               f"{int((sig['meta_direction'] == 'concordant').sum())} of them concordant")
         self.plot_dialog(MetaVolcanoDialog(df, win), "01a-meta-volcano", self.help, (1000, 700))
+        # one study drives the cell-cycle signal (1a.3 "Look at the heterogeneity")
+        self.plot_dialog(MetaForestDialog(df, win, gene="MKI67"), "01a-meta-forest", self.help,
+                         (1000, 620))
         # meta-signature enrichment (concordant genes), as the text suggests
         dlg = EnrichmentAnalysisDialog(win)
         dlg.source_tabs.setCurrentIndex(2)                 # Meta-analysis: Genes

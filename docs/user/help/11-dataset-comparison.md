@@ -238,7 +238,29 @@ recommended.
 
 A hit found in 2 of 5 experiments is weaker evidence than one found in 5 of 5,
 and a `discordant` hit that is still Stouffer-significant is driven by the
-experiments that agree — check the per-dataset columns.
+experiments that agree — check the per-dataset columns, or the gene's forest
+plot (below).
+
+### Forest plot of one gene
+
+With a *Meta-analysis: Genes* sheet active, select a row and choose
+**Visualization → 🧩 Cross-Dataset Comparison → 🌲 Forest Plot of a Gene
+(Meta-analysis sheet)**. Each dataset gets a square at its log2FC with its 95%
+confidence interval (from `lfcSE`; the bigger the square, the more weight the
+dataset has), and the pooled random-effects estimate is the red diamond at the
+bottom. The title gives the Stouffer and random-effects FDR, I², `found in`
+and the direction.
+
+- Change the gene in the **Gene** box (listed by Stouffer FDR, most significant
+ first; type to search). Without a selected row the most significant gene opens.
+- Comparisons that share an experiment but were not the one combined are grey
+ and marked *not combined*; a dataset that did not measure the gene is marked
+ *not measured*. Datasets without `lfcSE` get a square without an interval.
+- Squares on both sides of 0, or a diamond that crosses 0 while the Stouffer
+ FDR is small, mean the experiments disagree: report the gene as strong in some
+ studies, not as a shared change.
+- **Export Data** saves the plotted values; the figure bundle redraws it
+ (change `gene` in its plot parameters for another gene).
 
 **Changed in this version:** the meta FDR is computed over every measured
 gene or term, not only over the listed rows (which made it too small, and left

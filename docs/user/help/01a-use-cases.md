@@ -252,8 +252,18 @@ same direction in all studies; orange: significant but in different directions.*
  `meta_loo_dataset` names *LPS 24h vs Ctrl DE*: one study drives the signal.
  Report such genes as strong in one study and weaker elsewhere, not as a shared
  response.
+- See it for one gene: select the MKI67 row and choose **Visualization → 🧩
+ Cross-Dataset Comparison → 🌲 Forest Plot of a Gene (Meta-analysis sheet)**.
+ MKI67 goes down by 3.7 log2FC in *LPS 24h vs Ctrl DE*, barely in the
+ peritoneal study and slightly up in the human one. Its Stouffer FDR is 0.0002,
+ but the pooled interval crosses 0 (random-effects FDR 0.96). STAT1, in
+ contrast, goes up in all three studies.
 - `meta_found_in` 2/3 means that one study did not measure the gene, or that
  the gene has no 1:1 human ortholog (637 of the 4000 genes here).
+
+![Forest plot of MKI67](assets/01a-meta-forest@2x.png)
+*MKI67: strong in one study, weak or opposite in the others. The pooled
+interval (red diamond) crosses 0.*
 
 **What do the shared genes do? (meta-signature enrichment)**
 

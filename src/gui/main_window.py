@@ -809,6 +809,10 @@ class MainWindow(QMainWindow):
         self.meta_volcano_action.triggered.connect(self._on_meta_volcano_requested)
         cross_menu.addAction(self.meta_volcano_action)
 
+        self.meta_forest_action = QAction("🌲 Forest Plot of a Gene (Meta-analysis sheet)", self)
+        self.meta_forest_action.triggered.connect(self._on_meta_forest_requested)
+        cross_menu.addAction(self.meta_forest_action)
+
         viz_menu.addSeparator()
 
         # RNA-ATAC Integration 서브메뉴 (구 Multi-Omics; MULTI_OMICS 탭 활성 시에만 활성화)
@@ -3875,6 +3879,39 @@ class MainWindow(QMainWindow):
             self.logger.error(f"Failed to create meta volcano plot: {e}", exc_info=True)
             QMessageBox.critical(self, "Meta Volcano Error",
                                f"Failed to create meta volcano:\n{str(e)}")
+
+    def _on_meta_forest_requested(self):
+        """현재 Meta-analysis: Genes 시트에서 선택한(없으면 가장 유의한) 유전자의 forest plot."""
+        current = self.data_tabs.currentWidget()
+        model = current.model() if isinstance(current, QTableView) else None
+        df = model.dataframe() if isinstance(model, DataFrameTableModel) else None
+        if (df is None or 'meta_pvalue_fisher' not in df.columns
+                or not any(str(c).endswith('_log2FC') for c in df.columns)):
+            QMessageBox.warning(
+                self, "No Meta-Analysis Data",
+                "The forest plot runs on a 'Meta-analysis: Genes' sheet.\n"
+                "Run Analysis → Meta-analysis (across experiments) on 2 or more DE "
+                "datasets first.")
+            return
+        gene = ""
+        index = current.currentIndex()
+        if index.isValid() and 0 <= index.row() < len(df):
+            row = df.iloc[index.row()]
+            gene = str(row.get('symbol') if pd.notna(row.get('symbol', None))
+                       else row.get('gene_id', '') or '')
+        td = self.tab_data.get(self.data_tabs.currentIndex()) or {}
+        dataset = td.get('dataset')
+        recipe = (td.get('analysis_recipe')
+                  or (getattr(dataset, 'metadata', None) or {}).get('meta_recipe')
+                  or (getattr(dataset, 'metadata', None) or {}).get('analysis_recipe') or {})
+        try:
+            from gui.meta_forest_dialog import MetaForestDialog, not_combined_datasets
+            MetaForestDialog(df, self, gene=gene,
+                             not_combined=not_combined_datasets(recipe)).exec()
+        except Exception as e:
+            self.logger.error(f"Failed to create forest plot: {e}", exc_info=True)
+            QMessageBox.critical(self, "Forest Plot Error",
+                                 f"Failed to create the forest plot:\n{str(e)}")
 
     def _create_venn_from_comparison_sheet(self):
         """Comparison sheet에서 Venn diagram 생성"""
