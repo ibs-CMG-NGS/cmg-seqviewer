@@ -557,3 +557,27 @@ def test_species_follows_the_multi_group_dataset(qtbot):
     assert dlg._species() == "human"            # Current DE tab: DE1 gives no clue
     dlg.source_tabs.setCurrentIndex(MULTI_GROUP_TAB)
     assert dlg._species() == "mouse"
+
+
+def test_species_follows_the_meta_analysis_sheet(qtbot):
+    # Cross-species meta-analysis results hold human genes (ENSG IDs)
+    from gui.enrichment_analysis_dialog import META_TAB
+    sheet = pd.DataFrame({"gene_id": ["ENSG00000000003", "ENSG00000000005"],
+                          "symbol": ["TSPAN6", "TNMD"], "meta_pvalue_fisher": [0.001, 0.2],
+                          "meta_fdr_stouffer": [0.01, 0.3]})
+    mw = StubMainWindow(meta_df=sheet)
+    dlg = EnrichmentAnalysisDialog(mw)
+    qtbot.addWidget(dlg)
+    dlg.species_combo.setCurrentIndex(dlg.species_combo.findData("mouse"))
+    dlg.source_tabs.setCurrentIndex(META_TAB)
+    assert dlg._species() == "human"
+
+
+def test_species_ignores_a_sheet_that_is_no_meta_analysis(qtbot):
+    from gui.enrichment_analysis_dialog import META_TAB
+    other = pd.DataFrame({"gene_id": ["ENSG00000000003"], "symbol": ["TSPAN6"]})
+    dlg = EnrichmentAnalysisDialog(StubMainWindow(meta_df=other))
+    qtbot.addWidget(dlg)
+    dlg.species_combo.setCurrentIndex(dlg.species_combo.findData("mouse"))
+    dlg.source_tabs.setCurrentIndex(META_TAB)
+    assert dlg._species() == "mouse"

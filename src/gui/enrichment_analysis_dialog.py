@@ -29,6 +29,7 @@ from models.enrichment_models import DIRECTION_ALL, EnrichmentRequest, VALID_ENG
 from workers.go_workers import EnrichmentWorker, ErrorPayload, SetEnrichmentWorker
 
 #: index of the Multi-Group source tab
+META_TAB = 2
 MULTI_GROUP_TAB = 3
 
 logger = logging.getLogger(__name__)
@@ -576,15 +577,23 @@ class EnrichmentAnalysisDialog(QDialog):
     def _species(self) -> str:
         return self.species_combo.currentData()
 
-    def _source_dataset(self) -> Optional[Dataset]:
-        """The dataset of the active source tab (Current DE / Multi-Group), else None."""
+    def _source_table(self):
+        """(table, metadata) of the active source tab: the Current DE dataset, the
+        Multi-Group dataset, or the open Meta-analysis: Genes sheet; else None."""
         tab = self.source_tabs.currentIndex()
+        ds = None
         if tab == 0:
             name = self.dataset_combo.currentData()
-            return self.presenter.datasets.get(name) if (self.presenter and name) else None
-        if tab == MULTI_GROUP_TAB:
-            return self._mg_dataset()
-        return None
+            ds = self.presenter.datasets.get(name) if (self.presenter and name) else None
+        elif tab == MULTI_GROUP_TAB:
+            ds = self._mg_dataset()
+        elif tab == META_TAB:
+            df = self._current_meta_df()
+            if df is not None and "meta_pvalue_fisher" in df.columns:
+                return df, None     # cross-species results hold human genes
+        if ds is None or ds.dataframe is None:
+            return None
+        return ds.dataframe, getattr(ds, "metadata", None)
 
     def _follow_dataset_species(self, *_):
         """Species follows the selected dataset: its organism, or else its gene IDs.
@@ -593,11 +602,11 @@ class EnrichmentAnalysisDialog(QDialog):
         another species afterwards. A dataset of another species (or one that gives no
         clue) leaves the choice as it is.
         """
-        ds = self._source_dataset()
-        if ds is None:
+        source = self._source_table()
+        if source is None:
             return
         from utils.ortholog_mapper import OrthologMapper
-        organism = OrthologMapper.detect_organism(ds.dataframe, getattr(ds, "metadata", None))
+        organism = OrthologMapper.detect_organism(*source)
         idx = self.species_combo.findData(organism) if organism else -1
         if idx >= 0:
             self.species_combo.setCurrentIndex(idx)
