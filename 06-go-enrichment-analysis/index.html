@@ -277,6 +277,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../02-loading-data/" class="md-nav__link">
         
   
@@ -1060,7 +1087,8 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.</p>
 <h2 id="61-end-to-end-workflow-example">6.1 End-to-end workflow example<a class="headerlink" href="#61-end-to-end-workflow-example" title="Permanent link">&para;</a></h2>
 <p>A complete round trip from a DE result to a published dot plot. The names below
 (<code>LPS 24h vs Ctrl</code>, a mouse dataset) are from the demo data in the screenshots;
-use any DE dataset of your own.</p>
+use any DE dataset of your own. A worked example with the results explained is
+<a href="../01a-use-cases/#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app">1a.2</a>.</p>
 <ol>
 <li>
 <p><strong>Load the DE result</strong> from the Database Browser (<strong>Ctrl+B</strong>) or with
@@ -1106,9 +1134,10 @@ use any DE dataset of your own.</p>
 </li>
 <li><em>Visualization → GO/KEGG Dot Plot</em> (or the other GO menus)</li>
 <li>
-<p>Terms carry a plain <code>gene_set</code> value of <code>UP</code> / <code>DOWN</code> / <code>TOTAL</code> (ontology is
- a separate column) — the same values pipeline-imported Excel sheets use, so
- the direction/ontology filters work identically either way.</p>
+<p>Terms carry a plain <code>gene_set</code> value of <code>UP</code> / <code>DOWN</code> / <code>TOTAL</code>, with the
+ ontology in its own column: choose both in the Filter panel (<strong>Gene Set</strong>,
+ <strong>Ontology</strong>). Pipeline-imported results keep their sheet names as the gene
+ set (<code>UP_BP</code>, <code>KEGG_DOWN</code> …), so there the Gene Set alone picks one sheet.</p>
 </li>
 <li>
 <p><strong>Export</strong> the result tab (Excel/CSV/Parquet) — the exported file includes the
@@ -1128,14 +1157,24 @@ by design; compare trends, not absolute p-values (engine-difference caveat, plan
 <li>Set the meta FDR cutoff (default 0.05) — applied to <code>meta_fdr_stouffer</code>
  (direction-aware; sheets saved before it existed use <code>meta_fdr_fisher</code>);
  optionally require <code>meta_direction</code> concordant rows.</li>
+<li>Choose the <strong>Direction</strong>, by the sign of the meta effect
+ (<code>meta_log2fc_mean</code>): <strong>UP + DOWN + TOTAL</strong> (the default) runs the up genes,
+ the down genes and both together into one result, with Gene Set <code>UP</code>,
+ <code>DOWN</code> and <code>TOTAL</code>, like a pipeline GO result. Filter on Gene Set to see
+ which terms go up and which go down; a response of the down genes can be
+ lost among the up genes in <code>TOTAL</code>. <strong>UP</strong>, <strong>DOWN</strong> or <strong>TOTAL only</strong> runs
+ one list.</li>
 <li>Choose the analysis method:</li>
 <li><strong>ORA (over-representation)</strong> — meta-DEG → Enrichr/GOATOOLS ORA.</li>
 <li><strong>GSEA prerank (gseapy, international gene sets)</strong> — meta ranking
  (<code>meta_z</code> or <code>−log10(Stouffer p) × sign(effect)</code>) → <code>gseapy.prerank</code> against cached
- GMT snapshots (works offline). Results preserve <strong>NES / FWER</strong> columns.</li>
+ GMT snapshots (works offline). Results preserve <strong>NES / FWER</strong> columns.
+ Prerank ranks the signed list as a whole, so Direction is not used.</li>
 <li>The result registers as usual; metadata records <code>meta_combined_datasets</code> and
  <code>gsea_method</code>.</li>
 </ol>
+<p>A worked example across three studies and two species is
+<a href="../01a-use-cases/#1a3-which-changes-hold-across-studies-and-species-meta-analysis">1a.3</a>.</p>
 <blockquote>
 <p><strong>Name distinction (A7)</strong>: <em>GSEA Lite (Wilcoxon)</em> in the Analysis menu is the
 built-in rank-based GSEA on predefined in-app gene sets; <em>GSEA prerank (gseapy)</em>
@@ -1234,8 +1273,10 @@ sample columns (log2(count+1), then a z-score per gene, averaged within each
 sample group); a dataset without sample columns lists sizes only.</p>
 <p>Command line: <code>modules</code> and <code>enrichment --mode modules|significant</code>
 (Section 19); MCP: <code>list_modules</code>, <code>run_enrichment_modules</code> (Section 19a).</p>
+<p>A worked example on a time course is
+<a href="../01a-use-cases/#1a4-what-does-each-time-course-module-do-module-enrichment">1a.4</a>.</p>
 <hr />
-<p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 
 
 

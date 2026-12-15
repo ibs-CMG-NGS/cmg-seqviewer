@@ -277,6 +277,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../02-loading-data/" class="md-nav__link">
         
   
@@ -701,6 +728,17 @@
     <span class="md-ellipsis">
       
         Reading the meta columns
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forest-plot-of-one-gene" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Forest plot of one gene
       
     </span>
   </a>
@@ -1353,12 +1391,15 @@ log2FC with its confidence interval and heterogeneity (I²).</p>
  experiment: pick which comparison represents it under
  <strong>Representative comparison per experiment</strong> (default: the first ticked).
  The others stay in the table for reference but are not combined.</li>
-<li>Genes: set which genes enter the table (|log2FC| and padj in any dataset),
- <em>intersection only</em>, and <em>cross-species harmonization</em> (mouse/rat/macaque/
- marmoset → human orthologs). The meta statistics always use each dataset's
- full table, not only the genes that passed.
- Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
- in at least one dataset. GO results that keep <strong>only significant terms</strong> are
+<li>Genes: choose which genes are listed (|log2FC| and padj in any dataset;
+ default 0 and 1, every gene), <em>intersection only</em>, and <em>cross-species
+ harmonization</em> (mouse/rat/macaque/marmoset → human orthologs). The meta
+ statistics and their FDR always use every gene the datasets measured,
+ whatever the cutoffs: raising them only shortens the list, and a notice says
+ how many significant genes the shorter list leaves out.
+ Terms: enter term IDs, or leave empty to list every term with FDR ≤ the
+ cutoff in at least one dataset. The meta FDR uses every term of the combined
+ lists either way. GO results that keep <strong>only significant terms</strong> are
  left out of the combination by default (a term missing from such a list may
  still have been tested, so including it favours terms that happened to be
  significant); tick <em>Include GO lists that keep only significant terms</em> to
@@ -1447,19 +1488,53 @@ recommended.</p>
 <td><code>meta_loo_max_delta</code>, <code>meta_loo_dataset</code></td>
 <td>3+ experiments: the largest change of the pooled log2FC when one experiment is left out, and which one — a large value means one experiment drives the result</td>
 </tr>
+<tr>
+<td><code>&lt;dataset&gt;_log2FC</code>, <code>&lt;dataset&gt;_padj</code>, <code>&lt;dataset&gt;_lfcSE</code></td>
+<td>That dataset's own values for the gene, whether or not it passed the cutoffs; blank when the dataset did not measure the gene (or it has no 1:1 human ortholog). <code>lfcSE</code> only for datasets that have one</td>
+</tr>
 </tbody>
 </table>
 <p>A hit found in 2 of 5 experiments is weaker evidence than one found in 5 of 5,
 and a <code>discordant</code> hit that is still Stouffer-significant is driven by the
-experiments that agree — check the per-dataset columns.</p>
-<p><strong>Changed in this version:</strong> significance defaults to <code>meta_fdr_stouffer</code>
-instead of <code>meta_fdr_fisher</code> (Meta Volcano, meta-signature enrichment, CLI /
-AI-agent counts); comparisons sharing an Experiment ID count once; and
-significant-only GO lists are left out of term meta-analysis by default. The
-columns that existed before keep their meaning.</p>
+experiments that agree — check the per-dataset columns, or the gene's forest
+plot (below).</p>
+<h3 id="forest-plot-of-one-gene">Forest plot of one gene<a class="headerlink" href="#forest-plot-of-one-gene" title="Permanent link">&para;</a></h3>
+<p>With a <em>Meta-analysis: Genes</em> sheet active, select a row and choose
+<strong>Visualization → 🧩 Cross-Dataset Comparison → 🌲 Forest Plot of a Gene
+(Meta-analysis sheet)</strong>. Each dataset gets a square at its log2FC with its 95%
+confidence interval (from <code>lfcSE</code>; the bigger the square, the more weight the
+dataset has), and the pooled random-effects estimate is the red diamond at the
+bottom. The title gives the Stouffer and random-effects FDR, I², <code>found in</code>
+and the direction.</p>
+<ul>
+<li>Change the gene in the <strong>Gene</strong> box (listed by Stouffer FDR, most significant
+ first; type to search). Without a selected row the most significant gene opens.</li>
+<li>Comparisons that share an experiment but were not the one combined are grey
+ and marked <em>not combined</em>; a dataset that did not measure the gene is marked
+ <em>not measured</em>. Datasets without <code>lfcSE</code> get a square without an interval.</li>
+<li>Squares on both sides of 0, or a diamond that crosses 0 while the Stouffer
+ FDR is small, mean the experiments disagree: report the gene as strong in some
+ studies, not as a shared change.</li>
+<li><strong>Export Data</strong> saves the plotted values; the figure bundle redraws it
+ (change <code>gene</code> in its plot parameters for another gene).</li>
+</ul>
+<p><strong>Changed in this version:</strong> the meta FDR is computed over every measured
+gene or term, not only over the listed rows (which made it too small, and left
+out genes that change moderately in every experiment); the cutoffs default to
+0 and 1, so every gene is listed; and each dataset's columns show its own
+values for every listed gene. A result saved earlier gives different FDRs and
+filled-in dataset columns when recomputed (Section 3.14); its p-values and
+effects stay the same.</p>
+<p>Earlier: significance defaults to <code>meta_fdr_stouffer</code> instead of
+<code>meta_fdr_fisher</code> (Meta Volcano, meta-signature enrichment, CLI / AI-agent
+counts); comparisons sharing an Experiment ID count once; and significant-only
+GO lists are left out of term meta-analysis by default.</p>
 <p>The same analysis is available from the command line (<code>meta genes</code> /
 <code>meta terms</code>, Section 19) and to AI agents (<code>meta_genes</code> / <code>meta_terms</code>,
 Section 19a).</p>
+<p>A worked example across three studies and two species, with the columns read
+for real hits, is
+<a href="../01a-use-cases/#1a3-which-changes-hold-across-studies-and-species-meta-analysis">1a.3</a>.</p>
 <h2 id="118-linking-results-across-within-experiments">11.8 Linking Results (Across × Within Experiments)<a class="headerlink" href="#118-linking-results-across-within-experiments" title="Permanent link">&para;</a></h2>
 <p>Meta-analysis answers <em>"does this gene change the same way across
 experiments?"</em>. Questions <em>within</em> one experiment — does the gene change over
@@ -1536,7 +1611,7 @@ and load it with <strong>Background file...</strong>.</p>
 same linking is available from the command line (<code>meta link</code>, Section 19) and
 to AI agents (<code>link_results</code>, Section 19a).</p>
 <hr />
-<p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 
 
 

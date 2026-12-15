@@ -277,6 +277,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../02-loading-data/" class="md-nav__link">
         
   
@@ -463,6 +490,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#best-practices-for-clustering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Best practices for clustering
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#figure-style-export" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -562,10 +600,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#57-common-workflows" class="md-nav__link">
+  <a href="#57-worked-examples" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5.7 Common Workflows
+        5.7 Worked examples
       
     </span>
   </a>
@@ -589,6 +627,17 @@
     <span class="md-ellipsis">
       
         How to use
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
       
     </span>
   </a>
@@ -1188,7 +1237,10 @@ instead of the load silently failing.</p>
 <p><strong>Ontology:</strong> BP (Biological Process), MF (Molecular Function), CC (Cellular Component), KEGG, or All</p>
 </li>
 <li>
-<p><strong>Gene Set:</strong> UP/DOWN/TOTAL (indicates which DEG group was analyzed)</p>
+<p><strong>Gene Set:</strong> the gene sets the result holds, i.e. which DEG group was
+ analyzed. In-app enrichment results use <code>UP</code> / <code>DOWN</code> / <code>TOTAL</code> (with the
+ ontology in its own column); pipeline results keep their sheet names, such as
+ <code>UP_BP</code>, <code>DOWN_BP</code> or <code>KEGG_UP</code>.</p>
 </li>
 </ul>
 <p><em>Note: "Gene Set" is different from the DE filter's "Direction" - it shows which DEG group was used for GO analysis.</em></p>
@@ -1196,7 +1248,8 @@ instead of the load silently failing.</p>
 <p>Jaccard-similarity hierarchical clustering merges redundant GO terms:</p>
 <ol>
 <li>
-<p>Filter the GO/KEGG dataset (e.g., FDR &lt; 1e-5, BP, UP)</p>
+<p>Filter the GO/KEGG dataset to one gene set (e.g. FDR ≤ 0.05 and Gene Set
+ <code>UP_BP</code>, or Ontology BP and Gene Set <code>UP</code> for an in-app result)</p>
 </li>
 <li>
 <p>Select <strong>Analysis → Cluster GO Terms</strong></p>
@@ -1208,7 +1261,7 @@ instead of the load silently failing.</p>
 <p><strong>Similarity threshold</strong> (default) — data-driven; keeps all clusters +
  singletons:
  <strong>Similarity</strong> spinbox/slider 0.0–1.0
- (default 0.7 — higher is stricter, fewer clusters)</p>
+ (default 0.7 — higher is stricter: tighter clusters, more singletons)</p>
 </li>
 <li>
 <p><strong>Number of clusters (k)</strong> — cuts the tree at exactly <strong>k</strong>
@@ -1254,6 +1307,17 @@ instead of the load silently failing.</p>
 <p>Click <strong>Apply</strong> to create the Clustered tab (with cluster ID column)</p>
 </li>
 </ul>
+<h3 id="best-practices-for-clustering">Best practices for clustering<a class="headerlink" href="#best-practices-for-clustering" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Cluster one ontology and one gene set at a time (e.g. BP, UP), after an FDR
+ filter.</li>
+<li>Keep the default <strong>Similarity</strong> 0.7 for the first run, then read the
+ <strong>Threshold sweep</strong> line under the results. A lower similarity merges more
+ terms into each cluster and leaves fewer singletons; a higher one gives
+ tighter clusters and more singletons. Too low merges different themes.</li>
+<li>Read the representative term of each cluster, then the member terms.</li>
+<li>A worked example: <a href="../01a-use-cases/#1a1-which-themes-are-in-a-long-go-list-go-term-clustering">1a.1</a>.</li>
+</ul>
 <h3 id="figure-style-export">Figure Style &amp; Export<a class="headerlink" href="#figure-style-export" title="Permanent link">&para;</a></h3>
 <p>Click the <strong>🎨 Figure Style &amp; Export...</strong> button in the left panel to open a
 small popup dialog for theme/colors and export size·DPI·format
@@ -1295,13 +1359,17 @@ immediately to the Network Visualization grid.</p>
 <p>Select <strong>Visualization → GO/KEGG Dot Plot</strong></p>
 </li>
 <li>
-<p>Dot size: gene ratio, gene count, or fixed</p>
+<p>Dot size: gene count, gene ratio or fold enrichment</p>
 </li>
 <li>
-<p>Dot color: FDR, p-value, or q-value</p>
+<p>Dot colour: -log10(FDR), red = more significant. With <strong>Auto range
+ (plotted terms)</strong> ticked (the default) the colour bar runs from the least to
+ the most significant term shown, so an FDR of 1e-3 and one of 1e-20 get
+ different colours. Untick it to set the range yourself (in -log10 units:
+ 1.3 = FDR 0.05, 10 = FDR 1e-10), e.g. to give two plots the same scale.</p>
 </li>
 <li>
-<p>Shows top N enriched terms</p>
+<p>Shows the top N terms by FDR; <strong>Sort by</strong> only changes their order</p>
 </li>
 </ol>
 <h3 id="bar-chart">Bar Chart:<a class="headerlink" href="#bar-chart" title="Permanent link">&para;</a></h3>
@@ -1347,8 +1415,8 @@ dot plot.</p>
  exactly like in-app results — the same standard column order.</p>
 </li>
 <li>
-<p><strong>Filter</strong> (<em>Filter Panel</em>): FDR &lt; 0.05, Ontology = BP, Gene Set = DOWN
- (the filter matches the pipeline sheet labels <code>DOWN_BP</code> etc.).</p>
+<p><strong>Filter</strong> (<em>Filter Panel</em>): FDR ≤ 0.05, Gene Set = <code>DOWN_BP</code> (the
+ Gene Set list shows the pipeline's sheet names).</p>
 </li>
 <li>
 <p><strong>Cluster</strong> (<em>Analysis → Cluster GO Terms</em>): keep the defaults
@@ -1373,45 +1441,15 @@ dot plot.</p>
 </ol>
 <blockquote>
 <p><strong>Screenshot note</strong>: the pictures in this help are the app's own windows,
-drawn on synthetic demo data (a mouse LPS time course), not on real results.</p>
+drawn on synthetic demo data, not on real results. You can load the same
+data yourself (Section 1a, <em>Get the demo data</em>).</p>
 </blockquote>
-<h2 id="57-common-workflows">5.7 Common Workflows<a class="headerlink" href="#57-common-workflows" title="Permanent link">&para;</a></h2>
-<p><strong>Basic Analysis:</strong></p>
-<ol>
-<li>
-<p>Load GO data</p>
-</li>
-<li>
-<p>Filter (FDR &lt; 0.05, BP, UP)</p>
-</li>
-<li>
-<p>Create Dot Plot</p>
-</li>
-<li>
-<p>Export results</p>
-</li>
-</ol>
-<p><strong>Clustered Analysis:</strong></p>
-<ol>
-<li>
-<p>Load GO data</p>
-</li>
-<li>
-<p>Filter (FDR &lt; 1e-5, BP)</p>
-</li>
-<li>
-<p>Cluster GO Terms</p>
-</li>
-<li>
-<p>Apply clustering</p>
-</li>
-<li>
-<p>Create Cluster Dot Plot</p>
-</li>
-<li>
-<p>Export clustered results</p>
-</li>
-</ol>
+<h2 id="57-worked-examples">5.7 Worked examples<a class="headerlink" href="#57-worked-examples" title="Permanent link">&para;</a></h2>
+<p>Question-driven walk-throughs on the demo data are in Section 1a:
+<a href="../01a-use-cases/#1a1-which-themes-are-in-a-long-go-list-go-term-clustering">1a.1</a>
+clusters a pipeline GO result into themes, and
+<a href="../01a-use-cases/#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app">1a.2</a>
+runs GO enrichment on a DE table in the app.</p>
 <h2 id="58-go-term-list-filtering">5.8 GO Term List Filtering<a class="headerlink" href="#58-go-term-list-filtering" title="Permanent link">&para;</a></h2>
 <p>Filter a GO/KEGG dataset to a specific set of GO term IDs — useful when you already know
  which terms you want to compare across datasets.</p>
@@ -1424,43 +1462,28 @@ drawn on synthetic demo data (a mouse LPS time course), not on real results.</p>
 <p>Open the <strong>Filter Panel</strong> and select the <strong>Gene List</strong> tab</p>
 </li>
 <li>
-<p>Enter GO term IDs (one per line) — e.g.:</p>
+<p>Under <strong>Filter GO terms by</strong>, choose <strong>GO Term ID</strong>, then enter the term IDs
+ (one per line), e.g.:</p>
 </li>
 </ol>
-<p>```
-GO:0006915
+<pre><code class="language-text">GO:0006915
 GO:0007049
-GO:0008150</p>
-<pre><code>        Click Apply Filter**
-
-        A new tab appears: "Filtered: GO Term List (N terms)"*
-
-    Notes
-
-        GO term IDs must follow the GO:XXXXXXX` or KEGG:xxxXXXXX` format
-
-        If the active dataset is not a GO/KEGG type, or if non-GO IDs are entered into
-            Gene Symbol mode, the app shows a warning and aborts
-
-        The filter matches against the term_id` / go_id` column
-            of the GO dataset
-
-        Filtered results can be passed directly to the GO Term Comparison workflow
-
-    Best Practices
-
-        Filter to meaningful FDR before clustering (&lt; 1e-5 recommended)
-
-        Cluster each ontology (BP, MF, CC) separately
-
-        Start with 0.3 similarity threshold, increase for fewer clusters
-
-        Focus on representative terms for biological interpretation
-
-        Re-filter Filtered tabs to narrow down results further
+GO:0008150
 </code></pre>
+<ol>
+<li>Click <strong>Apply Filter</strong>. A new tab appears:
+ <em>Filtered: GO Term IDs (N terms)</em>.</li>
+</ol>
+<h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The IDs must match the dataset's <code>term_id</code> column exactly (<code>GO:0006955</code>;
+ KEGG pathways as the dataset writes them, e.g. <code>mmu04060</code>).</li>
+<li><strong>Gene Symbol</strong> (the other choice) keeps the terms that contain any of the
+ listed genes instead.</li>
+<li>Filtered results can be passed directly to the GO Term Comparison workflow.</li>
+</ul>
 <hr />
-<p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../06-go-enrichment-analysis/#63-engine-modes-summary">6.3 Engine modes</a></p>
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../06-go-enrichment-analysis/#63-engine-modes-summary">6.3 Engine modes</a></p>
 
 
 

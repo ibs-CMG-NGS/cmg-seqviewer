@@ -277,6 +277,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../02-loading-data/" class="md-nav__link">
         
   
@@ -1911,9 +1938,12 @@ cmg-seqviewer-cli meta genes --db-id &lt;id1&gt; --db-id &lt;id2&gt; --cross-spe
 cmg-seqviewer-cli meta terms go_a.csv go_b.csv --out meta_terms.csv
 cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
 </code></pre>
-<p><code>meta genes</code> takes <code>--log2fc-min</code> / <code>--adj-pvalue-max</code> (which genes enter the
-table), <code>--common-only</code>, <code>--no-unique</code>, and <code>--cross-species</code> (mouse/rat/
-macaque/marmoset → human orthologs). Inputs that share a recorded Experiment ID
+<p><code>meta genes</code> takes <code>--log2fc-min</code> / <code>--adj-pvalue-max</code> (which genes are listed:
+those passing in any dataset; default 0 and 1, every gene), <code>--common-only</code>,
+<code>--no-unique</code>, and <code>--cross-species</code> (mouse/rat/macaque/marmoset → human
+orthologs). The meta statistics and their FDR always use every gene the inputs
+measured, whatever the cutoffs; <code>meta terms</code> likewise uses every term of the
+combined lists. Inputs that share a recorded Experiment ID
 count as one experiment; <code>--representative</code> (a dataset name, input file or
 <code>--db-id</code>, repeatable) picks which comparison represents it, default the first.
 <code>meta terms</code> leaves GO lists that keep only significant terms out of the
@@ -1981,6 +2011,10 @@ cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
 # e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv
+
+# only the genes whose meta effect goes up (or DOWN); TOTAL (default) = both
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
 
 # GSEA prerank instead of ORA on the same meta-signature source
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
@@ -2091,7 +2125,9 @@ cmg-seqviewer-cli plot results/GO_filtered.csv --plot-type go_dot \
 cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
   --out results/meta_volcano.png
 cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
-  --out results/meta_go.csv
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
+cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
+  --meta-direction-required --direction DOWN --out results/meta_go_down.csv
 </code></pre>
 <h3 id="meta-analysis-next-to-a-time-course">Meta-analysis next to a time course<a class="headerlink" href="#meta-analysis-next-to-a-time-course" title="Permanent link">&para;</a></h3>
 <pre><code class="language-bash">cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
@@ -2116,7 +2152,7 @@ cmg-seqviewer-cli meta link meta=results/meta.csv ts=study1_timeseries.csv \
 <li><strong>GUI is unavailable</strong> — that is expected; all commands above run headlessly.</li>
 </ul>
 <hr />
-<p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../19a-ai-agent-mcp/">AI Agent / MCP</a></p>
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../19a-ai-agent-mcp/">AI Agent / MCP</a></p>
 
 
 

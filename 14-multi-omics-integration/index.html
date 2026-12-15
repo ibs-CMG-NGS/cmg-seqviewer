@@ -277,6 +277,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../02-loading-data/" class="md-nav__link">
         
   
@@ -1190,7 +1217,7 @@
 <p><strong>ATAC padj ≤:</strong> Adjusted p-value cutoff for ATAC-seq (default 0.05)</p>
 </li>
 <li>
-<p><strong>ATAC |log2FC| ≥:</strong> Fold-change cutoff for ATAC-seq (default 0.5)</p>
+<p><strong>ATAC |log2FC| ≥:</strong> Fold-change cutoff for ATAC-seq (default 1.0)</p>
 </li>
 </ol>
 <p>A gene is “RNA-significant” if <strong>both</strong> thresholds are met.
@@ -1243,6 +1270,15 @@
 <p><code>regulatory_status</code> — human-readable regulatory interpretation</p>
 </li>
 </ol>
+<p><strong>Filtering by category.</strong> With the integrated tab active, the Filter
+panel's <strong>📊 Statistical</strong> tab shows <strong>RNA-ATAC Integration Filtering</strong> with one
+<strong>Category</strong> list: <em>Concordant (up + down)</em>, <em>Concordant, both up</em>,
+<em>Concordant, both down</em>, <em>Discordant (both kinds)</em>, <em>Discordant, RNA up</em>
+(RNA up, ATAC down), <em>Discordant, RNA down</em>, <em>RNA only</em>, <em>ATAC only</em> and
+<em>Not significant</em>, each with its gene count. <strong>Apply Filter</strong> opens the genes
+of that category as a new tab, which works like any other filtered sheet
+(export, copy, Gene List, visualizations). The categories follow the cutoffs
+applied in the Workbench; to change them, open the Workbench again.</p>
 <h2 id="148-visualizations-multi-omics-only">14.8 Visualizations (Multi-Omics only)<a class="headerlink" href="#148-visualizations-multi-omics-only" title="Permanent link">&para;</a></h2>
 <p>When a Multi-Omics integrated tab is active, the following are available
  under the <strong>Visualization → 🔗 RNA-ATAC Integration</strong> submenu
@@ -1315,15 +1351,18 @@
 <img alt="Concordance Heatmap" src="../assets/14-multi-omics-concordance%402x.png" /></p>
 </li>
 <li>
-<p>Inspect the <strong>Integrated Result Columns</strong> (per-gene direction, pooled
-   significance, concordance category) and the <em>Integrated Volcano</em> /
-   <em>Multi-Omics Heatmap</em> visualizations.</p>
+<p>Inspect the <strong>Integrated Result Columns</strong> (RNA and ATAC statistics, peak
+   count, concordance category) and the <em>Integrated Volcano</em> /
+   <em>Concordance Heatmap</em> visualizations.</p>
 </li>
-<li>Export the integrated table — the concordance categories (<code>BOTH</code>, <code>RNA_only</code>,
-   <code>ATAC_only</code>, <code>discordant</code>, ...) feed downstream filtering.</li>
+<li>Export the integrated table — the concordance categories
+   (<code>Concordant_Both_UP</code>, <code>RNA_only</code>, <code>ATAC_only</code>, <code>Discordant_…</code>, ...) feed
+   downstream filtering.</li>
 </ol>
+<p>A worked example with the categories read on the demo data is
+<a href="../01a-use-cases/#1a5-which-expression-changes-have-chromatin-support-rna-atac">1a.5</a>.</p>
 <hr />
-<p><strong>See also</strong>: <a href="../user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
 
 
 

@@ -1,0 +1,1646 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CMG-SeqViewer user documentation (same content as the in-app F1 help)">
+      
+      
+      
+        <link rel="canonical" href="https://ibs-cmg-ngs.github.io/cmg-seqviewer/01a-use-cases/">
+      
+      
+        <link rel="prev" href="../01-getting-started/">
+      
+      
+        <link rel="next" href="../02-loading-data/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>1a. Use Cases (Worked Examples) - CMG-SeqViewer Help</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#1a-use-cases-worked-examples" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="CMG-SeqViewer Help" class="md-header__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            CMG-SeqViewer Help
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              1a. Use Cases (Worked Examples)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="CMG-SeqViewer Help" class="md-nav__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    CMG-SeqViewer Help
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#get-the-demo-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Get the demo data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1a1-which-themes-are-in-a-long-go-list-go-term-clustering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1a.1 Which themes are in a long GO list? (GO term clustering)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1a.2 What do my DE genes do? (GO enrichment in the app)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1a3-which-changes-hold-across-studies-and-species-meta-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1a.3 Which changes hold across studies and species? (Meta-analysis)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1a4-what-does-each-time-course-module-do-module-enrichment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1a.4 What does each time-course module do? (Module enrichment)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1a5-which-expression-changes-have-chromatin-support-rna-atac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1a.5 Which expression changes have chromatin support? (RNA + ATAC)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-loading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Loading Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-dataset-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Dataset Database
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-data-filtering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Data Filtering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../05-go-kegg-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. GO/KEGG Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../06-go-enrichment-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. GO/KEGG Enrichment Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../07-go-term-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. GO Term Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../08-statistical-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Statistical Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-export-clipboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Export &amp; Clipboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-dataset-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Dataset Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-gene-annotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Gene Annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../13-atac-seq-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. ATAC-seq Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../14-multi-omics-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Multi-Omics Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../15-multi-group-heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Multi-Group Heatmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../16-pca-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. PCA Plot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../17-project-save-load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Project Save/Load
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../18-igv-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. IGV Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19-command-line-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Command Line Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19a-ai-agent-mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19a. AI Agent / MCP (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../20-cell-type-composition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Cell-Type Composition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../21-expression-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Expression Distribution (Violin/Box)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../22-expression-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Expression Summary (Gene × Cell Type)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../23-tips-shortcuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. Tips &amp; Shortcuts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../24-faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="1a-use-cases-worked-examples">1a. Use Cases (Worked Examples)<a class="headerlink" href="#1a-use-cases-worked-examples" title="Permanent link">&para;</a></h1>
+<p>Each case starts from a research question and works through one analysis on the
+demo data: which data to use, the settings that matter and why, what the result
+shows, and the mistakes to avoid. The reference sections linked from each case
+list every option.</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Question</th>
+<th>Feature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="./#1a1-which-themes-are-in-a-long-go-list-go-term-clustering">1a.1</a></td>
+<td>Which themes are in a long GO list?</td>
+<td>GO term clustering</td>
+</tr>
+<tr>
+<td><a href="./#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app">1a.2</a></td>
+<td>What do my DE genes do, when no GO result came with them?</td>
+<td>GO/KEGG enrichment in the app</td>
+</tr>
+<tr>
+<td><a href="./#1a3-which-changes-hold-across-studies-and-species-meta-analysis">1a.3</a></td>
+<td>Which changes hold across studies and species?</td>
+<td>Meta-analysis, meta-signature enrichment</td>
+</tr>
+<tr>
+<td><a href="./#1a4-what-does-each-time-course-module-do-module-enrichment">1a.4</a></td>
+<td>What does each time-course module do?</td>
+<td>Module enrichment</td>
+</tr>
+<tr>
+<td><a href="./#1a5-which-expression-changes-have-chromatin-support-rna-atac">1a.5</a></td>
+<td>Which expression changes have chromatin support?</td>
+<td>RNA + ATAC integration</td>
+</tr>
+</tbody>
+</table>
+<h2 id="get-the-demo-data">Get the demo data<a class="headerlink" href="#get-the-demo-data" title="Permanent link">&para;</a></h2>
+<p>The demo data is a small dataset collection (1.4 MB) that you add to your
+database in one step. Your own datasets are not changed.</p>
+<p>Download: <a href="https://ibs-cmg-ngs.github.io/cmg-seqviewer/assets/seqviewer-demo-data.zip">seqviewer-demo-data.zip</a></p>
+<ol>
+<li>Download the zip. You do not need to unzip it.</li>
+<li>Open the Database Browser (<strong>File → 📚 Database → Browse Pre-loaded
+ Datasets...</strong>, <strong>Ctrl+B</strong>) and click <strong>📚 Sync Collection...</strong>.</li>
+<li>Click <strong>Choose Zip Files...</strong> and select the zip. The preview lists 10
+ datasets as <strong>New</strong>.</li>
+<li>Click <strong>Apply</strong> and confirm.</li>
+</ol>
+<p>Load a dataset by selecting its row and clicking <strong>📂 Load Selected
+Dataset(s)</strong> (Section 3.2). The demo datasets are tagged <code>demo</code>. To remove them
+later, type <code>demo</code> in the browser's <strong>Search</strong> box, select all rows and click
+<strong>🗑️ Delete Selected</strong> (Section 3.12).</p>
+<table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>What it is</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LPS 6h vs Ctrl DE</code>, <code>LPS 24h vs Ctrl DE</code>, <code>LPS 3d vs Ctrl DE</code></td>
+<td>Study 1: mouse bone marrow-derived macrophages, an LPS time course against one control group</td>
+<td>1a.3, 1a.5</td>
+</tr>
+<tr>
+<td><code>LPS 6h vs Ctrl GO+KEGG</code> (and 24h, 3d)</td>
+<td>Study 1: GO/KEGG results as a pipeline delivers them (gene sets <code>UP_BP</code>, <code>DOWN_BP</code>, <code>KEGG_UP</code>, <code>KEGG_DOWN</code>)</td>
+<td>1a.1</td>
+</tr>
+<tr>
+<td><code>LPS time course modules</code></td>
+<td>Study 1: co-expression modules of the time course (Multi-Group)</td>
+<td>1a.4</td>
+</tr>
+<tr>
+<td><code>LPS 24h vs Ctrl DA</code></td>
+<td>Study 1: ATAC-seq of the same samples at 24 h</td>
+<td>1a.5</td>
+</tr>
+<tr>
+<td><code>Peritoneal LPS 24h vs PBS DE</code></td>
+<td>Study 2: mouse peritoneal macrophages</td>
+<td>1a.3</td>
+</tr>
+<tr>
+<td><code>Human MDM LPS 24h vs Unstim DE</code></td>
+<td>Study 3: human monocyte-derived macrophages</td>
+<td>1a.2, 1a.3</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>The data is synthetic.</strong> The genes and GO terms are real, but the values
+are simulated: five gene programs (inflammation, interferon response, cell
+cycle, oxidative metabolism, tissue remodelling) respond to LPS with a
+different strength in each study. The results look like an LPS response on
+purpose; they are not findings. The numbers below are what the demo gives.</p>
+</blockquote>
+<h2 id="1a1-which-themes-are-in-a-long-go-list-go-term-clustering">1a.1 Which themes are in a long GO list? (GO term clustering)<a class="headerlink" href="#1a1-which-themes-are-in-a-long-go-list-go-term-clustering" title="Permanent link">&para;</a></h2>
+<p><strong>Question.</strong> The pipeline delivered GO results for <em>LPS 24h vs Ctrl</em>. The UP
+list has dozens of significant terms, and many of them are about the same
+genes. Which distinct biological themes are in it?</p>
+<p><strong>Data.</strong> <code>LPS 24h vs Ctrl GO+KEGG</code>.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Load <code>LPS 24h vs Ctrl GO+KEGG</code>.</li>
+<li>In the Filter panel set <strong>FDR ≤ 0.05</strong> and <strong>Gene Set: UP_BP</strong>, then click
+ <strong>🔍 Apply Filter</strong>. The filtered tab has 49 terms. Cluster one gene set at a
+ time: up and down terms come from different gene lists, and clustering them
+ together mixes the two.</li>
+<li>Select <strong>Analysis → 🧬 Cluster GO Terms...</strong>, keep <strong>Cut by: Similarity
+ threshold</strong> at <strong>0.70</strong> and click <strong>▶ Run Clustering</strong>.</li>
+<li>Read the two lines above the tabs: <code>threshold 0.70 → 9 clusters, 23
+ singletons</code> and the <strong>Threshold sweep</strong>: <code>0.4: 8c/8s 0.5: 6c/12s 0.6: 8c/16s
+ 0.7: 9c/23s 0.8: 4c/40s</code>. Almost half of the terms are singletons at 0.7: the
+ terms of one theme share only part of their genes.</li>
+<li>Lower <strong>Similarity</strong> to <strong>0.40</strong>. The result updates at once, without a new
+ run: 8 clusters, 8 singletons. Check in the <strong>Clustered Terms</strong> tab that each
+ cluster is one theme.</li>
+<li>Click <strong>Apply</strong>. A <em>Clustered</em> tab opens with a <code>cluster_id</code> column.</li>
+<li>Select <strong>Visualization → 🧬 GO/KEGG Enrichment → 🔵 Cluster Dot Plot</strong> and
+ untick <strong>Include singletons (as size-1)</strong>.</li>
+</ol>
+<p><img alt="Cluster Dot Plot" src="../assets/01a-go-cluster-dot-plot%402x.png" />
+<em>The 49 UP_BP terms at similarity 0.4: one row per cluster, named by its
+lowest-FDR term; dot size = number of terms in the cluster.</em></p>
+<p><strong>How to read it</strong></p>
+<ul>
+<li>Six clusters are distinct LPS programs: TLR / NF-κB signalling (C004, 7
+ terms), response to LPS (C006, 8), the antiviral (type I interferon)
+ response (C010, 7), type II interferon and antigen presentation (C011, 5),
+ extracellular matrix (C002, 4) and cell migration (C001, 6).</li>
+<li>Two clusters, C012 and C013, are pairs of broad terms (<em>innate immune
+ response</em> with <em>immune response</em>; <em>regulation of immune response</em> with
+ <em>immune system process</em>). They are parents of the programs above, not extra
+ findings.</li>
+<li>The 8 singletons share few genes with any other term (<em>response to
+ wounding</em>, <em>apoptotic process</em> …). They can be real, but they are not a theme.</li>
+<li>A row is labelled with the cluster's lowest-FDR term. Name the theme from all
+ of its members (<strong>Cluster Detail</strong> tab), not from the label alone: C010 is
+ labelled <em>negative regulation of viral process</em> but holds the whole antiviral
+ response.</li>
+<li>Cluster numbers are labels, not ranks, and can have gaps after you change
+ the threshold.</li>
+</ul>
+<p><strong>Choosing the threshold</strong></p>
+<ul>
+<li>Start at 0.7 and read the sweep. Many singletons at 0.7 (here 23 of 49) mean
+ the themes are looser than that. Go down in steps of 0.1 and stop while each
+ cluster still describes one theme.</li>
+<li>Read clusters and singletons together. The number of clusters does not
+ change steadily (0.4 gives 8, 0.5 gives 6), because a cluster that drops
+ below <strong>Min Terms</strong> becomes singletons.</li>
+<li>Too low merges different themes: at 0.1 the two interferon clusters become
+ one cluster of 16 terms, and unrelated terms (<em>response to hypoxia</em>,
+ <em>response to wounding</em>) are pulled into clusters.</li>
+<li>For a summary with a fixed number of rows, use <strong>Cut by: Number of clusters
+ (k)</strong> instead (Section 5.4).</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Clustering UP, DOWN and KEGG terms together.</li>
+<li>Filtering very strictly first (e.g. FDR &lt; 1e-5) when the result is small. Few
+ terms are left, and clustering is what removes the redundancy anyway.</li>
+<li>Reporting the label term as if it were the whole theme.</li>
+</ul>
+<p>Reference: <a href="../05-go-kegg-analysis/#54-go-term-clustering">5.4 GO Term Clustering</a>,
+<a href="../05-go-kegg-analysis/#55-gokegg-visualization">5.5 Visualization</a>.</p>
+<h2 id="1a2-what-do-my-de-genes-do-go-enrichment-in-the-app">1a.2 What do my DE genes do? (GO enrichment in the app)<a class="headerlink" href="#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app" title="Permanent link">&para;</a></h2>
+<p><strong>Question.</strong> A collaborator sent a DE table of human monocyte-derived
+macrophages (LPS 24 h vs unstimulated) without any GO results. What are the up-
+and down-regulated genes doing?</p>
+<p><strong>Data.</strong> <code>Human MDM LPS 24h vs Unstim DE</code> (<em>Homo sapiens</em>, Ensembl <code>ENSG…</code>
+IDs).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Load the dataset and select <strong>Analysis → 🧬 GO/KEGG Enrichment Analysis...</strong>.</li>
+<li>On the <strong>Current DE Dataset</strong> tab keep <strong>|log2FC| ≥ 1.00</strong> and
+ <strong>adj_pvalue ≤ 0.05</strong>, and set <strong>Direction: UP + DOWN + TOTAL</strong>. The up and
+ down genes are then tested separately as well as together, so a strong up
+ response does not hide the down response.</li>
+<li><strong>Species</strong> already shows <strong>Human</strong>: it follows the dataset's Organism, or
+ its Ensembl IDs.</li>
+<li>Set <strong>Engine Mode: Local (GOATOOLS)</strong> and leave <strong>Background</strong> <em>Not set</em>.
+ The local engine tests the DE genes against every gene in the DE table, that
+ is, the genes this experiment measured. The online engine (Enrichr) tests
+ them against Enrichr's whole gene list instead.</li>
+<li>Click <strong>Run Analysis</strong>. The first local run downloads the GO annotation
+ files from NCBI once, which can take several minutes. After that the engine
+ works offline (Section 6.4).</li>
+<li>The result opens as <strong>Enrichment: Human MDM LPS 24h vs Unstim DE</strong>. In the
+ Filter panel choose <strong>Ontology: BP</strong> and <strong>Gene Set: UP</strong>, apply, then select
+ <strong>Visualization → 🧬 GO/KEGG Enrichment → ⚫ Dot Plot</strong>.</li>
+</ol>
+<p><img alt="Enrichment settings" src="../assets/01a-enrichment-settings%402x.png" />
+<em>Settings for 1a.2. The orange line notes that KEGG is analysed online only, so
+the local engine skips it.</em></p>
+<p><img alt="Enrichment dot plot" src="../assets/01a-enrichment-dot-plot%402x.png" />
+<em>UP · BP, top 20 terms by FDR.</em></p>
+<p><strong>How to read it</strong></p>
+<ul>
+<li>UP · BP has 445 terms with FDR &lt; 0.05, DOWN · BP 21 (<em>electron transport
+ chain</em>, <em>aerobic respiration</em>), UP · MF 13 (<em>cytokine receptor binding</em>,
+ <em>chemokine activity</em>).</li>
+<li>The top 20 are all broad terms (<em>immune system process</em>, <em>defense
+ response</em>, <em>response to other organism</em> …). A broad term contains the genes of
+ all its child terms, so it collects the most hits and gets the smallest
+ p-value. The specific terms are further down the list. To find them, cluster
+ the result (1a.1), which groups each broad term with its specific relatives.
+ The dot plot always shows the top terms by FDR; <strong>Sort by</strong> only changes
+ their order.</li>
+<li>The colour is -log10(FDR), scaled from the weakest to the strongest term
+ shown: the reddest dots are the most significant. To compare two dot plots,
+ untick <strong>Auto range</strong> and give both the same range.</li>
+<li>A short DOWN list means fewer genes went down, not that nothing happened.</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Comparing p-values between engines. Online, local and prerank runs use
+ different statistics and backgrounds, so compare which themes come up, not the
+ numbers (Section 6.1).</li>
+<li>Using the online engine on a tissue-specific DE list. Against Enrichr's
+ whole gene list, terms of genes that the cell type simply expresses can look
+ enriched; the DE table as background avoids that.</li>
+<li>Expecting KEGG offline. KEGG runs online only; mouse GO always runs locally
+ (there is no online mouse GO library).</li>
+<li>Pasting a gene list without a background file. The population is then every
+ annotated gene of the organism; load a file of the genes your experiment
+ measured (Section 6.3).</li>
+</ul>
+<p>Reference: <a href="../06-go-enrichment-analysis/#61-end-to-end-workflow-example">6.1 End-to-end workflow</a>,
+<a href="../06-go-enrichment-analysis/#63-engine-modes-summary">6.3 Engine modes</a>,
+<a href="../06-go-enrichment-analysis/#64-cache-reproducibility">6.4 Cache &amp; reproducibility</a>.</p>
+<h2 id="1a3-which-changes-hold-across-studies-and-species-meta-analysis">1a.3 Which changes hold across studies and species? (Meta-analysis)<a class="headerlink" href="#1a3-which-changes-hold-across-studies-and-species-meta-analysis" title="Permanent link">&para;</a></h2>
+<p><strong>Question.</strong> Three labs stimulated macrophages with LPS for 24 hours: mouse
+bone marrow-derived, mouse peritoneal and human monocyte-derived macrophages.
+Which gene changes are reproducible, and which depend on the study?</p>
+<p><strong>Data.</strong> One comparison per independent study: <code>LPS 24h vs Ctrl DE</code> (Study
+1), <code>Peritoneal LPS 24h vs PBS DE</code> (Study 2) and <code>Human MDM LPS 24h vs Unstim
+DE</code> (Study 3). Do not add <em>LPS 6h</em> or <em>LPS 3d vs Ctrl</em>: they share their
+control samples with <em>LPS 24h vs Ctrl</em>, so the three comparisons are one
+experiment (Section 11.7).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Load the three datasets and select <strong>Analysis → 🧮 Meta-analysis (across
+ experiments)...</strong>.</li>
+<li>Keep <strong>Level: Genes (DE datasets)</strong> and tick the three datasets. The dialog
+ confirms <code>✓ 3 experiments … (from their experiment IDs)</code>. If you also tick
+ <em>LPS 6h vs Ctrl DE</em>, the dialog notes that two comparisons share an
+ experiment ID, and only the one chosen under <strong>Representative comparison per
+ experiment</strong> is combined.</li>
+<li>Keep <strong>List genes with |log2FC| ≥ 0</strong> and <strong>… and padj ≤ 1</strong> (the
+ defaults), so every gene is listed. The meta statistics and their FDR always
+ use every measured gene, whatever these cutoffs: raising them only shortens
+ the list. With 1 and 0.05, for example, 331 of the 4000 genes are listed, and
+ a notice says that 56 significant genes are left out. Those change by about
+ 0.8 log2FC in every study, so no single study calls them.</li>
+<li>Tick <strong>Cross-species harmonization (→ human orthologs)</strong>. The mouse genes
+ are mapped to their human orthologs, so mouse <em>Traf1</em> and human <em>TRAF1</em> become
+ one row.</li>
+<li>Click <strong>Run Meta-analysis</strong>. The sheet <strong>Meta-analysis: Genes (3 datasets)</strong>
+ opens.</li>
+<li>With the sheet active, select <strong>Visualization → 🧩 Cross-Dataset Comparison
+ → 🌋 Meta Volcano Plot (Meta-analysis sheet)</strong>.</li>
+</ol>
+<p><img alt="Meta-analysis dialog" src="../assets/01a-meta-analysis-dialog%402x.png" />
+<em>Three independent studies, every gene listed, mouse genes mapped to human.</em></p>
+<p><img alt="Meta Volcano" src="../assets/01a-meta-volcano%402x.png" />
+<em>Pooled log2FC (random effects) against the Stouffer FDR. Red and blue: the
+same direction in all studies; orange: significant but in different directions.</em></p>
+<p><strong>How to read it</strong></p>
+<ul>
+<li>327 genes have <code>meta_fdr_stouffer</code> &lt; 0.05, and 305 of them are <code>concordant</code>
+ (the same direction in all three studies). The strongest are inflammatory and
+ interferon genes (TRAF1, TRIM21, IL1RN, PSMB9, CMPK2, IL6, STAT1).</li>
+<li>Stouffer takes the direction into account; Fisher does not. In the demo the
+ tissue-remodelling genes go up in both mouse studies and down in the human
+ one. Only 3 of these 41 genes pass Stouffer, but 23 pass Fisher
+ (<code>meta_fdr_fisher</code>). A gene that is significant by Fisher but not by Stouffer
+ changes in different directions: a study-specific response, not a shared one.</li>
+<li>Look at the heterogeneity. The cell-cycle genes go down strongly in the bone
+ marrow-derived macrophages, weakly in the peritoneal ones and hardly at all in
+ the human cells. 22 of 43 pass Stouffer, but only 3 pass the random-effects
+ FDR (<code>meta_fdr_re</code>). Their median <code>meta_i2</code> is 66 %, and for most of them
+ <code>meta_loo_dataset</code> names <em>LPS 24h vs Ctrl DE</em>: one study drives the signal.
+ Report such genes as strong in one study and weaker elsewhere, not as a shared
+ response.</li>
+<li>See it for one gene: select the MKI67 row and choose <strong>Visualization → 🧩
+ Cross-Dataset Comparison → 🌲 Forest Plot of a Gene (Meta-analysis sheet)</strong>.
+ MKI67 goes down by 3.7 log2FC in <em>LPS 24h vs Ctrl DE</em>, barely in the
+ peritoneal study and slightly up in the human one. Its Stouffer FDR is 0.0002,
+ but the pooled interval crosses 0 (random-effects FDR 0.96). STAT1, in
+ contrast, goes up in all three studies.</li>
+<li><code>meta_found_in</code> 2/3 means that one study did not measure the gene, or that
+ the gene has no 1:1 human ortholog (637 of the 4000 genes here).</li>
+</ul>
+<p><img alt="Forest plot of MKI67" src="../assets/01a-meta-forest%402x.png" />
+<em>MKI67: strong in one study, weak or opposite in the others. The pooled
+interval (red diamond) crosses 0.</em></p>
+<p><strong>What do the shared genes do? (meta-signature enrichment)</strong></p>
+<ol>
+<li>With the meta sheet active, select <strong>Analysis → 🧬 GO/KEGG Enrichment
+ Analysis...</strong> and switch to the <strong>Meta-analysis: Genes</strong> tab. Keep the meta
+ FDR at 0.05, tick <strong>Only meta_direction concordant rows (recommended)</strong> and
+ keep <strong>Direction: UP + DOWN + TOTAL</strong>. Species switches to Human, because the
+ sheet now holds human genes.</li>
+<li>Set <strong>Engine Mode: Local (GOATOOLS)</strong> and click <strong>Run Analysis</strong>. The result
+ opens as <strong>Enrichment: Meta Comparison</strong>.</li>
+</ol>
+<p>Filter the result on Gene Set. The 177 shared up genes (<code>UP</code>) give 488 BP
+terms with FDR &lt; 0.05, led by the antiviral and defence response (<em>response to
+virus</em>, <em>defense response</em>). The 128 shared down genes (<code>DOWN</code>) give 82, led by
+respiration (<em>aerobic electron transport chain</em>); cell-cycle terms come at
+rank 53, a weaker shared signal because the human study lacks that response.
+In <code>TOTAL</code> (all 305 genes together) the up genes outnumber them and cell cycle
+falls to rank 259, which is why the directions are run separately. Without a
+background file, the population is every annotated human gene; the dialog
+warns about this.</p>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Combining comparisons that share a control, such as 6h, 24h and 3d against
+ the same Ctrl. Fill in Experiment IDs (Section 3.13) so the dialog can tell,
+ and use the time course's module or time-series result instead (1a.4).</li>
+<li>Combining two studies only. The heterogeneity cannot be estimated reliably,
+ so treat the result as preliminary; the dialog notes this.</li>
+<li>Reading <code>concordant</code> as significant. It only means the same sign in every
+ study.</li>
+<li>Reading a blank per-study cell as "not changed". It means the study did not
+ measure the gene (or the gene has no 1:1 human ortholog); every measured value
+ is shown, significant or not.</li>
+<li>Not saving the result. Press <strong>Ctrl+I</strong> on the sheet to save it with its
+ settings; <strong>Recompute from Recipe</strong> checks later that it still comes out the
+ same (Section 3.14).</li>
+</ul>
+<p>Reference: <a href="../11-dataset-comparison/#116-meta-volcano-plot">11.6 Meta Volcano Plot</a>,
+<a href="../11-dataset-comparison/#117-meta-analysis-across-experiments">11.7 Meta-analysis</a>,
+<a href="../06-go-enrichment-analysis/#62-meta-signature-enrichment-meta-analysis-genes">6.2 Meta-signature enrichment</a>.</p>
+<h2 id="1a4-what-does-each-time-course-module-do-module-enrichment">1a.4 What does each time-course module do? (Module enrichment)<a class="headerlink" href="#1a4-what-does-each-time-course-module-do-module-enrichment" title="Permanent link">&para;</a></h2>
+<p><strong>Question.</strong> Study 1 has LPS 6h, 24h and 3d against one control group. A
+co-expression analysis grouped the changing genes into modules. What does each
+module do?</p>
+<p><strong>Data.</strong> <code>LPS time course modules</code>: a Multi-Group result with <code>cluster_id</code> 1–5
+(0 = unassigned) and the sample columns of Ctrl, LPS 6h, 24h and 3d. A
+meta-analysis is the wrong tool here: the three comparisons share their
+control, so they are one experiment. The module result models all samples
+together.</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Load <code>LPS time course modules</code> and select <strong>Analysis → 🧬 GO/KEGG
+ Enrichment Analysis...</strong>. The dialog opens on the <strong>Multi-Group: Modules</strong>
+ tab, with Species Mouse.</li>
+<li>Choose <strong>Each module</strong>. The table lists each module's size, pattern and top
+ genes. Module 0 (unassigned, 15 genes) starts unticked.</li>
+<li>Keep <strong>Background: All genes in this dataset</strong>. Each module is then tested
+ against the genes of the other modules.</li>
+<li>Click <strong>Run Analysis</strong>. The result opens as <strong>Module Enrichment: LPS time
+ course modules</strong>, and the summary line gives the number of terms per module.</li>
+<li>In the Filter panel choose <strong>Gene Set: Module 2</strong> and <strong>Ontology: BP</strong>,
+ apply, then open the <strong>⚫ Dot Plot</strong>.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Genes</th>
+<th>Pattern</th>
+<th>Top genes</th>
+<th>Top BP term</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>44</td>
+<td>high in LPS_6h, low in Ctrl</td>
+<td>Cxcl5, Ccl7, Icam1</td>
+<td>regulation of cytokine production</td>
+</tr>
+<tr>
+<td>2</td>
+<td>44</td>
+<td>high in LPS_24h, low in Ctrl</td>
+<td>Cmpk2, Ddx60, Herc6</td>
+<td>defense response to virus</td>
+</tr>
+<tr>
+<td>3</td>
+<td>43</td>
+<td>high in Ctrl, low in LPS_24h</td>
+<td>Mki67, Bub1, Mcm2</td>
+<td>cell cycle process</td>
+</tr>
+<tr>
+<td>4</td>
+<td>44</td>
+<td>high in Ctrl, low in LPS_3d</td>
+<td>Uqcrc1, Cyc1, Ndufa2</td>
+<td>cellular respiration</td>
+</tr>
+<tr>
+<td>5</td>
+<td>41</td>
+<td>high in LPS_3d, low in Ctrl</td>
+<td>Loxl2, Tnc, Mrc1</td>
+<td>extracellular matrix organization</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Module enrichment" src="../assets/01a-module-enrichment%402x.png" />
+<em>Module 2 · BP: the antiviral response that peaks at 24 h.</em></p>
+<p><strong>How to read it</strong></p>
+<ul>
+<li>The modules follow the response over time: early inflammation (6 h), the
+ interferon response (24 h), a stop of the cell cycle (down at 24 h), less
+ respiration (down by 3 d) and matrix remodelling (3 d).</li>
+<li>The summary line reads <code>1: 387 of 2611 terms FDR ≤ 0.05; 2: 43 of 1108; 3:
+ 236 of 1154; 4: 120 of 439; 5: 185 of 2290</code>. Module 2 has the fewest terms,
+ but they are specific (<em>defense response to virus</em>, <em>response to virus</em>,
+ <em>antiviral innate immune response</em>).</li>
+<li>Because each module is tested against the other modules, the result shows
+ what sets a module apart. Terms common to all the genes that respond to LPS do
+ not stand out for any one module.</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Running a meta-analysis over 6h, 24h and 3d against the same control
+ (Section 11.7).</li>
+<li>Reading the unassigned module (<code>0</code> or <code>grey</code>) as a module.</li>
+<li>Missing KEGG: with this background the local engine is used, and KEGG runs
+ online only.</li>
+<li>Expecting depleted terms. Terms a module has fewer of than the background
+ (fold enrichment ≤ 1) are left out.</li>
+</ul>
+<p>Reference: <a href="../06-go-enrichment-analysis/#65-module-and-time-series-enrichment-multi-group-modules">6.5 Module and time-series enrichment</a>,
+<a href="../15-multi-group-heatmap/">15. Multi-Group Heatmap</a>.</p>
+<h2 id="1a5-which-expression-changes-have-chromatin-support-rna-atac">1a.5 Which expression changes have chromatin support? (RNA + ATAC)<a class="headerlink" href="#1a5-which-expression-changes-have-chromatin-support-rna-atac" title="Permanent link">&para;</a></h2>
+<p><strong>Question.</strong> Study 1 also has ATAC-seq at 24 h. Which genes change in
+expression and in the accessibility of nearby chromatin, in the same
+direction?</p>
+<p><strong>Data.</strong> <code>LPS 24h vs Ctrl DE</code> and <code>LPS 24h vs Ctrl DA</code> (the same comparison,
+peaks annotated with their nearest gene).</p>
+<p><strong>Steps</strong></p>
+<ol>
+<li>Load both datasets and select <strong>Analysis → 🔗 Integrate RNA + ATAC...</strong>.</li>
+<li>Choose <code>LPS 24h vs Ctrl DE</code> as the RNA dataset and <code>LPS 24h vs Ctrl DA</code> as
+ the ATAC dataset, keep <strong>Integration Method: Nearest Gene</strong> and click <strong>Open
+ Workbench…</strong>.</li>
+<li>Keep the cutoffs RNA padj ≤ 0.05, RNA |log2FC| ≥ 1, ATAC padj ≤ 0.05 and ATAC
+ |log2FC| ≥ 1. The Quadrant Plot and the counts under the cutoffs update as
+ you change them.</li>
+<li>Click <strong>Apply</strong>. A <em>Multi-Omics</em> tab opens with one row per gene and its
+ concordance category.</li>
+<li>To list the concordant genes, open the Filter panel's <strong>📊 Statistical</strong> tab,
+ choose <strong>Category: Concordant (up + down) (47)</strong> and click <strong>Apply Filter</strong>.</li>
+<li>Use the plots under <strong>Visualization → 🔗 RNA-ATAC Integration</strong>, and <strong>File →
+ Export Multi-Omics Results (Excel)...</strong> for one sheet per category.</li>
+</ol>
+<p><img alt="RNA + ATAC Workbench" src="../assets/01a-rna-atac-workbench%402x.png" />
+<em>Workbench for 1a.5. RNA log2FC against the mean ATAC log2FC of each gene's
+peaks.</em></p>
+<p><strong>How to read it</strong></p>
+<ul>
+<li>Concordant_Both_UP 27, Concordant_Both_DOWN 20, RNA_only 184, ATAC_only 64,
+ no discordant genes, and 3705 not significant.</li>
+<li>The concordant genes are the best candidates for regulation at the
+ chromatin level. In the demo, most of the up genes are interferon (10) and
+ inflammatory (6) genes; 6 of the 20 down genes are cell-cycle genes.</li>
+<li>RNA_only genes changed in expression, but no nearby peak changed. The cause
+ may be regulation after transcription, an element too far away to be assigned
+ to the gene, or chromatin that was already open.</li>
+<li>The plot can only show genes with at least one peak. That is why its legend
+ has 168 RNA_only genes, while the counts under the cutoffs have 184: the other
+ 16 have no peak at all.</li>
+<li>ATAC fold changes are often smaller than RNA ones, so ATAC |log2FC| ≥ 1 is
+ strict. Try 0.5 in the Workbench and watch the counts.</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Pairing different comparisons (RNA at 24 h with ATAC at 6 h) or different
+ samples.</li>
+<li>Forgetting that Nearest Gene assigns every peak to a gene, even a distant
+ one. <strong>Promoter Only</strong> (TSS window, default 2,000 bp) is stricter.</li>
+<li>Gene names that do not match. The ATAC <code>nearest_gene</code> must use the same
+ symbols as the RNA table (same species and annotation).</li>
+<li>Enriching the concordant genes without a background. Filter the sheet to
+ <em>Concordant, both up</em> (step 5) or use the export's <em>Concordant_UP</em> sheet,
+ paste the symbols into the enrichment dialog's <strong>Paste Gene List</strong> tab, and
+ load a background file with the genes of the RNA table.</li>
+</ul>
+<p>Reference: <a href="../14-multi-omics-integration/#143-step-by-step-workflow">14.3 Step-by-Step Workflow</a>,
+<a href="../14-multi-omics-integration/#146-concordance-categories">14.6 Concordance Categories</a>,
+<a href="../14-multi-omics-integration/#1410-typical-biological-interpretation">14.10 Typical Biological Interpretation</a>.</p>
+<hr />
+<p><strong>See also</strong>: <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a> · <a href="../05-go-kegg-analysis/">5. GO/KEGG Analysis</a> · <a href="../11-dataset-comparison/">11. Dataset Comparison</a></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "search.suggest", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/hidpi-images.js"></script>
+      
+    
+  </body>
+</html>
