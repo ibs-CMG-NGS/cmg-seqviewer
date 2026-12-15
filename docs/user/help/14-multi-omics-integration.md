@@ -73,7 +73,7 @@ To re-tune cutoffs later, open **Analysis → Integrate RNA + ATAC…** again �
 
 10. **ATAC padj ≤:** Adjusted p-value cutoff for ATAC-seq (default 0.05)
 
-11. **ATAC |log2FC| ≥:** Fold-change cutoff for ATAC-seq (default 0.5)
+11. **ATAC |log2FC| ≥:** Fold-change cutoff for ATAC-seq (default 1.0)
 
 A gene is “RNA-significant” if **both** thresholds are met.
  Likewise for ATAC.
@@ -182,11 +182,15 @@ Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:
 3. Keep the default concordance method and thresholds; run the integration.
 ![Concordance Heatmap](assets/14-multi-omics-concordance@2x.png)
 
-4. Inspect the **Integrated Result Columns** (per-gene direction, pooled
-   significance, concordance category) and the *Integrated Volcano* /
-   *Multi-Omics Heatmap* visualizations.
-5. Export the integrated table — the concordance categories (`BOTH`, `RNA_only`,
-   `ATAC_only`, `discordant`, ...) feed downstream filtering.
+4. Inspect the **Integrated Result Columns** (RNA and ATAC statistics, peak
+   count, concordance category) and the *Integrated Volcano* /
+   *Concordance Heatmap* visualizations.
+5. Export the integrated table — the concordance categories
+   (`Concordant_Both_UP`, `RNA_only`, `ATAC_only`, `Discordant_…`, ...) feed
+   downstream filtering.
+
+A worked example with the categories read on the demo data is
+[1a.5](01a-use-cases.md#1a5-which-expression-changes-have-chromatin-support-rna-atac).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)

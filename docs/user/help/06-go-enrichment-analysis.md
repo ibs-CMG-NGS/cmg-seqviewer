@@ -21,7 +21,8 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.
 
 A complete round trip from a DE result to a published dot plot. The names below
 (`LPS 24h vs Ctrl`, a mouse dataset) are from the demo data in the screenshots;
-use any DE dataset of your own.
+use any DE dataset of your own. A worked example with the results explained is
+[1a.2](01a-use-cases.md#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app).
 
 1. **Load the DE result** from the Database Browser (**Ctrl+B**) or with
  *File → Load Data...*.
@@ -58,9 +59,10 @@ use any DE dataset of your own.
 6. **Visualize with the existing tools** (the new dataset feeds the same pipeline
  as imported GO/KEGG results — identical standard columns and order):
  - *Visualization → GO/KEGG Dot Plot* (or the other GO menus)
- - Terms carry a plain `gene_set` value of `UP` / `DOWN` / `TOTAL` (ontology is
- a separate column) — the same values pipeline-imported Excel sheets use, so
- the direction/ontology filters work identically either way.
+ - Terms carry a plain `gene_set` value of `UP` / `DOWN` / `TOTAL`, with the
+ ontology in its own column: choose both in the Filter panel (**Gene Set**,
+ **Ontology**). Pipeline-imported results keep their sheet names as the gene
+ set (`UP_BP`, `KEGG_DOWN` …), so there the Gene Set alone picks one sheet.
 
 7. **Export** the result tab (Excel/CSV/Parquet) — the exported file includes the
  standard contract columns plus `_gene_set`.
@@ -83,7 +85,10 @@ use any DE dataset of your own.
  (`meta_z` or `−log10(Stouffer p) × sign(effect)`) → `gseapy.prerank` against cached
  GMT snapshots (works offline). Results preserve **NES / FWER** columns.
 5. The result registers as usual; metadata records `meta_combined_datasets` and
- `gsea_method`.
+ `gsea_method`. Up and down genes are tested together (Gene Set `TOTAL`).
+
+A worked example across three studies and two species is
+[1a.3](01a-use-cases.md#1a3-which-changes-hold-across-studies-and-species-meta-analysis).
 
 > **Name distinction (A7)**: *GSEA Lite (Wilcoxon)* in the Analysis menu is the
 > built-in rank-based GSEA on predefined in-app gene sets; *GSEA prerank (gseapy)*
@@ -184,6 +189,9 @@ sample group); a dataset without sample columns lists sizes only.
 
 Command line: `modules` and `enrichment --mode modules|significant`
 (Section 19); MCP: `list_modules`, `run_enrichment_modules` (Section 19a).
+
+A worked example on a time course is
+[1a.4](01a-use-cases.md#1a4-what-does-each-time-course-module-do-module-enrichment).
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)

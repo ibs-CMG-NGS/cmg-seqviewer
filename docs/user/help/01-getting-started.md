@@ -5,6 +5,7 @@
 All sections of this guide (numbers match the first/second-level headings; click any entry to open it):
 
 - [1. Getting Started](01-getting-started.md)
+- [1a. Use Cases (Worked Examples)](01a-use-cases.md)
 - [2. Loading Data](02-loading-data.md)
 - [3. Dataset Database](03-dataset-database.md)
 - [4. Data Filtering](04-data-filtering.md)
@@ -29,6 +30,10 @@ All sections of this guide (numbers match the first/second-level headings; click
 - [22. Expression Summary (Gene × Cell Type)](22-expression-summary.md)
 - [23. Tips & Shortcuts](23-tips-shortcuts.md)
 - [24. FAQ](24-faq.md)
+
+> **New here?** [1a. Use Cases](01a-use-cases.md) walks through five common
+> analyses (GO term clustering, GO enrichment, meta-analysis, module
+> enrichment, RNA + ATAC) on demo data you can load in one step.
 
 
 ## 1.1 Overview

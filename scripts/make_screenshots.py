@@ -10,9 +10,13 @@ at QT_SCALE_FACTOR=2 and saved as ``<name>@2x.png``. The help dialog and the hel
 website show ``@2x`` images at half their pixel size, so they stay sharp on
 high-DPI screens.
 
-The data is synthetic (a seeded mouse LPS time course built here), because the
-repository is public. The script never touches your database or settings: the
-app's data folder and QSettings point into a temporary folder, deleted at the end.
+The data is the synthetic demo of scripts/make_demo_data.py (the repository is
+public), the same data users download for the use cases in Help section 1a. The
+script never touches your database or settings: the app's data folder and
+QSettings point into a temporary folder, deleted at the end. The use-case shots
+run the app's own GO enrichment, which needs GO annotation files: they are kept
+in ``--annotation-cache`` (default ``~/.cache/cmg-seqviewer-shots``, not the
+app's own cache) and downloaded there on the first run (a few minutes).
 
 Run it on Linux (WSL is fine). The app uses the Fusion style on every OS, so the
 shots look as they do on Windows; when the Windows fonts are reachable
@@ -24,7 +28,6 @@ from __future__ import annotations
 
 import argparse
 import gc
-import hashlib
 import json
 import os
 import shutil
@@ -38,261 +41,14 @@ HELP_ASSETS = REPO / "docs" / "user" / "help" / "assets"
 README_IMAGES = REPO / "docs" / "images"
 WINDOWS_FONTS = Path("/mnt/c/Windows/Fonts")
 
-RNA_PROJECT = "2026-05-abc-mouse-rna"
-ATAC_PROJECT = "2026-05-abc-mouse-atac"
-COLLECTION = "Demo Lab Collection"
-TIMES = ["6h", "24h", "3d"]
+ANNOTATION_CACHE = Path.home() / ".cache" / "cmg-seqviewer-shots"
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from make_demo_data import RELEASE, TIMES, build_collection, build_demo  # noqa: E402
 
-# ── synthetic data ───────────────────────────────────────────────────────────
-GO_THEMES = {
-    # theme: (peak timepoint, direction, [(term_id, description, ontology)])
-    "inflammation": ("6h", "UP", [
-        ("GO:0006954", "inflammatory response", "BP"),
-        ("GO:0006955", "immune response", "BP"),
-        ("GO:0045087", "innate immune response", "BP"),
-        ("GO:0032496", "response to lipopolysaccharide", "BP"),
-        ("GO:0071222", "cellular response to lipopolysaccharide", "BP"),
-        ("GO:0019221", "cytokine-mediated signaling pathway", "BP"),
-        ("GO:0006935", "chemotaxis", "BP"),
-        ("GO:0030593", "neutrophil chemotaxis", "BP"),
-        ("GO:0050900", "leukocyte migration", "BP"),
-        ("mmu04060", "Cytokine-cytokine receptor interaction", "KEGG"),
-        ("mmu04668", "TNF signaling pathway", "KEGG"),
-        ("mmu04064", "NF-kappa B signaling pathway", "KEGG"),
-        ("mmu04620", "Toll-like receptor signaling pathway", "KEGG"),
-    ]),
-    "interferon": ("24h", "UP", [
-        ("GO:0051607", "defense response to virus", "BP"),
-        ("GO:0045071", "negative regulation of viral genome replication", "BP"),
-        ("GO:0035458", "cellular response to interferon-beta", "BP"),
-        ("GO:0071346", "cellular response to type II interferon", "BP"),
-        ("GO:0002250", "adaptive immune response", "BP"),
-        ("GO:0019882", "antigen processing and presentation", "BP"),
-    ]),
-    "cell_cycle": ("24h", "DOWN", [
-        ("GO:0007049", "cell cycle", "BP"),
-        ("GO:0051301", "cell division", "BP"),
-        ("GO:0007059", "chromosome segregation", "BP"),
-        ("GO:0006260", "DNA replication", "BP"),
-        ("GO:0006281", "DNA repair", "BP"),
-        ("mmu04110", "Cell cycle", "KEGG"),
-    ]),
-    "metabolism": ("3d", "DOWN", [
-        ("GO:0006119", "oxidative phosphorylation", "BP"),
-        ("GO:0006629", "lipid metabolic process", "BP"),
-        ("GO:0006631", "fatty acid metabolic process", "BP"),
-        ("GO:0006099", "tricarboxylic acid cycle", "BP"),
-        ("mmu00190", "Oxidative phosphorylation", "KEGG"),
-    ]),
-    "remodeling": ("3d", "UP", [
-        ("GO:0030198", "extracellular matrix organization", "BP"),
-        ("GO:0001525", "angiogenesis", "BP"),
-        ("GO:0016477", "cell migration", "BP"),
-        ("GO:0007155", "cell adhesion", "BP"),
-        ("GO:0042060", "wound healing", "BP"),
-        ("mmu04510", "Focal adhesion", "KEGG"),
-    ]),
-}
-TIME_WEIGHT = {  # how strongly each theme responds at each timepoint
-    "6h": {"inflammation": 1.0, "interferon": 0.5, "cell_cycle": 0.2, "metabolism": 0.1, "remodeling": 0.1},
-    "24h": {"inflammation": 0.6, "interferon": 1.0, "cell_cycle": 1.0, "metabolism": 0.5, "remodeling": 0.4},
-    "3d": {"inflammation": 0.2, "interferon": 0.4, "cell_cycle": 0.5, "metabolism": 1.0, "remodeling": 1.0},
-}
-
-
-def build_demo(root: Path) -> dict:
-    """Write two Import Folder project folders (RNA and ATAC) under ``root``."""
-    import numpy as np
-    import pandas as pd
-
-    rng = np.random.default_rng(20260514)
-    orth = pd.read_csv(REPO / "data" / "orthologs" / "ortholog_map.csv.gz")
-    mouse = (orth[orth["species"] == "mouse"]
-             .dropna(subset=["source_symbol", "source_ensembl"])
-             .drop_duplicates("source_symbol"))
-    mouse = mouse[~mouse["source_symbol"].str.startswith(("Gm", "Olfr", "Vmn", "Rik"))]
-    picked = mouse.sample(n=4000, random_state=7).reset_index(drop=True)
-    symbols = picked["source_symbol"].tolist()
-    ensembl = picked["source_ensembl"].tolist()
-    n = len(symbols)
-
-    themes = list(GO_THEMES)
-    theme_of = rng.choice(themes + ["none"] * 6, size=n)        # ~40% respond
-    theme_sign = {t: (1 if GO_THEMES[t][1] == "UP" else -1) for t in themes}
-    effect = np.where(theme_of == "none", 0.0, rng.gamma(2.2, 0.9, size=n))
-
-    def bh(p):
-        order = np.argsort(p)
-        ranked = p[order] * len(p) / (np.arange(len(p)) + 1)
-        out = np.minimum.accumulate(ranked[::-1])[::-1]
-        res = np.empty_like(out)
-        res[order] = np.clip(out, 0, 1)
-        return res
-
-    from scipy.stats import norm
-    base_mean = np.round(rng.lognormal(5.5, 1.6, size=n), 2)
-    de = {}
-    for t in TIMES:
-        weight = np.array([0.0 if th == "none" else TIME_WEIGHT[t][th] * theme_sign[th]
-                           for th in theme_of])
-        lfcse = np.clip(0.9 / np.sqrt(np.log1p(base_mean)), 0.08, 0.9)
-        log2fc = effect * weight + rng.normal(0, 0.35, size=n)
-        stat = log2fc / lfcse
-        p = np.clip(2 * norm.sf(np.abs(stat)), 1e-300, 1)
-        de[t] = pd.DataFrame({"gene_id": ensembl, "symbol": symbols,
-                              "base_mean": base_mean, "log2fc": np.round(log2fc, 4),
-                              "lfcse": np.round(lfcse, 4), "stat": np.round(stat, 4),
-                              "pvalue": p, "adj_pvalue": bh(p)})
-
-    rna = root / RNA_PROJECT
-    (rna / "datasets").mkdir(parents=True)
-    entries = []
-
-    def entry(alias, file, dtype, **extra):
-        meta = {"alias": alias, "original_filename": file, "dataset_type": dtype,
-                "organism": "Mus musculus", "cell_type": "Macrophage",
-                "tissue": "Bone marrow-derived", "project_name": RNA_PROJECT, **extra}
-        return meta
-
-    for t in TIMES:
-        file = f"LPS_{t}_vs_Ctrl_DE.parquet"
-        de[t].to_parquet(rna / "datasets" / file, index=False)
-        sig = int(((de[t]["adj_pvalue"] < 0.05) & (de[t]["log2fc"].abs() > 1)).sum())
-        entries.append(entry(f"LPS {t} vs Ctrl DE", file, "differential_expression",
-                             experiment_condition=f"LPS {t} vs Ctrl", timepoint=t,
-                             experiment_id=f"{RNA_PROJECT}/LPS", contrast_case=f"LPS_{t}",
-                             contrast_control="Ctrl", row_count=n, gene_count=n,
-                             significant_genes=sig))
-
-    # GO/KEGG results: genes of each theme that are significant at that timepoint
-    universe = 18000
-    for t in TIMES:
-        df = de[t]
-        sig = df[(df["adj_pvalue"] < 0.05) & (df["log2fc"].abs() > 1)]
-        rows = []
-        for theme, (_peak, direction, terms) in GO_THEMES.items():
-            want = (sig["log2fc"] > 0) if direction == "UP" else (sig["log2fc"] < 0)
-            pool = sig[want & (theme_of[sig.index] == theme)]["symbol"].tolist()
-            if len(pool) < 6:
-                continue
-            if len(pool) > 70:                    # term sizes like a typical DE gene set
-                pool = list(rng.choice(pool, size=70, replace=False))
-            strength = TIME_WEIGHT[t][theme]
-            core = list(rng.choice(pool, size=max(5, int(len(pool) * 0.6)), replace=False))
-            rest = [g for g in pool if g not in core]
-            for k, (term_id, desc, onto) in enumerate(terms):
-                extra = int(rng.integers(0, max(1, len(rest) // 4) + 1))
-                genes = core + list(rng.choice(rest, size=min(extra, len(rest)), replace=False))
-                bg = int(rng.integers(60, 600))
-                log10p = strength * rng.uniform(6, 18) - k * 0.4
-                if log10p < 1.4:
-                    continue
-                p = 10 ** -log10p
-                rows.append({"term_id": term_id, "description": desc, "ontology": onto,
-                             "gene_set": f"{direction}_{onto}",
-                             "direction": direction, "gene_count": len(genes),
-                             "gene_ratio": f"{len(genes)}/{len(sig)}",
-                             "bg_ratio": f"{bg}/{universe}", "pvalue": p,
-                             "gene_symbols": "/".join(genes)})
-        go = pd.DataFrame(rows).sort_values("pvalue").reset_index(drop=True)
-        go["fdr"] = np.clip(go["pvalue"] * len(go) / (np.arange(len(go)) + 1), 0, 1)
-        go["qvalue"] = go["fdr"] * 0.9
-        file = f"LPS_{t}_vs_Ctrl_GO.parquet"
-        go.to_parquet(rna / "datasets" / file, index=False)
-        entries.append(entry(f"LPS {t} vs Ctrl GO+KEGG", file, "go_analysis",
-                             experiment_condition=f"LPS {t} vs Ctrl", timepoint=t,
-                             experiment_id=f"{RNA_PROJECT}/LPS", contrast_case=f"LPS_{t}",
-                             contrast_control="Ctrl", row_count=len(go)))
-
-    # time-course modules (Multi-Group): normalized expression + LRT padj + module id
-    samples = [f"{c}_{r}" for c in ["Ctrl"] + [f"LPS_{t}" for t in TIMES] for r in (1, 2, 3)]
-    patterns = {1: [0, 3, 2, 1], 2: [0, 0.5, 2, 3], 3: [0, -1.5, -2.5, -2], 4: [0, 2.5, 0.5, 0]}
-    rows = []
-    module_genes = []
-    for module, shape in patterns.items():
-        for _ in range(45):
-            module_genes.append((module, shape))
-    for _ in range(12):
-        module_genes.append((0, [0, 0.3, -0.2, 0.1]))
-    chosen = rng.choice(n, size=len(module_genes), replace=False)
-    for (module, shape), gi in zip(module_genes, chosen):
-        base = rng.uniform(4, 10)
-        values = []
-        for level in shape:
-            values += list(base + level * rng.uniform(0.7, 1.2) + rng.normal(0, 0.25, 3))
-        rows.append([ensembl[gi], symbols[gi], *np.round(values, 3),
-                     float(10 ** -rng.uniform(3, 20)) if module else 0.2, module])
-    mg = pd.DataFrame(rows, columns=["gene_id", "gene_symbol", *samples, "padj", "cluster_id"])
-    mg.to_parquet(rna / "datasets" / "LPS_time_course_modules.parquet", index=False)
-    entries.append(entry("LPS time course modules", "LPS_time_course_modules.parquet",
-                         "multi_group", experiment_condition="Ctrl / 6h / 24h / 3d",
-                         experiment_id=f"{RNA_PROJECT}/LPS", row_count=len(mg)))
-    (rna / "seqviewer_manifest.json").write_text(
-        json.dumps({"datasets": entries}, indent=2), encoding="utf-8")
-
-    # ATAC differential accessibility at 24h, following the RNA response
-    atac = root / ATAC_PROJECT
-    (atac / "datasets").mkdir(parents=True)
-    m = 9000
-    gene_idx = rng.integers(0, n, size=m)
-    categories = ["Promoter (<=1kb)", "Promoter (1-2kb)", "5' UTR", "Exon", "Intron",
-                  "3' UTR", "Downstream (<=300bp)", "Distal Intergenic"]
-    share = [0.24, 0.06, 0.02, 0.05, 0.31, 0.02, 0.01, 0.29]
-    annotation = rng.choice(categories, size=m, p=share)
-    dist = np.where(np.char.startswith(annotation.astype(str), "Promoter"),
-                    rng.integers(-2000, 2000, size=m), rng.integers(-80000, 80000, size=m))
-    rna_lfc = de["24h"]["log2fc"].to_numpy()[gene_idx]
-    linked = rng.random(m) < np.where(np.char.startswith(annotation.astype(str), "Promoter"), 0.7, 0.3)
-    lfc = np.where(linked, 0.8 * rna_lfc, 0) + rng.normal(0, 0.45, size=m)
-    se = rng.uniform(0.12, 0.4, size=m)
-    p = np.clip(2 * norm.sf(np.abs(lfc / se)), 1e-300, 1)
-    chrom = rng.choice([f"chr{i}" for i in range(1, 20)] + ["chrX"], size=m)
-    start = rng.integers(3_000_000, 150_000_000, size=m)
-    da = pd.DataFrame({"peak_id": [f"Peak_{i + 1:05d}" for i in range(m)], "chromosome": chrom,
-                       "peak_start": start, "peak_end": start + rng.integers(200, 1500, size=m),
-                       "base_mean": np.round(rng.lognormal(4.5, 1.0, size=m), 2),
-                       "log2fc": np.round(lfc, 4), "lfcse": np.round(se, 4), "pvalue": p,
-                       "adj_pvalue": bh(p), "nearest_gene": [symbols[i] for i in gene_idx],
-                       "annotation": annotation, "distance_to_tss": dist})
-    da.to_parquet(atac / "datasets" / "LPS_24h_vs_Ctrl_DA.parquet", index=False)
-    (atac / "seqviewer_manifest.json").write_text(json.dumps({"datasets": [{
-        "alias": "LPS 24h vs Ctrl DA", "original_filename": "LPS_24h_vs_Ctrl_DA.parquet",
-        "dataset_type": "differential_accessibility", "organism": "Mus musculus",
-        "cell_type": "Macrophage", "project_name": ATAC_PROJECT,
-        "experiment_condition": "LPS 24h vs Ctrl", "timepoint": "24h",
-        "experiment_id": f"{ATAC_PROJECT}/LPS", "contrast_case": "LPS_24h",
-        "contrast_control": "Ctrl", "row_count": m}]}, indent=2), encoding="utf-8")
-    return {"rna": rna, "atac": atac, "de": de}
-
-
-def build_collection(projects: dict, out: Path, release: str) -> Path:
-    """A collection copy (collection.json + projects/<id>/) of the demo projects."""
-    if out.exists():
-        shutil.rmtree(out)
-    index = {"collection": COLLECTION, "release": release,
-             "generated": f"{release}T09:00:00", "projects": [], "retired": []}
-    for pid, src in ((RNA_PROJECT, projects["rna"]), (ATAC_PROJECT, projects["atac"])):
-        dst = out / "projects" / pid
-        shutil.copytree(src, dst)
-        manifest = json.loads((dst / "seqviewer_manifest.json").read_text(encoding="utf-8"))
-        datasets = []
-        for item in manifest["datasets"]:
-            item.setdefault("dataset_id", _uuid(pid, item["original_filename"]))
-            item["file_path"] = item["original_filename"]
-            data = (dst / "datasets" / item["file_path"]).read_bytes()
-            datasets.append({"dataset_id": item["dataset_id"], "file_path": item["file_path"],
-                             "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
-        (dst / "seqviewer_manifest.json").write_text(json.dumps(manifest, indent=2),
-                                                     encoding="utf-8")
-        index["projects"].append({"id": pid, "folder": f"projects/{pid}", "datasets": datasets})
-    (out / "collection.json").write_text(json.dumps(index, indent=2), encoding="utf-8")
-    return out
-
-
-def _uuid(project: str, file: str) -> str:
-    import uuid
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"demo-collection/{project}/{file}"))
+HUMAN = "Human MDM LPS 24h vs Unstim DE"
+PERITONEAL = "Peritoneal LPS 24h vs PBS DE"
+THREE_STUDIES = ["LPS 24h vs Ctrl DE", PERITONEAL, HUMAN]
 
 
 # ── Qt helpers ───────────────────────────────────────────────────────────────
@@ -323,7 +79,7 @@ class Shots:
         from services.collection_sync import CollectionCopy, apply, preview
 
         self.projects = build_demo(work / "demo")
-        self.release1 = build_collection(self.projects, work / "collection-r1", "2026-05-20")
+        self.release1 = build_collection(self.projects, work / "collection-r1", RELEASE)
         self.db = DatabaseManager()                       # the app's (temporary) data folder
         with CollectionCopy([self.release1]) as copy:
             apply(self.db, copy, preview(self.db, copy))
@@ -397,7 +153,7 @@ class Shots:
                                      "experiment_condition": "LPS 12h vs Ctrl",
                                      "timepoint": "12h", "contrast_case": "LPS_12h"})
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        release2 = build_collection(self.projects, self.work / "collection-r2", "2026-06-03")
+        release2 = build_collection(self.projects, self.work / "collection-r2", "2027-01-15")
         edited = self.db.get_metadata(self.ids["LPS 24h vs Ctrl DE"])
         edited.experiment_condition = "LPS 24h vs Ctrl (batch 2)"
         self.db._save_metadata()
@@ -407,7 +163,7 @@ class Shots:
         dlg.show()
         dlg.load_copy([release2])
         # the real path is a temporary folder; show what a downloaded copy looks like
-        dlg.source_label.setText(r"C:\Users\me\Downloads\demo-lab-collection-20260603T090000Z-1-001.zip")
+        dlg.source_label.setText(r"C:\Users\me\Downloads\seqviewer-demo-data-2027-01-15.zip")
         save(dlg, self.app, "03-sync-collection", self.help)
         dlg.close()
 
@@ -416,8 +172,9 @@ class Shots:
         settle(self.app)
         dlg.resize(*size)                 # after show: showEvent restores a remembered size
         settle(self.app, 0.3)
-        if hasattr(dlg, "_update_plot"):
-            dlg._update_plot()            # lay the figure out again at the final size
+        redraw = getattr(dlg, "_update_plot", None) or getattr(dlg, "_refresh", None)
+        if redraw:
+            redraw()                      # lay the figure out again at the final size
         settle(self.app, 0.6)
         save(dlg, self.app, name, folder)
         dlg.close()
@@ -487,6 +244,164 @@ class Shots:
         dlg.top_n_spin.setValue(60)              # few enough rows for readable gene labels
         self.plot_dialog(dlg, "15-multi-group-heatmap", self.help, (1240, 720))
 
+    # help 1a — the use cases. These shots run the analyses the text describes and
+    # print what they found, so the text can be checked against the same data.
+    def load_studies(self):
+        win = self.main_window()
+        if HUMAN not in win.presenter.datasets:
+            win._on_database_datasets_selected([self.ids[a] for a in (PERITONEAL, HUMAN)])
+            settle(self.app, 0.5)
+        return win
+
+    def wait(self, worker, seconds=1800):
+        end = time.time() + seconds
+        while worker is not None and worker.isRunning() and time.time() < end:
+            settle(self.app, 0.2)
+        settle(self.app, 0.5)
+
+    def enrich(self, dlg):
+        """Run Analysis in the enrichment dialog; return the registered result."""
+        before = set(self.main.presenter.datasets)
+        dlg._on_run_clicked()
+        self.wait(dlg._worker)
+        print("    " + dlg.summary_label.text().replace("\n", " | "))
+        new = [n for n in self.main.presenter.datasets if n not in before]
+        assert new, "the enrichment registered no result"
+        return self.main.presenter.datasets[new[-1]]
+
+    @staticmethod
+    def top_terms(ds, by, n=5):
+        df = ds.dataframe
+        for key, g in df.groupby(by):
+            g = g.sort_values("fdr")
+            print(f"      {key}: {int((g['fdr'] < 0.05).sum())} terms FDR<0.05 — "
+                  + "; ".join(g["description"].head(n)))
+
+    @staticmethod
+    def subset(ds, **where):
+        """What the GO Filter panel gives (Ontology, Gene Set): matching terms only."""
+        import copy
+        df = ds.dataframe
+        for column, value in where.items():
+            df = df[df[column] == value]
+        part = copy.copy(ds)
+        part.dataframe = df.reset_index(drop=True)
+        part.name = f"{ds.name} ({', '.join(where.values())})"
+        return part
+
+    def shot_uc_clustering(self):
+        """1a.1: the UP_BP terms (what the Filter panel gives with FDR ≤ 0.05 and Gene
+        Set UP_BP) at the default similarity, then a broader cut."""
+        from gui.go_clustering_dialog import GOClusteringDialog
+        from gui.go_network_dialog import GONetworkDialog
+        go = self.dataset("LPS 24h vs Ctrl GO+KEGG")
+        df = go.dataframe
+        go.dataframe = df[(df["gene_set"] == "UP_BP") & (df["fdr"] <= 0.05)].reset_index(drop=True)
+        print(f"    {len(df)} terms; UP_BP with FDR <= 0.05: {len(go.dataframe)}")
+        dlg = GOClusteringDialog(go)
+        dlg.show()
+        settle(self.app)
+        dlg._run_clustering()
+        self.wait(dlg.worker, 60)
+        print("    " + dlg.results_label.text())
+        print("    " + dlg.sweep_label.text())
+        dlg.similarity_spin.setValue(0.4)
+        settle(self.app, 0.5)
+        print("    " + dlg.results_label.text())
+        clustered = self.dataset("LPS 24h vs Ctrl GO+KEGG")
+        clustered.dataframe = dlg._build_clean_result_df()
+        clustered.name = "LPS 24h vs Ctrl GO+KEGG (Clustered)"
+        for cid, members in clustered.dataframe.groupby("cluster_id"):
+            print(f"      {cid} ({len(members)}): "
+                  + "; ".join(members.sort_values("fdr")["description"].head(3)))
+        dlg.close()
+        plot = GONetworkDialog(clustered)
+        plot._include_singletons_check.setChecked(False)     # the summary: clusters only
+        self.plot_dialog(plot, "01a-go-cluster-dot-plot", self.help, (1180, 640))
+
+    def shot_uc_enrichment(self):
+        """1a.2: GO enrichment of a DE table that came without GO results."""
+        from gui.enrichment_analysis_dialog import EnrichmentAnalysisDialog
+        from gui.go_dot_plot_dialog import GODotPlotDialog
+        from models.enrichment_models import DIRECTION_ALL
+        win = self.load_studies()
+        dlg = EnrichmentAnalysisDialog(win)
+        dlg.source_tabs.setCurrentIndex(0)
+        dlg.dataset_combo.setCurrentIndex(dlg.dataset_combo.findData(HUMAN))
+        assert dlg._species() == "human"
+        dlg.engine_combo.setCurrentIndex(dlg.engine_combo.findData("local"))
+        dlg.direction_combo.setCurrentIndex(dlg.direction_combo.findData(DIRECTION_ALL))
+        dlg.show()
+        settle(self.app)
+        dlg.resize(860, 640)
+        save(dlg, self.app, "01a-enrichment-settings", self.help)
+        result = self.enrich(dlg)
+        dlg.close()
+        self.top_terms(result, ["gene_set", "ontology"])
+        self.plot_dialog(GODotPlotDialog(self.subset(result, gene_set="UP", ontology="BP")),
+                         "01a-enrichment-dot-plot", self.help, (1100, 660))
+
+    def shot_uc_meta(self):
+        """1a.3: meta-analysis of three independent studies, two species."""
+        from gui.enrichment_analysis_dialog import EnrichmentAnalysisDialog
+        from gui.meta_analysis_dialog import MetaAnalysisDialog
+        from gui.meta_volcano_dialog import MetaVolcanoDialog
+        win = self.load_studies()
+        dlg = MetaAnalysisDialog(win.presenter.datasets, win)
+        dlg.set_checked(THREE_STUDIES)
+        dlg.cross_species_check.setChecked(True)
+        # every measured gene enters the table (1a.3): FDR over all genes, and the
+        # per-study columns are filled in for each gene
+        dlg.log2fc_spin.setValue(0.0)
+        dlg.padj_spin.setValue(1.0)
+        dlg.show()
+        settle(self.app)
+        dlg.resize(700, 700)
+        save(dlg, self.app, "01a-meta-analysis-dialog", self.help)
+        params = dlg.params()
+        dlg.close()
+        win._run_meta_analysis(THREE_STUDIES, params)
+        settle(self.app, 0.5)
+        df = win.data_tabs.currentWidget().model().dataframe()
+        sig = df[df["meta_fdr_stouffer"] < 0.05]
+        print(f"    {win.data_tabs.tabText(win.data_tabs.currentIndex())}: {len(df)} genes, "
+              f"{len(sig)} with Stouffer FDR < 0.05, "
+              f"{int((sig['meta_direction'] == 'concordant').sum())} of them concordant")
+        self.plot_dialog(MetaVolcanoDialog(df, win), "01a-meta-volcano", self.help, (1000, 700))
+        # meta-signature enrichment (concordant genes), as the text suggests
+        dlg = EnrichmentAnalysisDialog(win)
+        dlg.source_tabs.setCurrentIndex(2)                 # Meta-analysis: Genes
+        assert dlg._species() == "human"
+        dlg.meta_concordant_check.setChecked(True)
+        dlg.engine_combo.setCurrentIndex(dlg.engine_combo.findData("local"))
+        result = self.enrich(dlg)
+        dlg.close()
+        self.top_terms(result, ["gene_set", "ontology"])
+
+    def shot_uc_modules(self):
+        """1a.4: one enrichment per time-course module."""
+        from gui.enrichment_analysis_dialog import MULTI_GROUP_TAB, EnrichmentAnalysisDialog
+        from gui.go_dot_plot_dialog import GODotPlotDialog
+        win = self.main_window()
+        dlg = EnrichmentAnalysisDialog(win)
+        dlg.source_tabs.setCurrentIndex(MULTI_GROUP_TAB)
+        dlg.mg_combo.setCurrentIndex(dlg.mg_combo.findText("LPS time course modules"))
+        assert dlg._species() == "mouse"
+        result = self.enrich(dlg)
+        dlg.close()
+        print("    gene sets:", sorted(result.dataframe["gene_set"].unique()))
+        self.top_terms(result, ["module", "ontology"])
+        self.plot_dialog(GODotPlotDialog(self.subset(result, module="2", ontology="BP")),
+                         "01a-module-enrichment", self.help, (1100, 600))
+
+    def shot_uc_rna_atac(self):
+        """1a.5: RNA + ATAC at 24h in the Integration Workbench."""
+        from gui.multi_omics_workbench_dialog import MultiOmicsWorkbenchDialog
+        dlg = MultiOmicsWorkbenchDialog(rna_dataset=self.dataset("LPS 24h vs Ctrl DE"),
+                                        atac_dataset=self.dataset("LPS 24h vs Ctrl DA"))
+        self.plot_dialog(dlg, "01a-rna-atac-workbench", self.help, (1240, 740))
+        print("    workbench:", dlg.status_label.text())
+
     # README
     def shot_readme_plots(self):
         from gui.venn_dialog import VennDiagramDialog
@@ -508,18 +423,25 @@ SHOTS = {
     "enrichment": "shot_enrichment",
     "atac-multi-group": "shot_atac_and_multi_group",
     "readme-plots": "shot_readme_plots",
+    "uc-clustering": "shot_uc_clustering",
+    "uc-enrichment": "shot_uc_enrichment",
+    "uc-meta": "shot_uc_meta",
+    "uc-modules": "shot_uc_modules",
+    "uc-rna-atac": "shot_uc_rna_atac",
     "sync-collection": "shot_sync_collection",      # last: it edits the demo database
 }
 
 
-def _isolate(work: Path) -> None:
-    """Point every place the app writes to into ``work`` (before Qt is imported)."""
+def _isolate(work: Path, annotation_cache: Path) -> None:
+    """Point every place the app writes to into ``work`` (before Qt is imported);
+    the GO annotation cache into ``annotation_cache``."""
     if not sys.platform.startswith("linux"):
         sys.exit("Run this on Linux (WSL is fine): elsewhere QSettings would use your "
                  "real settings store.")
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["QT_SCALE_FACTOR"] = "2"
     os.environ["XDG_CONFIG_HOME"] = str(work / "config")          # QSettings
+    os.environ["CMG_SEQVIEWER_APP_DATA_DIR"] = str(annotation_cache)   # GO annotation files
     sys.path.insert(0, str(REPO / "src"))
     from utils.data_path_config import DataPathConfig
     DataPathConfig.get_external_data_dir = staticmethod(lambda: work / "data")
@@ -577,6 +499,8 @@ def main(argv=None) -> int:
     parser.add_argument("--list", action="store_true", help="list the shots and exit")
     parser.add_argument("--help-dir", type=Path, default=HELP_ASSETS)
     parser.add_argument("--readme-dir", type=Path, default=README_IMAGES)
+    parser.add_argument("--annotation-cache", type=Path, default=ANNOTATION_CACHE,
+                        help="where the GO annotation files are kept between runs")
     parser.add_argument("--keep-work", action="store_true",
                         help="keep the temporary folder (demo data) for inspection")
     args = parser.parse_args(argv)
@@ -585,7 +509,7 @@ def main(argv=None) -> int:
         return 0
     work = Path(tempfile.mkdtemp(prefix="seqviewer-shots-"))
     try:
-        _isolate(work)
+        _isolate(work, args.annotation_cache)
         _draw(args, work)
         return 0
     finally:

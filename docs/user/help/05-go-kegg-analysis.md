@@ -21,7 +21,10 @@ Filter Panel provides specialized options:
 
 - **Ontology:** BP (Biological Process), MF (Molecular Function), CC (Cellular Component), KEGG, or All
 
-- **Gene Set:** UP/DOWN/TOTAL (indicates which DEG group was analyzed)
+- **Gene Set:** the gene sets the result holds, i.e. which DEG group was
+ analyzed. In-app enrichment results use `UP` / `DOWN` / `TOTAL` (with the
+ ontology in its own column); pipeline results keep their sheet names, such as
+ `UP_BP`, `DOWN_BP` or `KEGG_UP`.
 
 *Note: "Gene Set" is different from the DE filter's "Direction" - it shows which DEG group was used for GO analysis.*
 
@@ -29,7 +32,8 @@ Filter Panel provides specialized options:
 
 Jaccard-similarity hierarchical clustering merges redundant GO terms:
 
-1. Filter the GO/KEGG dataset (e.g., FDR < 1e-5, BP, UP)
+1. Filter the GO/KEGG dataset to one gene set (e.g. FDR ≤ 0.05 and Gene Set
+ `UP_BP`, or Ontology BP and Gene Set `UP` for an in-app result)
 
 2. Select **Analysis → Cluster GO Terms**
 
@@ -38,7 +42,7 @@ Jaccard-similarity hierarchical clustering merges redundant GO terms:
  - **Similarity threshold** (default) — data-driven; keeps all clusters +
  singletons:
  **Similarity** spinbox/slider 0.0–1.0
- (default 0.7 — higher is stricter, fewer clusters)
+ (default 0.7 — higher is stricter: tighter clusters, more singletons)
 
  - **Number of clusters (k)** — cuts the tree at exactly **k**
  (2–100) clusters (cutree); good for compact summaries
@@ -70,6 +74,17 @@ Jaccard-similarity hierarchical clustering merges redundant GO terms:
  tree is cached), so you can compare thresholds quickly
 
 8. Click **Apply** to create the Clustered tab (with cluster ID column)
+
+### Best practices for clustering
+
+- Cluster one ontology and one gene set at a time (e.g. BP, UP), after an FDR
+ filter.
+- Keep the default **Similarity** 0.7 for the first run, then read the
+ **Threshold sweep** line under the results. A lower similarity merges more
+ terms into each cluster and leaves fewer singletons; a higher one gives
+ tighter clusters and more singletons. Too low merges different themes.
+- Read the representative term of each cluster, then the member terms.
+- A worked example: [1a.1](01a-use-cases.md#1a1-which-themes-are-in-a-long-go-list-go-term-clustering).
 
 ### Figure Style & Export
 
@@ -145,8 +160,8 @@ dot plot.
  The loader standardizes columns and derives `direction`/`ontology`/`_gene_set`
  exactly like in-app results — the same standard column order.
 
-2. **Filter** (*Filter Panel*): FDR < 0.05, Ontology = BP, Gene Set = DOWN
- (the filter matches the pipeline sheet labels `DOWN_BP` etc.).
+2. **Filter** (*Filter Panel*): FDR ≤ 0.05, Gene Set = `DOWN_BP` (the
+ Gene Set list shows the pipeline's sheet names).
 
 3. **Cluster** (*Analysis → Cluster GO Terms*): keep the defaults
  (Similarity threshold 0.7, Min/Max 2–100) and click **Run Clustering**, then
@@ -163,34 +178,17 @@ dot plot.
  (PNG/SVG/PDF) from the plot panels.
 
 > **Screenshot note**: the pictures in this help are the app's own windows,
-> drawn on synthetic demo data (a mouse LPS time course), not on real results.
+> drawn on synthetic demo data, not on real results. You can load the same
+> data yourself (Section 1a, *Get the demo data*).
 
 
-## 5.7 Common Workflows
+## 5.7 Worked examples
 
-**Basic Analysis:**
-
-1. Load GO data
-
-2. Filter (FDR < 0.05, BP, UP)
-
-3. Create Dot Plot
-
-4. Export results
-
-**Clustered Analysis:**
-
-1. Load GO data
-
-2. Filter (FDR < 1e-5, BP)
-
-3. Cluster GO Terms
-
-4. Apply clustering
-
-5. Create Cluster Dot Plot
-
-6. Export clustered results
+Question-driven walk-throughs on the demo data are in Section 1a:
+[1a.1](01a-use-cases.md#1a1-which-themes-are-in-a-long-go-list-go-term-clustering)
+clusters a pipeline GO result into themes, and
+[1a.2](01a-use-cases.md#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app)
+runs GO enrichment on a DE table in the app.
 
 ## 5.8 GO Term List Filtering
 
@@ -203,40 +201,25 @@ Filter a GO/KEGG dataset to a specific set of GO term IDs — useful when you al
 
 2. Open the **Filter Panel** and select the **Gene List** tab
 
-3. Enter GO term IDs (one per line) — e.g.:
+3. Under **Filter GO terms by**, choose **GO Term ID**, then enter the term IDs
+ (one per line), e.g.:
 
-```
+```text
 GO:0006915
 GO:0007049
 GO:0008150
+```
 
-            Click Apply Filter**
+4. Click **Apply Filter**. A new tab appears:
+ *Filtered: GO Term IDs (N terms)*.
 
-            A new tab appears: "Filtered: GO Term List (N terms)"*
+### Notes
 
-        Notes
-
-            GO term IDs must follow the GO:XXXXXXX` or KEGG:xxxXXXXX` format
-
-            If the active dataset is not a GO/KEGG type, or if non-GO IDs are entered into
-                Gene Symbol mode, the app shows a warning and aborts
-
-            The filter matches against the term_id` / go_id` column
-                of the GO dataset
-
-            Filtered results can be passed directly to the GO Term Comparison workflow
-
-        Best Practices
-
-            Filter to meaningful FDR before clustering (< 1e-5 recommended)
-
-            Cluster each ontology (BP, MF, CC) separately
-
-            Start with 0.3 similarity threshold, increase for fewer clusters
-
-            Focus on representative terms for biological interpretation
-
-            Re-filter Filtered tabs to narrow down results further
+- The IDs must match the dataset's `term_id` column exactly (`GO:0006955`;
+ KEGG pathways as the dataset writes them, e.g. `mmu04060`).
+- **Gene Symbol** (the other choice) keeps the terms that contain any of the
+ listed genes instead.
+- Filtered results can be passed directly to the GO Term Comparison workflow.
 
 ---
 **See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [6.3 Engine modes](06-go-enrichment-analysis.md#63-engine-modes-summary)

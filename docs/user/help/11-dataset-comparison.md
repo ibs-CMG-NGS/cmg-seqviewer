@@ -170,7 +170,11 @@ log2FC with its confidence interval and heterogeneity (I²).
 3. Genes: set which genes enter the table (|log2FC| and padj in any dataset),
  *intersection only*, and *cross-species harmonization* (mouse/rat/macaque/
  marmoset → human orthologs). The meta statistics always use each dataset's
- full table, not only the genes that passed.
+ full table, not only the genes that passed. The meta FDR columns, however,
+ are computed over the genes in the table, so the entry cutoffs change them.
+ For a genome-wide analysis set |log2FC| ≥ 0 and padj ≤ 1: every measured gene
+ is tested, and each dataset's log2FC and padj are shown for every gene (with
+ the default cutoffs they are blank where a gene did not pass).
  Terms: enter term IDs, or leave empty to use every term with FDR ≤ the cutoff
  in at least one dataset. GO results that keep **only significant terms** are
  left out of the combination by default (a term missing from such a list may
@@ -245,6 +249,10 @@ columns that existed before keep their meaning.
 The same analysis is available from the command line (`meta genes` /
 `meta terms`, Section 19) and to AI agents (`meta_genes` / `meta_terms`,
 Section 19a).
+
+A worked example across three studies and two species, with the columns read
+for real hits, is
+[1a.3](01a-use-cases.md#1a3-which-changes-hold-across-studies-and-species-meta-analysis).
 
 ## 11.8 Linking Results (Across × Within Experiments)
 
