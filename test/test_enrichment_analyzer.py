@@ -184,6 +184,36 @@ class TestRouting:
         assert results[0].engine == "goatools"
         assert any("mouse GO" in w and "local" in w for w in warnings)
 
+    @pytest.mark.parametrize("organism,engine", [("mouse", "auto"), ("human", "local")])
+    def test_local_go_lists_each_term_once_under_its_ontology(self, an, monkeypatch,
+                                                              organism, engine):
+        # One GOATOOLS run tests BP, CC and MF together. Each library used to get the
+        # whole run, so with BP+CC+MF every term came three times, CC/MF terms
+        # labelled BP.
+        monkeypatch.setattr(an, "_mapper_for", lambda org: FakeMapper())
+        monkeypatch.setattr(an.cache, "detect_online", lambda timeout=3.0: False)
+        calls = []
+
+        def fake_gt(study, pop, org, one_sided=False):
+            calls.append(org)
+            return [SimpleNamespace(GO=go, NS=ns, name=name, study_count=2, study_n=3,
+                                    pop_count=5, pop_n=50, p_uncorrected=0.01, p_fdr_bh=0.02,
+                                    study_items=[1, 2])
+                    for go, ns, name in [("GO:0000001", "BP", "a process"),
+                                         ("GO:0000002", "CC", "a component"),
+                                         ("GO:0000003", "MF", "a function")]]
+        monkeypatch.setattr(an, "_goatools_call", fake_gt)
+        monkeypatch.setattr(an, "_assoc_term_sizes", lambda org, w: {})
+
+        results, _w = an.enrich_ora(["A", "B"], organism=organism,
+                                    libraries=["BP", "CC", "MF"], engine=engine)
+        assert calls == [organism]                                  # one run, not three
+        assert {r.label: [x.GO for x in r.data] for r in results} == {
+            "TOTAL_BP": ["GO:0000001"], "TOTAL_CC": ["GO:0000002"], "TOTAL_MF": ["GO:0000003"]}
+        df, _w = an.to_standard(results, organism=organism)
+        assert sorted(zip(df["term_id"], df["ontology"])) == [
+            ("GO:0000001", "BP"), ("GO:0000002", "CC"), ("GO:0000003", "MF")]
+
 
 class TestErrors:
     def test_no_input_genes(self, an):
