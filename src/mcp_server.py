@@ -877,6 +877,7 @@ class MCPToolService:
         meta_cutoff: float = 0.05,
         meta_direction_required: bool = False,
         prerank: bool = False,
+        direction: str = "TOTAL",
         organism: str = "human",
         libraries: Optional[list[str]] = None,
         engine: str = "auto",
@@ -891,6 +892,9 @@ class MCPToolService:
         (meta_fdr_stouffer, or meta_fdr_fisher for older tables; meta_log2fc_mean,
         symbol), e.g.
         the result_handle of meta_genes or a GUI Meta-analysis: Genes sheet export.
+        direction: "UP" / "DOWN" test only the genes whose meta effect goes that
+        way, "TOTAL" (default) both together; run UP and DOWN separately to see
+        which terms go up and which go down (ignored with prerank).
         """
         from models.enrichment_models import EnrichmentRequest
 
@@ -901,6 +905,7 @@ class MCPToolService:
             source="meta",
             meta_cutoff=meta_cutoff,
             meta_direction_required=bool(meta_direction_required),
+            direction=str(direction or "TOTAL").upper(),
             organism=organism,
             libraries=list(libraries or []),
             engine=engine,

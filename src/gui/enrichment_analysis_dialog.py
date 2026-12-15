@@ -231,6 +231,19 @@ class EnrichmentAnalysisDialog(QDialog):
         form.addRow("meta FDR ≤", self.meta_cutoff_spin)
         self.meta_concordant_check = QCheckBox("Only meta_direction concordant rows (recommended)")
         form.addRow("", self.meta_concordant_check)
+        # by the sign of the meta effect; UP + DOWN + TOTAL (default) shows which
+        # terms go up and which go down, like a pipeline GO result
+        self.meta_direction_combo = QComboBox()
+        self.meta_direction_combo.addItem("TOTAL only", "TOTAL")
+        self.meta_direction_combo.addItem("UP", "UP")
+        self.meta_direction_combo.addItem("DOWN", "DOWN")
+        self.meta_direction_combo.addItem("UP + DOWN + TOTAL", DIRECTION_ALL)
+        self.meta_direction_combo.setCurrentIndex(3)
+        self.meta_direction_combo.setToolTip(
+            "UP / DOWN: the genes whose meta effect (meta_log2fc_mean) goes up / down.\n"
+            "UP + DOWN + TOTAL runs all three into one dataset (Gene Set UP / DOWN / TOTAL).\n"
+            "Not used by GSEA prerank, which ranks the signed list as a whole.")
+        form.addRow("Direction", self.meta_direction_combo)
         # Phase 4 M4b: ORA vs GSEA prerank (A7 명칭 구분)
         from PyQt6.QtWidgets import QRadioButton, QButtonGroup
         self.meta_method_group = QButtonGroup(self)
@@ -243,6 +256,8 @@ class EnrichmentAnalysisDialog(QDialog):
         meth_row.addWidget(self.meta_ora_radio)
         meth_row.addWidget(self.meta_prerank_radio)
         form.addRow("Analysis Method", meth_row)
+        self.meta_prerank_radio.toggled.connect(
+            lambda on: self.meta_direction_combo.setEnabled(not on))
         return w
 
     def _build_multi_group_tab(self) -> QWidget:
@@ -695,7 +710,9 @@ class EnrichmentAnalysisDialog(QDialog):
         req = EnrichmentRequest(source="meta",
                                 meta_cutoff=self.meta_cutoff_spin.value(),
                                 meta_direction_required=self.meta_concordant_check.isChecked(),
-                                direction="TOTAL", **common)
+                                direction=("TOTAL" if self.meta_prerank_radio.isChecked()
+                                           else self.meta_direction_combo.currentData()),
+                                **common)
         req.extra["prerank"] = self.meta_prerank_radio.isChecked()
         # meta provenance (M4b/§6.9)
         meta_src = getattr(self, "_current_meta_df", None)

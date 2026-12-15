@@ -79,13 +79,21 @@ use any DE dataset of your own. A worked example with the results explained is
 3. Set the meta FDR cutoff (default 0.05) — applied to `meta_fdr_stouffer`
  (direction-aware; sheets saved before it existed use `meta_fdr_fisher`);
  optionally require `meta_direction` concordant rows.
-4. Choose the analysis method:
+4. Choose the **Direction**, by the sign of the meta effect
+ (`meta_log2fc_mean`): **UP + DOWN + TOTAL** (the default) runs the up genes,
+ the down genes and both together into one result, with Gene Set `UP`,
+ `DOWN` and `TOTAL`, like a pipeline GO result. Filter on Gene Set to see
+ which terms go up and which go down; a response of the down genes can be
+ lost among the up genes in `TOTAL`. **UP**, **DOWN** or **TOTAL only** runs
+ one list.
+5. Choose the analysis method:
  - **ORA (over-representation)** — meta-DEG → Enrichr/GOATOOLS ORA.
  - **GSEA prerank (gseapy, international gene sets)** — meta ranking
  (`meta_z` or `−log10(Stouffer p) × sign(effect)`) → `gseapy.prerank` against cached
  GMT snapshots (works offline). Results preserve **NES / FWER** columns.
-5. The result registers as usual; metadata records `meta_combined_datasets` and
- `gsea_method`. Up and down genes are tested together (Gene Set `TOTAL`).
+ Prerank ranks the signed list as a whole, so Direction is not used.
+6. The result registers as usual; metadata records `meta_combined_datasets` and
+ `gsea_method`.
 
 A worked example across three studies and two species is
 [1a.3](01a-use-cases.md#1a3-which-changes-hold-across-studies-and-species-meta-analysis).

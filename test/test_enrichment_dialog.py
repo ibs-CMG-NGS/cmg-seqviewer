@@ -12,7 +12,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from models.data_models import Dataset, DatasetType
-from models.enrichment_models import EnrichmentResult, EnrichmentRequest, ErrorKind
+from models.enrichment_models import DIRECTION_ALL, EnrichmentResult, EnrichmentRequest, ErrorKind
 from gui.enrichment_analysis_dialog import EnrichmentAnalysisDialog
 
 
@@ -232,9 +232,21 @@ def test_source_meta_run(qtbot, dlg_factory, monkeypatch):
     dlg._on_run_clicked()
     assert dlg._worker.request.source == "meta"
     assert dlg._worker.request.meta_cutoff == 0.05
+    assert dlg._worker.request.direction == DIRECTION_ALL        # UP + DOWN + TOTAL
     with qtbot.waitSignal(dlg._worker.result_ready, timeout=2000):
         pass
     assert mw.presenter.registered
+
+
+def test_meta_direction_is_not_used_by_prerank(qtbot, dlg_factory):
+    dlg, _ = dlg_factory(meta=meta_df())
+    qtbot.addWidget(dlg)
+    dlg.source_tabs.setCurrentIndex(2)
+    dlg.meta_direction_combo.setCurrentIndex(dlg.meta_direction_combo.findData("DOWN"))
+    assert dlg._build_request().direction == "DOWN"
+    dlg.meta_prerank_radio.setChecked(True)
+    assert not dlg.meta_direction_combo.isEnabled()
+    assert dlg._build_request().direction == "TOTAL"
 
 
 # --------------------------------------------------------------------------

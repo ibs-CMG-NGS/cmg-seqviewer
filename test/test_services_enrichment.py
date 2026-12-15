@@ -202,6 +202,15 @@ def test_run_meta_orchestrates_analyzer():
     assert result.metadata["n_deg"] == 2
 
 
+def test_run_meta_direction_uses_the_sign_of_the_meta_effect():
+    fake = FakeAnalyzer()
+    svc = EnrichmentService(analyzer=fake)
+    svc.run_meta(_meta_dataset(), _meta_request(direction="DOWN"))
+    assert (fake.calls[0]["genes"], fake.calls[0]["direction"]) == (["G2"], "DOWN")
+    with pytest.raises(EnrichmentError, match="one at a time"):
+        svc.run_meta(_meta_dataset(), _meta_request(direction="UP_DOWN_TOTAL"))
+
+
 def test_run_meta_no_genes():
     svc = EnrichmentService(analyzer=FakeAnalyzer())
     with pytest.raises(EnrichmentError) as exc:

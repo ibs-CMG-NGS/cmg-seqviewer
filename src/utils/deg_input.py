@@ -234,8 +234,12 @@ def extract_meta_signature(
     cutoff: float,
     require_direction_concordant: bool = False,
     species: str = "human",
+    direction: str = "TOTAL",
 ) -> DegInput:
     """source ③ meta-signature (Comparison: Statistics) → DegInput (+ranked, G16).
+
+    direction: "UP" keeps the rows whose meta effect is > 0, "DOWN" those < 0,
+    anything else (TOTAL) both.
 
     - FDR: meta_fdr_stouffer <= cutoff (P4 기본; 구버전 표는 meta_fdr_fisher, 그것도 없으면
       meta_pvalue_fisher에 BH 직접 적용).
@@ -252,6 +256,11 @@ def extract_meta_signature(
     effect, effect_col = _effect_array(df)
 
     keep = fdr_mask & ~np.isnan(effect)
+    want = str(direction or "TOTAL").upper()
+    if want == "UP":
+        keep &= effect > 0
+    elif want == "DOWN":
+        keep &= effect < 0
     concordant_applied = False
     if require_direction_concordant and _META_DIRECTION in df.columns:
         concordant_applied = True
@@ -272,7 +281,9 @@ def extract_meta_signature(
     symbols = _clean_symbols(raw_symbols.tolist(), species)
     eff_selected = effect[keep]
 
-    if len(eff_selected) == 0:
+    if want in ("UP", "DOWN"):
+        overall_direction = want
+    elif len(eff_selected) == 0:
         overall_direction = "TOTAL"
     elif bool(np.all(eff_selected > 0)):
         overall_direction = "UP"
@@ -316,6 +327,7 @@ def extract_meta_signature(
         "fdr_fallback": "bh_on_meta_pvalue_fisher" if fallback else None,
         "effect_column_used": effect_col,
         "direction": overall_direction,
+        "direction_requested": want if want in ("UP", "DOWN") else "TOTAL",
         "direction_rule": "sign_effect",
         "direction_concordant_required": bool(require_direction_concordant),
         "direction_concordant_applied": concordant_applied,

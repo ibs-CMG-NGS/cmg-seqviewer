@@ -259,18 +259,21 @@ same direction in all studies; orange: significant but in different directions.*
 
 7. With the meta sheet active, select **Analysis → 🧬 GO/KEGG Enrichment
  Analysis...** and switch to the **Meta-analysis: Genes** tab. Keep the meta
- FDR at 0.05 and tick **Only meta_direction concordant rows (recommended)**.
- Species switches to Human, because the sheet now holds human genes.
+ FDR at 0.05, tick **Only meta_direction concordant rows (recommended)** and
+ keep **Direction: UP + DOWN + TOTAL**. Species switches to Human, because the
+ sheet now holds human genes.
 8. Set **Engine Mode: Local (GOATOOLS)** and click **Run Analysis**. The result
  opens as **Enrichment: Meta Comparison**.
 
-The 305 concordant genes give 429 BP terms with FDR < 0.05. The top terms are
-respiration (*aerobic electron transport chain*, shared down) and the antiviral
-and defence response (*response to virus*, *regulation of defense response*,
-shared up). Up and down genes are tested together on this tab (Gene Set
-`TOTAL`). Cell-cycle terms come only at rank 259, because the human study lacks
-that response. Without a background file, the population is every annotated
-human gene; the dialog warns about this.
+Filter the result on Gene Set. The 177 shared up genes (`UP`) give 488 BP
+terms with FDR < 0.05, led by the antiviral and defence response (*response to
+virus*, *defense response*). The 128 shared down genes (`DOWN`) give 82, led by
+respiration (*aerobic electron transport chain*); cell-cycle terms come at
+rank 53, a weaker shared signal because the human study lacks that response.
+In `TOTAL` (all 305 genes together) the up genes outnumber them and cell cycle
+falls to rank 259, which is why the directions are run separately. Without a
+background file, the population is every annotated human gene; the dialog
+warns about this.
 
 **Common mistakes**
 

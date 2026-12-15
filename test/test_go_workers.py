@@ -114,3 +114,36 @@ def test_combined_direction_fails_when_all_directions_empty():
 
     assert "failed" in results
     assert not spy.ora_calls
+
+
+def test_combined_direction_on_a_meta_signature_splits_by_the_meta_effect():
+    """Meta tab, UP + DOWN + TOTAL: UP / DOWN by the sign of meta_log2fc_mean, and
+    the meta sheet's genes are not used as the population."""
+    meta = pd.DataFrame({
+        "symbol": ["IFIT1", "NDUFA2", "MKI67", "FOS"],
+        "meta_fdr_stouffer": [0.001, 0.002, 0.01, 0.6],
+        "meta_log2fc_mean": [2.0, -1.0, -0.5, 1.0],
+        "meta_direction": ["concordant", "concordant", "discordant", "concordant"],
+    })
+    req = EnrichmentRequest(source="meta", meta_cutoff=0.05, meta_direction_required=True,
+                            direction=DIRECTION_ALL, organism="human", libraries=["BP"],
+                            engine="auto")
+    assert req.validate() == []
+    calls = []
+
+    class Spy(SpyAnalyzer):
+        def enrich_ora(self, genes, population_symbols=None, **kw):
+            calls.append(population_symbols)
+            return super().enrich_ora(genes, **kw)
+
+    spy = Spy()
+    w = EnrichmentWorker(req, analyzer=spy, dataframe=meta)
+    results = {}
+    w.result_ready.connect(lambda r: results.__setitem__("result", r))
+    w.failed.connect(lambda p: results.__setitem__("failed", p))
+    w.run()
+    assert "failed" not in results, getattr(results.get("failed"), "message", None)
+    assert [(c["direction"], c["genes"]) for c in spy.ora_calls] == [
+        ("UP", ["IFIT1"]), ("DOWN", ["NDUFA2"]), ("TOTAL", ["IFIT1", "NDUFA2"])]
+    assert calls == [None, None, None]
+    assert set(results["result"].dataframe["gene_set"]) == {"UP", "DOWN", "TOTAL"}

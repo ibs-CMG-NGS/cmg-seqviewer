@@ -595,6 +595,10 @@ cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv
 
+# only the genes whose meta effect goes up (or DOWN); TOTAL (default) = both
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
+
 # GSEA prerank instead of ORA on the same meta-signature source
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
 ```
@@ -747,7 +751,9 @@ cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
 cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
   --out results/meta_volcano.png
 cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
-  --out results/meta_go.csv
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
+cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
+  --meta-direction-required --direction DOWN --out results/meta_go_down.csv
 ```
 
 ### Meta-analysis next to a time course

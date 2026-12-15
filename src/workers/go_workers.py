@@ -80,8 +80,12 @@ class EnrichmentWorker(QThread):
             from models.enrichment_models import DIRECTION_ALL
             analyzer = self._analyzer or EnrichmentAnalyzer()
 
-            combined = (self.request.source == "dataset"
-                        and self.request.direction == DIRECTION_ALL)
+            # UP, DOWN and TOTAL in one dataset: DE tables and meta-signatures (ORA;
+            # prerank ranks the signed list as a whole)
+            combined = (self.request.direction == DIRECTION_ALL
+                        and (self.request.source == "dataset"
+                             or (self.request.source == "meta"
+                                 and not self.request.extra.get("prerank"))))
 
             if combined:
                 deg, raw_results, warnings, background = self._run_combined_directions(analyzer)
@@ -190,6 +194,7 @@ class EnrichmentWorker(QThread):
                 df, self.request.meta_cutoff or 0.05,
                 require_direction_concordant=self.request.meta_direction_required,
                 species=self.request.organism,
+                direction=direction_override or self.request.direction,
             )
         # paste
         from utils.deg_input import DegInput
@@ -221,7 +226,9 @@ class EnrichmentWorker(QThread):
             return None, [], [], None
 
         background = self.request.background
-        population_symbols = None if background is not None else (self._dataset_symbols() or None)
+        # a DE table's genes are its population; a meta sheet's are not (as in run())
+        population_symbols = (None if background is not None or self.request.source != "dataset"
+                              else (self._dataset_symbols() or None))
         libraries = list(self.request.libraries or ["BP", "CC", "MF", "KEGG"])
 
         all_raw_results = []
