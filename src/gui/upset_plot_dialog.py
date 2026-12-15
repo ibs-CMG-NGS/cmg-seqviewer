@@ -43,7 +43,7 @@ class UpsetPlotDialog(BasePlotDialog):
     # ── Controls ──────────────────────────────────────────────────────────
 
     def _setup_controls(self, layout: QVBoxLayout):
-        settings_group = QGroupBox("Filter & Display")
+        settings_group = QGroupBox("Filter && Display")
         settings_layout = QFormLayout()
 
         self.use_sig_only = QCheckBox("Significant peaks only")

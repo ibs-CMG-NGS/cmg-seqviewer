@@ -80,7 +80,7 @@ class ChromVARDialog(BasePlotDialog):
         mode_grp.setLayout(mode_lay)
         layout.addWidget(mode_grp)
 
-        grp = QGroupBox("Thresholds & Labels")
+        grp = QGroupBox("Thresholds && Labels")
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
 

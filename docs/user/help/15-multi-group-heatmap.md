@@ -54,4 +54,4 @@ group-level patterns.
 > Comparison* views are more appropriate.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

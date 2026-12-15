@@ -157,7 +157,8 @@ def test_applies_to_follows_the_current_dataset(window):
 @pytest.mark.skipif(sys.platform != "linux",
                     reason="pixel widths depend on the platform's fonts and widget style; "
                            "the 320 px limit is calibrated on Linux (276 px for every type)")
-@pytest.mark.parametrize("kind", [DE, ATAC, GO, DatasetType.COMPOSITION])
+@pytest.mark.parametrize("kind", [DE, ATAC, GO, DatasetType.COMPOSITION,
+                                  DatasetType.MULTI_OMICS])
 def test_filter_panel_stays_narrow_for_every_dataset_type(qtbot, kind):
     """Every section is one control per line, so the panel fits ~280 px (was 360 px fixed).
     Guard against a new wide row silently widening the left panel again."""
@@ -165,7 +166,64 @@ def test_filter_panel_stays_narrow_for_every_dataset_type(qtbot, kind):
     qtbot.addWidget(panel)
     df = pd.DataFrame({"gene_id": ["G1"], "log2fc": [1.0], "adj_pvalue": [0.01],
                        "annotation": ["Promoter"], "term_id": ["GO:1"], "fdr": [0.01],
-                       "gene_set": ["UP"]})
+                       "gene_set": ["UP"], "concordance": ["Discordant_RNA_DOWN_ATAC_UP"]})
     panel.update_for_dataset(Dataset(name="X", dataset_type=kind, dataframe=df))
     panel.show()
     assert panel.minimumSizeHint().width() <= 320
+
+
+def test_rna_atac_sheet_filters_by_concordance(window, qtbot):
+    """Statistical filter on an RNA-ATAC integrated sheet: a concordance category
+    (the DE section, whose columns the sheet does not have, is hidden)."""
+    from models.multi_omics_dataset import IntegratedColumns as IC
+    df = pd.DataFrame({
+        IC.GENE_SYMBOL: ["A", "B", "C", "D", "E"],
+        IC.CONCORDANCE: ["Concordant_Both_UP", "Concordant_Both_DOWN", "RNA_only",
+                         "Discordant_RNA_UP_ATAC_DOWN", "Not_significant"],
+    })
+    ds = Dataset(name="Multi-Omics", dataset_type=DatasetType.MULTI_OMICS, dataframe=df)
+    panel = window.filter_panel
+    panel.update_for_dataset(ds)
+    assert not panel.mo_filter_widget.isHidden() and panel.de_filter_widget.isHidden()
+    combo = panel.mo_concordance_combo
+    labels = [combo.itemText(i) for i in range(combo.count())]
+    assert labels[:3] == ["All (5)", "Concordant (up + down) (2)", "Concordant, both up (1)"]
+    combo.setCurrentIndex(combo.findData("concordant"))
+    panel.filter_tabs.setCurrentIndex(1)
+    criteria = panel.get_filter_criteria()
+    assert criteria.mo_concordance == "concordant"
+    assert criteria.to_dict()["mo_concordance"] == "concordant"
+    window.presenter.current_dataset = ds
+    out = []
+    window.presenter.filter_completed.connect(lambda d, name: out.append((d, name)))
+    window.presenter.apply_filter(criteria)
+    assert out and list(out[0][0][IC.GENE_SYMBOL]) == ["A", "B"]
+    assert out[0][1] == "Filtered: Concordant (up + down) (2)"
+    # the same filter without the GUI (FilterService, used by the CLI / AI agent)
+    from services.filter_service import FilterService
+    from models.data_models import FilterCriteria
+    got = FilterService().filter(ds, FilterCriteria(mo_concordance="discordant"))
+    assert list(got[IC.GENE_SYMBOL]) == ["D"]
+
+
+
+def test_a_filtered_rna_atac_sheet_can_be_filtered_again(window, monkeypatch):
+    boxes = []
+    for kind in ("information", "warning", "critical"):
+        monkeypatch.setattr(mw.QMessageBox, kind, lambda *a, _k=kind, **k: boxes.append((_k, a[1:])))
+    from models.multi_omics_dataset import IntegratedColumns as IC
+    from models.data_models import FilterCriteria
+    df = pd.DataFrame({IC.GENE_SYMBOL: ["A", "B", "C"],
+                       IC.CONCORDANCE: ["Concordant_Both_UP", "Concordant_Both_DOWN", "RNA_only"]})
+    ds = Dataset(name="Multi-Omics", dataset_type=DatasetType.MULTI_OMICS, dataframe=df)
+    name = "Filtered: Concordant (up + down) (2)"
+    table = window._create_data_tab(name)
+    window.populate_table(table, df.iloc[:2], ds)
+    idx = window.data_tabs.indexOf(table)
+    window.data_tabs.setCurrentIndex(idx)
+    window._filter_current_tab(FilterCriteria(mo_concordance="Concordant_Both_DOWN"), name, table)
+    tabs = window.data_tabs
+    names = [tabs.tabText(i) for i in range(tabs.count())]
+    i = names.index(f"Filtered: {name} - Concordant, both down")
+    assert not boxes
+    assert list(tabs.widget(i).model().dataframe()[IC.GENE_SYMBOL]) == ["B"]

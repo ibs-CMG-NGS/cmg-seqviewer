@@ -172,11 +172,17 @@ class EnrichmentService:
             raise EnrichmentError(ErrorKind.UNKNOWN, "Dataset has no dataframe")
 
         df = dataset.dataframe
+        if request.direction not in ("UP", "DOWN", "TOTAL") and not request.extra.get("prerank"):
+            raise EnrichmentError(
+                ErrorKind.UNKNOWN,
+                f"direction {request.direction!r}: run UP, DOWN and TOTAL one at a time",
+            )
         deg = extract_meta_signature(
             df,
             request.meta_cutoff or 0.05,
             require_direction_concordant=request.meta_direction_required,
             species=request.organism,
+            direction="TOTAL" if request.extra.get("prerank") else request.direction,
         )
         if not deg.symbols:
             raise EnrichmentError(

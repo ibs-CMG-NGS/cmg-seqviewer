@@ -29,6 +29,7 @@ from models.enrichment_models import DIRECTION_ALL, EnrichmentRequest, VALID_ENG
 from workers.go_workers import EnrichmentWorker, ErrorPayload, SetEnrichmentWorker
 
 #: index of the Multi-Group source tab
+META_TAB = 2
 MULTI_GROUP_TAB = 3
 
 logger = logging.getLogger(__name__)
@@ -230,6 +231,19 @@ class EnrichmentAnalysisDialog(QDialog):
         form.addRow("meta FDR ≤", self.meta_cutoff_spin)
         self.meta_concordant_check = QCheckBox("Only meta_direction concordant rows (recommended)")
         form.addRow("", self.meta_concordant_check)
+        # by the sign of the meta effect; UP + DOWN + TOTAL (default) shows which
+        # terms go up and which go down, like a pipeline GO result
+        self.meta_direction_combo = QComboBox()
+        self.meta_direction_combo.addItem("TOTAL only", "TOTAL")
+        self.meta_direction_combo.addItem("UP", "UP")
+        self.meta_direction_combo.addItem("DOWN", "DOWN")
+        self.meta_direction_combo.addItem("UP + DOWN + TOTAL", DIRECTION_ALL)
+        self.meta_direction_combo.setCurrentIndex(3)
+        self.meta_direction_combo.setToolTip(
+            "UP / DOWN: the genes whose meta effect (meta_log2fc_mean) goes up / down.\n"
+            "UP + DOWN + TOTAL runs all three into one dataset (Gene Set UP / DOWN / TOTAL).\n"
+            "Not used by GSEA prerank, which ranks the signed list as a whole.")
+        form.addRow("Direction", self.meta_direction_combo)
         # Phase 4 M4b: ORA vs GSEA prerank (A7 명칭 구분)
         from PyQt6.QtWidgets import QRadioButton, QButtonGroup
         self.meta_method_group = QButtonGroup(self)
@@ -242,6 +256,8 @@ class EnrichmentAnalysisDialog(QDialog):
         meth_row.addWidget(self.meta_ora_radio)
         meth_row.addWidget(self.meta_prerank_radio)
         form.addRow("Analysis Method", meth_row)
+        self.meta_prerank_radio.toggled.connect(
+            lambda on: self.meta_direction_combo.setEnabled(not on))
         return w
 
     def _build_multi_group_tab(self) -> QWidget:
@@ -576,15 +592,23 @@ class EnrichmentAnalysisDialog(QDialog):
     def _species(self) -> str:
         return self.species_combo.currentData()
 
-    def _source_dataset(self) -> Optional[Dataset]:
-        """The dataset of the active source tab (Current DE / Multi-Group), else None."""
+    def _source_table(self):
+        """(table, metadata) of the active source tab: the Current DE dataset, the
+        Multi-Group dataset, or the open Meta-analysis: Genes sheet; else None."""
         tab = self.source_tabs.currentIndex()
+        ds = None
         if tab == 0:
             name = self.dataset_combo.currentData()
-            return self.presenter.datasets.get(name) if (self.presenter and name) else None
-        if tab == MULTI_GROUP_TAB:
-            return self._mg_dataset()
-        return None
+            ds = self.presenter.datasets.get(name) if (self.presenter and name) else None
+        elif tab == MULTI_GROUP_TAB:
+            ds = self._mg_dataset()
+        elif tab == META_TAB:
+            df = self._current_meta_df()
+            if df is not None and "meta_pvalue_fisher" in df.columns:
+                return df, None     # cross-species results hold human genes
+        if ds is None or ds.dataframe is None:
+            return None
+        return ds.dataframe, getattr(ds, "metadata", None)
 
     def _follow_dataset_species(self, *_):
         """Species follows the selected dataset: its organism, or else its gene IDs.
@@ -593,11 +617,11 @@ class EnrichmentAnalysisDialog(QDialog):
         another species afterwards. A dataset of another species (or one that gives no
         clue) leaves the choice as it is.
         """
-        ds = self._source_dataset()
-        if ds is None:
+        source = self._source_table()
+        if source is None:
             return
         from utils.ortholog_mapper import OrthologMapper
-        organism = OrthologMapper.detect_organism(ds.dataframe, getattr(ds, "metadata", None))
+        organism = OrthologMapper.detect_organism(*source)
         idx = self.species_combo.findData(organism) if organism else -1
         if idx >= 0:
             self.species_combo.setCurrentIndex(idx)
@@ -686,7 +710,9 @@ class EnrichmentAnalysisDialog(QDialog):
         req = EnrichmentRequest(source="meta",
                                 meta_cutoff=self.meta_cutoff_spin.value(),
                                 meta_direction_required=self.meta_concordant_check.isChecked(),
-                                direction="TOTAL", **common)
+                                direction=("TOTAL" if self.meta_prerank_radio.isChecked()
+                                           else self.meta_direction_combo.currentData()),
+                                **common)
         req.extra["prerank"] = self.meta_prerank_radio.isChecked()
         # meta provenance (M4b/§6.9)
         meta_src = getattr(self, "_current_meta_df", None)

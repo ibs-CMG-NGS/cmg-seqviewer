@@ -525,8 +525,8 @@ class MCPToolService:
     def meta_genes(
         self,
         handles: list[str],
-        log2fc_min: float = 1.0,
-        adj_pvalue_max: float = 0.05,
+        log2fc_min: float = 0.0,
+        adj_pvalue_max: float = 1.0,
         common_only: bool = False,
         include_unique: bool = True,
         cross_species: bool = False,
@@ -538,9 +538,10 @@ class MCPToolService:
         representatives: Optional[list[str]] = None,
     ) -> dict:
         """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
-        Meta-analysis, Genes). Genes passing |log2FC| >= log2fc_min and
-        padj <= adj_pvalue_max in any dataset are combined with Fisher, Stouffer
-        and random-effects over each dataset's full table. Handles sharing a
+        Meta-analysis, Genes). Every gene the datasets measured is combined with
+        Fisher, Stouffer and random-effects, and the meta FDR is over all of them;
+        log2fc_min / adj_pvalue_max (default 0 / 1: every gene) only choose which
+        genes are listed (a gene passing in any dataset). Handles sharing a
         recorded experiment_id count as one experiment: the one listed in
         representatives (handles) is used, else the first.
         """
@@ -876,6 +877,7 @@ class MCPToolService:
         meta_cutoff: float = 0.05,
         meta_direction_required: bool = False,
         prerank: bool = False,
+        direction: str = "TOTAL",
         organism: str = "human",
         libraries: Optional[list[str]] = None,
         engine: str = "auto",
@@ -890,6 +892,9 @@ class MCPToolService:
         (meta_fdr_stouffer, or meta_fdr_fisher for older tables; meta_log2fc_mean,
         symbol), e.g.
         the result_handle of meta_genes or a GUI Meta-analysis: Genes sheet export.
+        direction: "UP" / "DOWN" test only the genes whose meta effect goes that
+        way, "TOTAL" (default) both together; run UP and DOWN separately to see
+        which terms go up and which go down (ignored with prerank).
         """
         from models.enrichment_models import EnrichmentRequest
 
@@ -900,6 +905,7 @@ class MCPToolService:
             source="meta",
             meta_cutoff=meta_cutoff,
             meta_direction_required=bool(meta_direction_required),
+            direction=str(direction or "TOTAL").upper(),
             organism=organism,
             libraries=list(libraries or []),
             engine=engine,

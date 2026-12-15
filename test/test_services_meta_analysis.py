@@ -6,6 +6,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from meta_fixtures import GO_TERMS, check_golden, de_datasets, go_datasets
@@ -24,8 +26,35 @@ def test_gene_meta_matches_golden_union(svc):
     ds = de_datasets()
     r = svc.gene_meta([ds["DE_A"], ds["DE_B"], ds["DE_C"]])
     assert r.title == "Meta-analysis: Genes (3 datasets)" and r.kind == "gene"
-    assert r.notices == []
+    # the FDR uses every gene measured in 2+ datasets; 2 significant ones pass no
+    # dataset's cutoff, so they are not rows of this table
+    measured = [set(ds[k].dataframe["symbol"]) for k in ("DE_A", "DE_B", "DE_C")]
+    in_two = {g for g in set.union(*measured) if sum(g in m for m in measured) >= 2}
+    assert [n.title for n in r.notices] == ["Significant Genes Not Listed"]
+    assert r.notices[0].text.startswith("2 genes have a meta Stouffer FDR ≤ 0.05")
+    assert r.summary["n_tested"] == len(in_two) and r.summary["hidden_significant"] == 2
     check_golden("stats_union_ABC", r.table)
+
+
+def test_meta_fdr_uses_every_measured_gene_whatever_the_cutoffs(svc):
+    """The cutoffs choose rows only: a gene's meta FDR is the same in a short table
+    and in the table of every gene, and every dataset's own values are shown."""
+    ds = de_datasets()
+    inputs = [ds["DE_A"], ds["DE_B"], ds["DE_C"]]
+    short = svc.gene_meta(inputs).table.set_index("symbol")
+    full = svc.gene_meta(inputs, log2fc_min=0.0, adj_pvalue_max=1.0).table.set_index("symbol")
+    measured = set().union(*(set(d.dataframe["symbol"]) for d in inputs))
+    assert len(full) == len(measured) > len(short)
+    for col in ("meta_fdr_stouffer", "meta_fdr_fisher", "meta_fdr_re", "meta_pvalue_stouffer"):
+        pd.testing.assert_series_equal(short[col], full.loc[short.index, col])
+    assert not svc.gene_meta(inputs, log2fc_min=0.0, adj_pvalue_max=1.0).notices
+    # per-dataset columns: the dataset's own values, filled for every measured gene
+    a = ds["DE_A"].dataframe.set_index("symbol")
+    in_a = full.index.intersection(a.index)
+    np.testing.assert_allclose(full.loc[in_a, "DE_A_log2FC"], a.loc[in_a, "log2fc"])
+    np.testing.assert_allclose(full.loc[in_a, "DE_A_lfcSE"], a.loc[in_a, "lfcse"])
+    assert full.loc[full.index.difference(a.index), "DE_A_log2FC"].isna().all()
+    assert "DE_C_lfcSE" not in full.columns          # DE_C has no SE column
 
 
 def test_gene_meta_matches_golden_common_only(svc):
@@ -40,7 +69,8 @@ def test_gene_meta_matches_golden_cross_species(svc):
     ds = de_datasets()
     r = svc.gene_meta([ds["DE_A"], ds["DE_M"]], cross_species=True)
     check_golden("stats_cross_species_AM", r.table)
-    assert [n.title for n in r.notices] == ["Cross-species Harmonization", "Few Experiments"]
+    assert [n.title for n in r.notices] == ["Cross-species Harmonization", "Few Experiments",
+                                            "Significant Genes Not Listed"]
     assert "DE_M: mouse → human" in r.notices[0].text
 
 
@@ -53,6 +83,15 @@ def test_term_meta_matches_golden(svc):
     assert d.dataset_type == DatasetType.GO_ANALYSIS
     assert d.metadata["is_go_comparison"] is True
     assert d.metadata["safe_names"] == ["GO_1", "GO_2", "GO_3"]
+
+
+def test_term_meta_fdr_uses_every_term_of_the_combined_lists(svc):
+    ds = go_datasets()
+    lists = [ds["GO_1"], ds["GO_2"], ds["GO_3"]]
+    few = svc.term_meta(lists, GO_TERMS[:10], include_truncated=True).table.set_index("term_id")
+    every = svc.term_meta(lists, GO_TERMS, include_truncated=True).table.set_index("term_id")
+    for col in ("meta_fdr_stouffer", "meta_fdr_fisher"):
+        pd.testing.assert_series_equal(few[col], every.loc[few.index, col])
 
 
 def test_resolve_term_ids():

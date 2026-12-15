@@ -105,4 +105,4 @@ sizes are consistent across datasets and plots.
  highlights dataset-specific enrichment.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [6.2 Meta-signature enrichment](06-go-enrichment-analysis.md#62-meta-signature-enrichment-meta-analysis-genes)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [6.2 Meta-signature enrichment](06-go-enrichment-analysis.md#62-meta-signature-enrichment-meta-analysis-genes)

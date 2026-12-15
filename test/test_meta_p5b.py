@@ -137,6 +137,15 @@ def test_recompute_uses_recorded_experiment_id_and_says_so(gene_db):
     assert len(notes) == 1 and "DE_B" in notes[0] and "regrouped" in notes[0]
 
 
+def test_recipe_saved_before_the_genome_wide_fdr_says_why_it_differs(gene_db):
+    manager = DatabaseManager(database_dir=gene_db.db)
+    recipe = json.loads(json.dumps(manager.get_metadata(gene_db.stored_id).analysis_recipe))
+    assert recipe["recipe_version"] == mr.RECIPE_VERSION == 2
+    recipe["recipe_version"] = 1
+    _, notes = mr.recompute(recipe, manager.load_dataset)
+    assert len(notes) == 1 and "every measured gene" in notes[0]
+
+
 def test_recompute_refuses_missing_or_file_inputs(gene_db):
     manager = DatabaseManager(database_dir=gene_db.db)
     recipe = manager.get_metadata(gene_db.stored_id).analysis_recipe
@@ -438,3 +447,26 @@ def test_database_browser_recompute_reports_identical(qtbot, gene_db, monkeypatc
     browser._on_recompute_selected()
     assert shown[0][0] == "info" and "Identical" in shown[0][1]
     assert shown[1][0] == "details" and "4 input datasets" in shown[1][1]
+
+
+def test_forest_plot_opens_on_the_selected_gene_and_marks_unused_comparisons(window, gene_db,
+                                                                            monkeypatch):
+    import gui.meta_forest_dialog as mfd
+    win = window
+    for ds in gene_db.inputs:
+        win.presenter.datasets[ds.name] = ds
+    win._run_meta_analysis([ds.name for ds in gene_db.inputs],
+                           {"level": "genes", "log2fc_min": 0.5, "cross_species": True,
+                            "representatives": ["DE_A"]})
+    view = win.data_tabs.currentWidget()
+    df = view.model().dataframe()
+    view.setCurrentIndex(view.model().index(3, 0))
+    seen = []
+    monkeypatch.setattr(mfd.MetaForestDialog, "exec", lambda self: seen.append(self))
+    win._on_meta_forest_requested()
+    assert seen, win.boxes
+    dlg = seen[0]
+    assert dlg.gene_combo.currentText() == df.iloc[3]["symbol"]
+    assert dlg._not_combined == ["DE_B"]          # DE_B shares exp-ab; DE_A represents it
+    combined = {r["dataset"]: r["combined"] for r in dlg._rows}
+    assert (combined["DE_A"], combined["DE_B"]) == (True, False)

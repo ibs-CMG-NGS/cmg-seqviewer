@@ -234,14 +234,19 @@ def extract_meta_signature(
     cutoff: float,
     require_direction_concordant: bool = False,
     species: str = "human",
+    direction: str = "TOTAL",
 ) -> DegInput:
     """source ③ meta-signature (Comparison: Statistics) → DegInput (+ranked, G16).
+
+    direction: "UP" keeps the rows whose meta effect is > 0, "DOWN" those < 0,
+    anything else (TOTAL) both.
 
     - FDR: meta_fdr_stouffer <= cutoff (P4 기본; 구버전 표는 meta_fdr_fisher, 그것도 없으면
       meta_pvalue_fisher에 BH 직접 적용).
     - 효과크기: meta_log2fc_mean 우선, 없으면 meta_log2fe_mean (변종 폴백).
     - 방향: 효과크기 부호 (UP>0 / DOWN<0). require_direction_concordant=True이고
-      'meta_direction' 컬럼이 있으면 부호 불일치 행 제거 (대소문자 무관).
+      'meta_direction' 컬럼이 있으면 concordant 행만 남김 (meta 분석이 쓰는 값
+      concordant/discordant; UP/DOWN 표기는 효과 부호와 일치할 때 통과, 대소문자 무관).
     - ranked: 'meta_z' 있으면 z, 없으면 -log10(meta_pvalue_stouffer, 구버전은 fisher) × sign(effect).
     """
     if "symbol" not in dataframe.columns:
@@ -251,11 +256,19 @@ def extract_meta_signature(
     effect, effect_col = _effect_array(df)
 
     keep = fdr_mask & ~np.isnan(effect)
+    want = str(direction or "TOTAL").upper()
+    if want == "UP":
+        keep &= effect > 0
+    elif want == "DOWN":
+        keep &= effect < 0
     concordant_applied = False
     if require_direction_concordant and _META_DIRECTION in df.columns:
         concordant_applied = True
         mdir = df[_META_DIRECTION].astype(str).str.strip().str.upper().to_numpy()
-        concordant = ((effect > 0) & (mdir == "UP")) | ((effect < 0) & (mdir == "DOWN"))
+        # the meta-analysis writes concordant / discordant; UP / DOWN that agrees
+        # with the effect's sign is also accepted
+        concordant = ((mdir == "CONCORDANT")
+                      | ((effect > 0) & (mdir == "UP")) | ((effect < 0) & (mdir == "DOWN")))
         keep &= concordant
 
     valid_sym = (
@@ -268,7 +281,9 @@ def extract_meta_signature(
     symbols = _clean_symbols(raw_symbols.tolist(), species)
     eff_selected = effect[keep]
 
-    if len(eff_selected) == 0:
+    if want in ("UP", "DOWN"):
+        overall_direction = want
+    elif len(eff_selected) == 0:
         overall_direction = "TOTAL"
     elif bool(np.all(eff_selected > 0)):
         overall_direction = "UP"
@@ -312,6 +327,7 @@ def extract_meta_signature(
         "fdr_fallback": "bh_on_meta_pvalue_fisher" if fallback else None,
         "effect_column_used": effect_col,
         "direction": overall_direction,
+        "direction_requested": want if want in ("UP", "DOWN") else "TOTAL",
         "direction_rule": "sign_effect",
         "direction_concordant_required": bool(require_direction_concordant),
         "direction_concordant_applied": concordant_applied,

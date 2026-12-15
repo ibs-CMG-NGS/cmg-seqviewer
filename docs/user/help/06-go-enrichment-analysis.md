@@ -21,7 +21,8 @@ on-the-fly GO (BP/CC/MF) and KEGG pathway enrichment.
 
 A complete round trip from a DE result to a published dot plot. The names below
 (`LPS 24h vs Ctrl`, a mouse dataset) are from the demo data in the screenshots;
-use any DE dataset of your own.
+use any DE dataset of your own. A worked example with the results explained is
+[1a.2](01a-use-cases.md#1a2-what-do-my-de-genes-do-go-enrichment-in-the-app).
 
 1. **Load the DE result** from the Database Browser (**Ctrl+B**) or with
  *File → Load Data...*.
@@ -58,9 +59,10 @@ use any DE dataset of your own.
 6. **Visualize with the existing tools** (the new dataset feeds the same pipeline
  as imported GO/KEGG results — identical standard columns and order):
  - *Visualization → GO/KEGG Dot Plot* (or the other GO menus)
- - Terms carry a plain `gene_set` value of `UP` / `DOWN` / `TOTAL` (ontology is
- a separate column) — the same values pipeline-imported Excel sheets use, so
- the direction/ontology filters work identically either way.
+ - Terms carry a plain `gene_set` value of `UP` / `DOWN` / `TOTAL`, with the
+ ontology in its own column: choose both in the Filter panel (**Gene Set**,
+ **Ontology**). Pipeline-imported results keep their sheet names as the gene
+ set (`UP_BP`, `KEGG_DOWN` …), so there the Gene Set alone picks one sheet.
 
 7. **Export** the result tab (Excel/CSV/Parquet) — the exported file includes the
  standard contract columns plus `_gene_set`.
@@ -77,13 +79,24 @@ use any DE dataset of your own.
 3. Set the meta FDR cutoff (default 0.05) — applied to `meta_fdr_stouffer`
  (direction-aware; sheets saved before it existed use `meta_fdr_fisher`);
  optionally require `meta_direction` concordant rows.
-4. Choose the analysis method:
+4. Choose the **Direction**, by the sign of the meta effect
+ (`meta_log2fc_mean`): **UP + DOWN + TOTAL** (the default) runs the up genes,
+ the down genes and both together into one result, with Gene Set `UP`,
+ `DOWN` and `TOTAL`, like a pipeline GO result. Filter on Gene Set to see
+ which terms go up and which go down; a response of the down genes can be
+ lost among the up genes in `TOTAL`. **UP**, **DOWN** or **TOTAL only** runs
+ one list.
+5. Choose the analysis method:
  - **ORA (over-representation)** — meta-DEG → Enrichr/GOATOOLS ORA.
  - **GSEA prerank (gseapy, international gene sets)** — meta ranking
  (`meta_z` or `−log10(Stouffer p) × sign(effect)`) → `gseapy.prerank` against cached
  GMT snapshots (works offline). Results preserve **NES / FWER** columns.
-5. The result registers as usual; metadata records `meta_combined_datasets` and
+ Prerank ranks the signed list as a whole, so Direction is not used.
+6. The result registers as usual; metadata records `meta_combined_datasets` and
  `gsea_method`.
+
+A worked example across three studies and two species is
+[1a.3](01a-use-cases.md#1a3-which-changes-hold-across-studies-and-species-meta-analysis).
 
 > **Name distinction (A7)**: *GSEA Lite (Wilcoxon)* in the Analysis menu is the
 > built-in rank-based GSEA on predefined in-app gene sets; *GSEA prerank (gseapy)*
@@ -185,5 +198,8 @@ sample group); a dataset without sample columns lists sizes only.
 Command line: `modules` and `enrichment --mode modules|significant`
 (Section 19); MCP: `list_modules`, `run_enrichment_modules` (Section 19a).
 
+A worked example on a time course is
+[1a.4](01a-use-cases.md#1a4-what-does-each-time-course-module-do-module-enrichment).
+
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

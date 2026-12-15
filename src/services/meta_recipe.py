@@ -24,7 +24,10 @@ import pandas as pd
 
 from models.data_models import Dataset, DatasetType, META_RECIPE_KIND
 
-RECIPE_VERSION = 1
+#: 2: the meta FDR is computed over every measured gene / term (v1: over the
+#: listed rows only) and the per-dataset columns show every dataset's own values
+RECIPE_VERSION = 2
+FDR_OVER_ALL_SINCE = 2
 
 #: gene_meta / term_meta keyword arguments kept in ``recipe["params"]``
 GENE_PARAMS = ("log2fc_min", "adj_pvalue_max", "common_only", "include_unique",
@@ -218,6 +221,14 @@ def recompute(recipe: Dict[str, Any], load: Callable[[str], Optional[Dataset]],
         raise MetaRecipeError("Input datasets not found in the database:\n  "
                               + "\n  ".join(missing))
 
+    if version < FDR_OVER_ALL_SINCE and (recipe.get("params") or {}).get("meta_stats", True):
+        notes.append(
+            "Saved by an earlier version, which computed the meta FDR over the listed "
+            "rows only and left a dataset's columns blank where the gene did not pass "
+            "the cutoffs. The FDR is now computed over every measured "
+            + ("gene" if level == "gene" else "term")
+            + " and those columns are filled in, so these columns differ from the "
+            "saved table; the p-values and effects do not.")
     if service is None:
         from services.meta_analysis_service import MetaAnalysisService
         service = MetaAnalysisService()

@@ -809,6 +809,10 @@ class MainWindow(QMainWindow):
         self.meta_volcano_action.triggered.connect(self._on_meta_volcano_requested)
         cross_menu.addAction(self.meta_volcano_action)
 
+        self.meta_forest_action = QAction("🌲 Forest Plot of a Gene (Meta-analysis sheet)", self)
+        self.meta_forest_action.triggered.connect(self._on_meta_forest_requested)
+        cross_menu.addAction(self.meta_forest_action)
+
         viz_menu.addSeparator()
 
         # RNA-ATAC Integration 서브메뉴 (구 Multi-Omics; MULTI_OMICS 탭 활성 시에만 활성화)
@@ -1683,6 +1687,17 @@ class MainWindow(QMainWindow):
                     
                     new_tab_name = f"Filtered: {tab_name} - p≤{criteria.adj_pvalue_max}, |FC|≥{criteria.log2fc_min}{direction_str}"
                 
+                elif dataset_type == DatasetType.MULTI_OMICS:
+                    # RNA-ATAC 통합 시트: concordance 범주 (presenter 와 같은 엔진)
+                    from models.data_models import Dataset as _Dataset
+                    from models.multi_omics_dataset import CONCORDANCE_FILTERS
+                    key = getattr(criteria, 'mo_concordance', 'All') or 'All'
+                    filtered_df = self.presenter.filter_engine.filter_multi_omics_by_concordance(
+                        _Dataset(name=tab_name, dataset_type=DatasetType.MULTI_OMICS,
+                                 dataframe=filtered_df), key)
+                    new_tab_name = (f"Filtered: {tab_name} - "
+                                    f"{dict(CONCORDANCE_FILTERS).get(key, key)}")
+
                 elif dataset_type == DatasetType.COMPOSITION:
                     # Cell-type composition: FDR 기준
                     stat_col = 'fdr' if 'fdr' in filtered_df.columns else (
@@ -1913,10 +1928,9 @@ class MainWindow(QMainWindow):
     def _on_meta_analysis(self):
         """Analysis → Meta-analysis: 설정 대화상자 → 실험 간 meta 분석 시트."""
         from gui.meta_analysis_dialog import MetaAnalysisDialog
-        criteria = self.filter_panel.get_filter_criteria()
-        dialog = MetaAnalysisDialog(self.presenter.datasets, self,
-                                    log2fc_min=criteria.log2fc_min,
-                                    adj_pvalue_max=criteria.adj_pvalue_max)
+        # every gene by default: the cutoffs only choose the listed rows (the meta
+        # FDR always uses every measured gene), so the DE filter is not carried over
+        dialog = MetaAnalysisDialog(self.presenter.datasets, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         self._run_meta_analysis(dialog.selected_names(), dialog.params())
@@ -3876,6 +3890,39 @@ class MainWindow(QMainWindow):
             self.logger.error(f"Failed to create meta volcano plot: {e}", exc_info=True)
             QMessageBox.critical(self, "Meta Volcano Error",
                                f"Failed to create meta volcano:\n{str(e)}")
+
+    def _on_meta_forest_requested(self):
+        """현재 Meta-analysis: Genes 시트에서 선택한(없으면 가장 유의한) 유전자의 forest plot."""
+        current = self.data_tabs.currentWidget()
+        model = current.model() if isinstance(current, QTableView) else None
+        df = model.dataframe() if isinstance(model, DataFrameTableModel) else None
+        if (df is None or 'meta_pvalue_fisher' not in df.columns
+                or not any(str(c).endswith('_log2FC') for c in df.columns)):
+            QMessageBox.warning(
+                self, "No Meta-Analysis Data",
+                "The forest plot runs on a 'Meta-analysis: Genes' sheet.\n"
+                "Run Analysis → Meta-analysis (across experiments) on 2 or more DE "
+                "datasets first.")
+            return
+        gene = ""
+        index = current.currentIndex()
+        if index.isValid() and 0 <= index.row() < len(df):
+            row = df.iloc[index.row()]
+            gene = str(row.get('symbol') if pd.notna(row.get('symbol', None))
+                       else row.get('gene_id', '') or '')
+        td = self.tab_data.get(self.data_tabs.currentIndex()) or {}
+        dataset = td.get('dataset')
+        recipe = (td.get('analysis_recipe')
+                  or (getattr(dataset, 'metadata', None) or {}).get('meta_recipe')
+                  or (getattr(dataset, 'metadata', None) or {}).get('analysis_recipe') or {})
+        try:
+            from gui.meta_forest_dialog import MetaForestDialog, not_combined_datasets
+            MetaForestDialog(df, self, gene=gene,
+                             not_combined=not_combined_datasets(recipe)).exec()
+        except Exception as e:
+            self.logger.error(f"Failed to create forest plot: {e}", exc_info=True)
+            QMessageBox.critical(self, "Forest Plot Error",
+                                 f"Failed to create the forest plot:\n{str(e)}")
 
     def _create_venn_from_comparison_sheet(self):
         """Comparison sheet에서 Venn diagram 생성"""

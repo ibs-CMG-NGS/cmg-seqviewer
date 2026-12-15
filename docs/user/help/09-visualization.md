@@ -251,4 +251,4 @@ When a pinned plot tab is active, a **Plot Settings** panel automatically appear
 8. Can be moved or floated like any standard dock panel
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md)

@@ -300,6 +300,33 @@ class TestExtractMetaSignature:
         assert conc.meta["direction_concordant_applied"] is True
         assert conc.meta["direction_concordant_required"] is True
 
+    def test_concordant_filter_reads_meta_analysis_values(self):
+        # what MetaAnalysisService writes: concordant / discordant
+        df = pd.DataFrame({
+            "symbol": ["A", "B", "C", "D"],
+            "meta_fdr_stouffer": [0.001, 0.001, 0.001, 0.2],
+            "meta_log2fc_mean": [1.5, -0.5, 2.0, 3.0],
+            "meta_direction": ["concordant", "concordant", "discordant", "concordant"],
+        })
+        conc = extract_meta_signature(df, 0.05, require_direction_concordant=True)
+        assert conc.symbols == ["A", "B"]          # C discordant, D not significant
+
+    def test_direction_keeps_the_rows_whose_meta_effect_goes_that_way(self):
+        df = pd.DataFrame({
+            "symbol": ["A", "B", "C", "D"],
+            "meta_fdr_stouffer": [0.001, 0.001, 0.001, 0.2],
+            "meta_log2fc_mean": [1.5, -0.5, 2.0, -3.0],
+        })
+        up = extract_meta_signature(df, 0.05, direction="UP")
+        down = extract_meta_signature(df, 0.05, direction="DOWN")
+        assert (up.symbols, up.direction) == (["A", "C"], "UP")
+        assert (down.symbols, down.direction) == (["B"], "DOWN")
+        assert down.meta["direction_requested"] == "DOWN"
+        assert extract_meta_signature(df, 0.05).symbols == ["A", "B", "C"]
+        # nothing left in that direction: an empty list, still labelled DOWN
+        none = extract_meta_signature(df.iloc[[0, 2]], 0.05, direction="DOWN")
+        assert (none.symbols, none.direction) == ([], "DOWN")
+
     def test_concordant_no_column_keeps_rows(self):
         df = pd.DataFrame({
             "symbol": ["A", "B"],

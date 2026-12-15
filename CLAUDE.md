@@ -49,7 +49,7 @@ action, dialog, keyboard shortcut, or a meaningfully changed workflow in
 `src/gui/*.py` — check whether a `docs/user/help/*.md` file needs a matching
 update:
 - New menu action / shortcut → add it to the relevant section's `.md` AND to
-  the shortcut table in `22-tips-shortcuts.md`.
+  the shortcut table in `23-tips-shortcuts.md`.
 - New dialog / workflow → add or extend the relevant file, or add a new
   `NN-slug.md` (the existing numbering has gaps from past insertions — match
   that pattern rather than renumbering everything).
@@ -81,9 +81,9 @@ desync it from the in-app TOC (the one exception — the generated site's
 root-redirect `index.html` — is injected at deploy time by the workflow
 itself, not committed to `docs/user/help/`).
 
-Known gap: every help page's "See also" line links to `../user-guide.md`,
-which is outside `docs/user/help/` (and thus outside the website's scope) —
-that link renders fine in-app but 404s on the website.
-`mkdocs.yml`'s `validation.links.not_found: ignore` exists specifically to
-keep that known, intentional gap from failing `mkdocs build --strict` in CI;
-don't tighten it without also resolving the underlying link.
+Every help page's "See also" line links to the broader user guide by its
+absolute GitHub URL, since `docs/user/user-guide.md` is outside
+`docs/user/help/` (it is neither on the website nor bundled with the app).
+Link to other `docs/user/*.md` files the same way, never with `../`:
+`mkdocs.yml` sets `validation.links.not_found: warn`, so a relative link out
+of `docs/user/help/` fails `mkdocs build --strict` in CI.

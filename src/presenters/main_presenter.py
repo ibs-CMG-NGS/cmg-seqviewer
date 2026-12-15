@@ -388,6 +388,15 @@ class MainPresenter(QObject):
                         self.fsm.trigger(Event.FILTER_FAILED)
                         return
 
+                    elif dataset_type == DatasetType.MULTI_OMICS:
+                        # RNA-ATAC 통합 시트: concordance 범주
+                        from models.multi_omics_dataset import CONCORDANCE_FILTERS
+                        key = getattr(criteria, 'mo_concordance', 'All') or 'All'
+                        filtered_df = self.filter_engine.filter_multi_omics_by_concordance(
+                            self.current_dataset, key)
+                        label = dict(CONCORDANCE_FILTERS).get(key, key)
+                        tab_name = f"Filtered: {label} ({len(filtered_df)})"
+
                     elif dataset_type == DatasetType.ATAC_SEQ:
                         # ATAC-seq: adj_pvalue, log2fc + ATAC 전용 필터
                         filtered_df = self._filter_atac_by_statistics(

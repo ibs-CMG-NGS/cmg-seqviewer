@@ -74,14 +74,17 @@ def test_compare_mode_has_no_meta_columns_or_warning():
 
 def test_meta_warns_only_when_datasets_share_a_control():
     svc = MetaAnalysisService()
-    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")])
+    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL")], log2fc_min=0.0,
+                      adj_pvalue_max=1.0)
     assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE, "Few Experiments"]
     assert "A vs CONTROL, B vs CONTROL" in r.notices[0].text
     assert META_COLS <= set(r.table.columns)
-    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL", organism="human")])
+    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL", organism="human")],
+                      log2fc_min=0.0, adj_pvalue_max=1.0)
     assert [n.title for n in r.notices] == ["Few Experiments"]
     assert META_COLS <= set(r.table.columns)
-    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL"), _de("C vs CTRL")])
+    r = svc.gene_meta([_de("A vs CONTROL"), _de("B vs CONTROL"), _de("C vs CTRL")],
+                      log2fc_min=0.0, adj_pvalue_max=1.0)
     assert [n.title for n in r.notices] == [SHARED_CONTROL_TITLE]
 
 
@@ -116,7 +119,11 @@ def test_result_payload_counts_match_table():
     assert p["meta_counts"]["significant_fisher"] > p["meta_counts"]["significant"]
     assert p["meta_counts"]["concordant_up"] == int((sig & conc & (t["meta_log2fc_mean"] > 0)).sum())
     assert p["meta_counts"]["discordant"] == int((sig & ~conc).sum())
-    assert len(p["top"]["discordant"]) == p["meta_counts"]["discordant"] > 0
+    # genes 25-29 go up in A and down in B: over all 150 genes the directional
+    # Stouffer FDR does not call them, the any-direction Fisher FDR does
+    assert len(p["top"]["discordant"]) == p["meta_counts"]["discordant"]
+    fisher_only = (t["meta_fdr_fisher"] <= 0.05) & ~sig
+    assert fisher_only.sum() > 0 and (t.loc[fisher_only, "meta_direction"] == "discordant").any()
     assert p["caveats"] and p["shared_control_warning"] is False
     json.dumps(p)  # JSON-safe
     assert "top" not in result_payload(r)
@@ -138,11 +145,16 @@ def test_select_term_ids_orders_by_best_fdr():
 def test_mcp_meta_genes_matches_gui_golden(tmp_path):
     svc = _mcp(tmp_path)
     ds = de_datasets()
-    out = svc.meta_genes(_register(svc, [ds["DE_A"], ds["DE_B"], ds["DE_C"]]))
+    # the goldens list genes passing 1 / 0.05; the MCP default (0 / 1) lists every gene
+    out = svc.meta_genes(_register(svc, [ds["DE_A"], ds["DE_B"], ds["DE_C"]]),
+                         log2fc_min=1.0, adj_pvalue_max=0.05)
     assert "error_code" not in out, out
     check_golden("stats_union_ABC", svc.registry.get(out["result_handle"]).dataframe)
+    every = svc.meta_genes(_register(svc, [ds["DE_A"], ds["DE_B"], ds["DE_C"]]))
+    assert every["rows"] > out["rows"]
 
-    out = svc.meta_genes(_register(svc, [ds["DE_A"], ds["DE_M"]]), cross_species=True)
+    out = svc.meta_genes(_register(svc, [ds["DE_A"], ds["DE_M"]]), cross_species=True,
+                         log2fc_min=1.0, adj_pvalue_max=0.05)
     check_golden("stats_cross_species_AM", svc.registry.get(out["result_handle"]).dataframe)
 
 

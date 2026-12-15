@@ -13,6 +13,35 @@ from models.data_models import Dataset, DatasetType
 
 
 # concordance 카테고리 상수
+#: Filter choices for an integrated sheet: (key, label). "concordant" /
+#: "discordant" take both directions; the others are one category.
+CONCORDANCE_FILTERS = [
+    ("All", "All"),
+    ("concordant", "Concordant (up + down)"),
+    ("Concordant_Both_UP", "Concordant, both up"),
+    ("Concordant_Both_DOWN", "Concordant, both down"),
+    ("discordant", "Discordant (both kinds)"),
+    ("Discordant_RNA_UP_ATAC_DOWN", "Discordant, RNA up"),
+    ("Discordant_RNA_DOWN_ATAC_UP", "Discordant, RNA down"),
+    ("RNA_only", "RNA only"),
+    ("ATAC_only", "ATAC only"),
+    ("Not_significant", "Not significant"),
+]
+
+
+def concordance_categories(key: str) -> list:
+    """The ConcordanceCategory values a CONCORDANCE_FILTERS key selects ([] = all)."""
+    groups = {
+        "concordant": [ConcordanceCategory.CONCORDANT_BOTH_UP,
+                       ConcordanceCategory.CONCORDANT_BOTH_DOWN],
+        "discordant": [ConcordanceCategory.DISCORDANT_RNA_UP,
+                       ConcordanceCategory.DISCORDANT_RNA_DOWN],
+    }
+    if not key or key == "All":
+        return []
+    return groups.get(key, [key])
+
+
 class ConcordanceCategory:
     CONCORDANT_BOTH_UP   = "Concordant_Both_UP"
     CONCORDANT_BOTH_DOWN = "Concordant_Both_DOWN"

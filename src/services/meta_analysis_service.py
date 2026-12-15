@@ -147,7 +147,7 @@ class MetaAnalysisService:
                 except Exception as e:
                     self.logger.error(f"Ortholog mapping failed for {ds.name}: {e}")
                     raise MetaAnalysisError("Ortholog Mapping Error",
-                                            f"{ds.name} 매핑 실패:\n{e}", level="critical") from e
+                                            f"{ds.name}: ortholog mapping failed:\n{e}", level="critical") from e
                 eff.append(dataclasses.replace(ds, dataframe=mdf, metadata=dict(ds.metadata)))
                 lines.append(f"• {ds.name}: {org} → human  "
                              f"{stat['mapped']:,}/{stat['n_in']:,} mapped "
@@ -160,11 +160,12 @@ class MetaAnalysisService:
         self.logger.info("Cross-species harmonization:\n  " + "\n  ".join(lines))
         if any_mapped:
             notice = Notice("information", "Cross-species Harmonization",
-                            "비인간 데이터셋을 human ortholog로 통일했습니다:\n\n" + "\n".join(lines))
+                            "Non-human datasets were mapped to their human orthologs:\n\n" + "\n".join(lines))
         else:
             notice = Notice("warning", "Cross-species Harmonization",
-                            "human 이외의 종이 감지되지 않아 remap이 일어나지 않았습니다.\n"
-                            "(gene_id가 Ensembl ID(ENSMUSG 등)인지 확인)\n\n" + "\n".join(lines))
+                            "No non-human dataset was detected, so no gene was remapped.\n"
+                            "(Check the datasets' organism, or that gene_id holds Ensembl "
+                            "IDs such as ENSMUSG…)\n\n" + "\n".join(lines))
         return eff, [notice]
 
     @staticmethod
@@ -197,6 +198,13 @@ class MetaAnalysisService:
         ``experiment_id`` contribute one representative comparison — the first
         of them listed in ``representatives``, else the first selected. The
         other comparisons stay in the table but are not combined.
+
+        With meta statistics the cutoffs only choose the rows: the statistics and
+        their FDR are computed over every gene the datasets measured (an FDR over
+        the listed genes only would be too small, and genes that change
+        moderately in every dataset would never be tested), and the per-dataset
+        columns show each dataset's own values for every listed gene, plus its
+        lfcSE when the dataset has one.
         """
         self.logger.info(f"Statistics comparison: log2FC >= {log2fc_min}, padj <= {adj_pvalue_max}")
         datasets = list(datasets)
@@ -306,6 +314,12 @@ class MetaAnalysisService:
             first_rows[dataset_name] = (by_symbol, by_gid)
 
         identifiers = [i for i in sorted(gene_mapping.keys(), key=str) if i in genes_to_show]
+        # combining 2+ experiments: every dataset's own values for each listed gene
+        # (not only where it passed). One experiment gives the plain Compare table.
+        combining = meta_stats and len(units) >= 2
+        value_names = [ds.name for ds in datasets] if combining else list(dataset_dfs)
+        full_rows = ({ds.name: self._full_rows(ds.dataframe) for ds in datasets}
+                     if combining else {})
         result_rows = []
         for identifier in identifiers:
             gm = gene_mapping[identifier]
@@ -314,50 +328,63 @@ class MetaAnalysisService:
             row["Status"] = ("Common" if identifier in common_genes
                              else f"Unique ({', '.join(datasets_with_gene)})")
             row["Found_in"] = f"{len(datasets_with_gene)}/{len(datasets)}"
-            for dataset_name, df in dataset_dfs.items():
-                by_symbol, by_gid = first_rows[dataset_name]
+            for dataset_name in value_names:
                 rec = None
-                if gm["symbol"]:
-                    rec = by_symbol.get(gm["symbol"])
-                elif gm["gene_id"]:
-                    rec = by_gid.get(gm["gene_id"])
+                if combining:
+                    lookup = full_rows[dataset_name]
+                    rec = lookup.get(gm["symbol"]) if gm["symbol"] else lookup.get(gm["gene_id"])
+                else:
+                    by_symbol, by_gid = first_rows[dataset_name]
+                    if gm["symbol"]:
+                        rec = by_symbol.get(gm["symbol"])
+                    elif gm["gene_id"]:
+                        rec = by_gid.get(gm["gene_id"])
                 if rec is not None:
-                    if "log2FC" in rec:
-                        row[f"{dataset_name}_log2FC"] = rec["log2FC"]
-                    if "padj" in rec:
-                        row[f"{dataset_name}_padj"] = rec["padj"]
-                    if "regulation" in rec:
-                        row[f"{dataset_name}_regulation"] = rec["regulation"]
+                    for key in ("log2FC", "padj", "lfcSE", "regulation"):
+                        if key in rec:
+                            row[f"{dataset_name}_{key}"] = rec[key]
                 else:
                     row[f"{dataset_name}_log2FC"] = None
                     row[f"{dataset_name}_padj"] = None
             result_rows.append(row)
 
         result_df = pd.DataFrame(result_rows)
+        n_tested = n_hidden = 0
         if meta_stats:
-            # matrices over the representative comparison of each experiment
+            # matrices over the representative comparison of each experiment, for
+            # every measured gene: the listed genes first, then all the others
             used = [u.used for u in units]
-            n_genes = len(identifiers)
-            P = np.full((n_genes, len(used)), np.nan)
+            stat_mapping = dict(gene_mapping)
+            stat_ids = list(identifiers) + self._other_measured_genes(datasets, stat_mapping)
+            P = np.full((len(stat_ids), len(used)), np.nan)
             L = np.full_like(P, np.nan)
             S = np.full_like(P, np.nan)
             for j, name in enumerate(used):
                 stats = full_lookup.get(name, {})
-                for i, identifier in enumerate(identifiers):
-                    gm = gene_mapping[identifier]
+                for i, identifier in enumerate(stat_ids):
+                    gm = stat_mapping[identifier]
                     v = stats.get(gm["symbol"]) or stats.get(gm["gene_id"])
                     if v is not None:
                         L[i, j], P[i, j], S[i, j] = v
             meta_cols = self._gene_meta_columns(P, L, S, used, len(units))
+            n_shown = len(identifiers)
             for col, values in meta_cols.items():
-                result_df[col] = values
+                result_df[col] = list(values[:n_shown])
+            if "meta_pvalue_stouffer" in meta_cols:
+                n_tested = int(np.isfinite(np.asarray(meta_cols["meta_pvalue_stouffer"],
+                                                      dtype=float)).sum())
+                hidden_fdr = np.asarray(meta_cols["meta_fdr_stouffer"][n_shown:], dtype=float)
+                n_hidden = int((hidden_fdr <= HIDDEN_FDR).sum())
             notices.extend(experiment_notices(units, kind="gene"))
+            if n_hidden:
+                notices.append(hidden_hits_notice(n_hidden, "gene", log2fc_min, adj_pvalue_max))
 
         ordered = ["gene_id", "symbol", "Status", "Found_in"] + GENE_META_COLUMNS
-        for dataset_name in dataset_dfs:
+        for dataset_name in value_names:
             ordered += [f"{dataset_name}_log2FC", f"{dataset_name}_padj"]
-            if f"{dataset_name}_regulation" in result_df.columns:
-                ordered.append(f"{dataset_name}_regulation")
+            for extra in ("lfcSE", "regulation"):
+                if f"{dataset_name}_{extra}" in result_df.columns:
+                    ordered.append(f"{dataset_name}_{extra}")
         result_df = result_df[[c for c in ordered if c in result_df.columns]]
 
         unique_counts = {}
@@ -381,6 +408,8 @@ class MetaAnalysisService:
                      "unique_per_dataset": unique_counts,
                      "datasets_with_hits": list(dataset_dfs),
                      "meta_stats": meta_stats,
+                     "n_tested": n_tested,
+                     "hidden_significant": n_hidden,
                      "experiments": [u.as_dict() for u in units],
                      "n_experiments": len(units)},
             recipe={"kind": "gene", "log2fc_min": log2fc_min, "adj_pvalue_max": adj_pvalue_max,
@@ -388,6 +417,65 @@ class MetaAnalysisService:
                     "cross_species": cross_species, "meta_stats": meta_stats,
                     "representatives": [u.used for u in units if len(u.members) > 1]},
         )
+
+    @staticmethod
+    def _gene_keys(df: Optional[pd.DataFrame]) -> List[Tuple[str, str]]:
+        """(gene_id, symbol) per row, as the gene table reads them: an Ensembl ID
+        in a symbol-only table is the gene_id."""
+        if df is None or df.empty:
+            return []
+        def col(name):
+            return df[name].fillna("").astype(str).str.strip().replace("nan", "").tolist()
+        if "symbol" in df.columns:
+            sym = col("symbol")
+            if "gene_id" in df.columns:
+                return list(zip(col("gene_id"), sym))
+            if sym and sym[0].startswith(("ENSMUSG", "ENSG")):
+                return [(s, "") for s in sym]
+            return [("", s) for s in sym]
+        if "gene_id" in df.columns:
+            return [(g, "") for g in col("gene_id")]
+        return []
+
+    @classmethod
+    def _other_measured_genes(cls, datasets: Sequence[Dataset],
+                              mapping: Dict[str, Dict[str, str]]) -> List[str]:
+        """Genes measured in ``datasets`` that ``mapping`` does not list yet; adds
+        them to ``mapping`` (identifier = symbol, else gene_id) and returns their
+        identifiers in a stable order."""
+        known = {v for gm in mapping.values() for v in (gm.get("symbol"), gm.get("gene_id")) if v}
+        added: List[str] = []
+        for ds in datasets:
+            for gid, sym in cls._gene_keys(ds.dataframe):
+                identifier = sym or gid
+                if not identifier or identifier in mapping or sym in known or gid in known:
+                    continue
+                mapping[identifier] = {"gene_id": gid, "symbol": sym}
+                known.update(v for v in (gid, sym) if v)
+                added.append(identifier)
+        return sorted(added, key=str)
+
+    @staticmethod
+    def _full_rows(df: Optional[pd.DataFrame]) -> Dict[str, Dict[str, Any]]:
+        """symbol / gene_id -> the dataset's own log2FC, padj, lfcSE and regulation
+        (whole table; first occurrence wins)."""
+        if df is None or df.empty:
+            return {}
+        cols = {}
+        for key, candidates in (("log2FC", _LFC_COLS), ("padj", ("padj", "adj_pvalue", "Padj")),
+                                ("lfcSE", _SE_COLS), ("regulation", ("regulation",))):
+            found = next((c for c in candidates if c in df.columns), None)
+            if found:
+                cols[key] = found
+        if not cols:
+            return {}
+        records = pd.DataFrame({k: df[c].to_numpy() for k, c in cols.items()}).to_dict("records")
+        out: Dict[str, Dict[str, Any]] = {}
+        for (gid, sym), rec in zip(MetaAnalysisService._gene_keys(df), records):
+            for key in (sym, gid):
+                if key:
+                    out.setdefault(key, rec)
+        return out
 
     @staticmethod
     def _gene_meta_columns(P: np.ndarray, L: np.ndarray, S: np.ndarray,
@@ -564,8 +652,14 @@ class MetaAnalysisService:
             rows.append(row)
         result_df = pd.DataFrame(rows)
 
+        n_tested = n_hidden = 0
         if meta_stats and len(units) >= 2:
-            tids = list(term_meta)
+            # every term of the combined lists (the listed ones first): an FDR over
+            # the listed terms only would be too small
+            shown = set(term_meta)
+            tids = list(term_meta) + sorted(
+                {t for u in units for t in first[u.used] if t and t != "nan" and t not in shown},
+                key=str)
             P = np.full((len(tids), len(units)), np.nan)
             L = np.full_like(P, np.nan)
             for j, unit in enumerate(units):
@@ -582,19 +676,25 @@ class MetaAnalysisService:
                                else np.nan)
             comb = combine_pvalues_matrix(P, L)
             ok = comb["ok"]
+            n = len(term_meta)
             if ok.any():
-                result_df["meta_pvalue_fisher"] = comb["fisher"]
-                result_df["meta_fdr_fisher"] = benjamini_hochberg(comb["fisher"])
-                result_df["meta_pvalue_stouffer"] = comb["stouffer"]
-                result_df["meta_fdr_stouffer"] = benjamini_hochberg(comb["stouffer"])
-                result_df["meta_log2fe_mean"] = comb["lfc_mean"]
+                fdr_stouffer = benjamini_hochberg(comb["stouffer"])
+                result_df["meta_pvalue_fisher"] = comb["fisher"][:n]
+                result_df["meta_fdr_fisher"] = benjamini_hochberg(comb["fisher"])[:n]
+                result_df["meta_pvalue_stouffer"] = comb["stouffer"][:n]
+                result_df["meta_fdr_stouffer"] = fdr_stouffer[:n]
+                result_df["meta_log2fe_mean"] = comb["lfc_mean"][:n]
                 result_df["meta_direction"] = np.where(
-                    ok, np.where(comb["concordant"], "concordant", "discordant"), None)
+                    ok, np.where(comb["concordant"], "concordant", "discordant"), None)[:n]
                 result_df["meta_found_in"] = [f"{k}/{len(units)}" if o else None
-                                              for k, o in zip(comb["k"], ok)]
-                result_df["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)
+                                              for k, o in zip(comb["k"][:n], ok[:n])]
+                result_df["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)[:n]
+                n_tested = int(ok.sum())
+                n_hidden = int((fdr_stouffer[n:] <= HIDDEN_FDR).sum())
         if meta_stats:
             notices.extend(experiment_notices(units, kind="term"))
+        if n_hidden:
+            notices.append(hidden_hits_notice(n_hidden, "term"))
 
         base_cols = ["term_id", "description", "ontology"]
         ds_cols = []
@@ -613,6 +713,7 @@ class MetaAnalysisService:
             notices=notices,
             summary={"safe_names": safe_names, "n_terms": len(result_df),
                      "n_requested": len(requested_ids),
+                     "n_tested": n_tested, "hidden_significant": n_hidden,
                      "meta_stats": meta_stats,
                      "experiments": [u.as_dict() for u in units],
                      "n_experiments": len(units)},
@@ -633,6 +734,8 @@ ONE_PER_EXPERIMENT_TITLE = "One Comparison per Experiment"
 SINGLE_EXPERIMENT_TITLE = "Only One Experiment"
 FEW_EXPERIMENTS_TITLE = "Few Experiments"
 TRUNCATED_GO_TITLE = "Significant-only GO Lists"
+HIDDEN_HITS_TITLE = "Significant Genes Not Listed"
+HIDDEN_FDR = 0.05
 
 GENE_META_COLUMNS = [
     "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer", "meta_fdr_stouffer",
@@ -705,6 +808,25 @@ def _result_title(meta_label: str, compare_label: str, n: int, meta_stats: bool,
     why = ("one experiment" if len(units) == 1 and len(units[0].members) > 1
            else "no combined statistics")
     return f"{compare_label} ({n} datasets, {why})"
+
+
+def hidden_hits_notice(n: int, kind: str, log2fc_min: Optional[float] = None,
+                       adj_pvalue_max: Optional[float] = None) -> Notice:
+    """``n`` genes / terms with Stouffer FDR <= HIDDEN_FDR are not rows of the table."""
+    if kind == "gene":
+        why = (f"no dataset has them at |log2FC| ≥ {log2fc_min:g} and padj ≤ "
+               f"{adj_pvalue_max:g} (or the intersection / unique options leave them out)")
+        fix = "Set the cutoffs to 0 and 1 to list every gene."
+        what = "genes"
+    else:
+        why = "they are not among the listed terms"
+        fix = "Leave the term IDs empty and set the term FDR to 1 to list every term."
+        what = "terms"
+    return Notice(
+        "information", HIDDEN_HITS_TITLE if kind == "gene" else "Significant Terms Not Listed",
+        f"{n:,} {what} have a meta Stouffer FDR ≤ {HIDDEN_FDR:g} but are not in the table: "
+        f"{why}.\n\nThe meta statistics and their FDR always use every {what[:-1]} the "
+        f"datasets tested; the cutoffs only choose which rows are listed. {fix}")
 
 
 def experiment_notices(units: Sequence[ExperimentUnit], kind: str = "gene") -> List[Notice]:

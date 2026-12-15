@@ -37,9 +37,13 @@ def render_go_dot(fig, df, params):
 
     params: top_n, x_axis('Gene Ratio'|'Fold Enrichment'), size_mode('Gene Count'|'Gene Ratio'|
             'Fold Enrichment'), sort_by('FDR'|'Gene Ratio'|'Fold Enrichment'|'Gene Count'),
-            palette, color_min, color_max, xlabel_text
+            palette, color_scale, color_auto, color_min, color_max, xlabel_text
 
     선택(어떤 term)은 항상 FDR 최소 Top N, 정렬(표시 순서)만 sort_by 로 조절한다.
+
+    color_scale '-log10(FDR)': 색 = -log10(FDR); color_auto(기본 True)면 범위는 그려진
+    term 의 최소~최대, 아니면 color_min~color_max (-log10 단위). color_scale 이 없는
+    params(이전 버전에서 저장된 그림)는 예전처럼 FDR 을 color_min~color_max 로 선형 표시한다.
     """
     # 크기 정규화 표(함수 내부 — 번들 inline 자기완결)
     _SIZE_NORM = {
@@ -102,7 +106,18 @@ def render_go_dot(fig, df, params):
                           else [f"Term {i+1}" for i in range(len(df))])]
     y_data = np.arange(len(y_labels))
 
-    if 'fdr' in df.columns:
+    if 'fdr' in df.columns and params.get('color_scale') == '-log10(FDR)':
+        fdr = pd.to_numeric(df['fdr'], errors='coerce').clip(lower=1e-300)
+        colors = -np.log10(fdr)
+        cmap = params.get('palette', 'YlOrRd')
+        color_label = "-log10(FDR)"
+        if params.get('color_auto', True):
+            vmin, vmax = float(colors.min()), float(colors.max())
+        else:
+            vmin, vmax = float(params.get('color_min', 0.0)), float(params.get('color_max', 10.0))
+        if not vmin < vmax:              # one term, or equal FDRs
+            vmin, vmax = vmin - 0.5, vmax + 0.5
+    elif 'fdr' in df.columns:            # saved by an earlier version: FDR, linear
         colors = df['fdr']
         cmap = params.get('palette', 'YlOrRd_r')
         color_label = "FDR"

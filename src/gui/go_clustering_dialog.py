@@ -218,7 +218,7 @@ class GOClusteringDialog(QDialog):
 
         # ── Clustering Parameters ── 두 개의 하위 그룹으로 나눠 가독성을 높인다:
         # "Cut Strategy"(어떻게 자를지) 와 "Valid Cluster Size Range"(크기 필터).
-        params_group = QGroupBox("⚙️ Clustering Parameters")
+        params_group = QGroupBox("Clustering Parameters")
         params_outer = QVBoxLayout(params_group)
         params_outer.setSpacing(10)
 
@@ -367,12 +367,12 @@ class GOClusteringDialog(QDialog):
         layout.addSpacing(10)
         
         # How to Use
-        howto_group = QGroupBox("📖 How to Use")
+        howto_group = QGroupBox("How to Use")
         howto_layout = QVBoxLayout(howto_group)
         
         howto_text = QLabel(
             "<ol style='margin-left: -20px;'>"
-            "<li><b>Set Similarity Threshold</b> — 0.7 recommended (higher = fewer, tighter clusters)</li>"
+            "<li><b>Set Similarity Threshold</b> — 0.7 recommended (higher = tighter clusters, more singletons)</li>"
             "<li><b>Set Min Terms</b> — minimum members for a valid cluster (default 2)</li>"
             "<li><b>Click 'Run Clustering'</b> — Jaccard similarity + hierarchical clustering</li>"
             "<li><b>Explore grid</b> — click a cluster cell to see its detail network</li>"
@@ -387,7 +387,7 @@ class GOClusteringDialog(QDialog):
         layout.addWidget(howto_group)
         
         # Visualization Guide
-        guide_group = QGroupBox("📊 Cluster Grid Guide")
+        guide_group = QGroupBox("Cluster Grid Guide")
         guide_layout = QVBoxLayout(guide_group)
         
         help_content = QTextEdit()
@@ -499,7 +499,7 @@ class GOClusteringDialog(QDialog):
         layout = QVBoxLayout(tab)
         
         # Settings panel with GroupBox
-        settings_group = QGroupBox("🎨 Visualization Settings")
+        settings_group = QGroupBox("Visualization Settings")
         settings_layout = QHBoxLayout(settings_group)
         settings_layout.setContentsMargins(8, 8, 8, 8)
         
@@ -1046,15 +1046,19 @@ class GOClusteringDialog(QDialog):
             1 for members in self.clusters.values()
             if self.min_cluster_size <= len(members) <= self.max_cluster_size
         )
-        grid_rows   = max(1, ceil(n_valid / GRID_COLS))
+        grid_cols   = max(1, min(GRID_COLS, n_valid))
+        grid_rows   = max(1, ceil(n_valid / grid_cols))
         # figure.dpi includes the screen's device pixel ratio; widget sizes are
         # logical pixels
         dpi         = self.figure.get_dpi() / self.canvas.device_pixel_ratio
         # 뷰포트 가로 픽셀 → 인치 (스크롤바 너비 약 20px 제외)
         viewport_w  = self.canvas_scroll.viewport().width() - 20
         fig_w_in    = max(8.0, viewport_w / dpi)
-        # 행 하나당 약 3.5인치 (2줄 헤더 + 노드 영역), 최소 6인치
-        fig_h_in    = max(6.0, grid_rows * 3.5)
+        # The cells are square (set_aspect('equal') below), so the grid is as tall
+        # as its rows of cells: a fixed height per row left wide blank bands above
+        # and below the grid. A cell is at most 4.5 inches (few clusters).
+        cell_in     = min(fig_w_in / grid_cols, 4.5)
+        fig_h_in    = grid_rows * cell_in + 0.3
 
         self.figure.set_size_inches(fig_w_in, fig_h_in)
         # 캔버스 고정 높이 업데이트 (QScrollArea가 세로 스크롤 담당)
@@ -1137,6 +1141,7 @@ class GOClusteringDialog(QDialog):
         # ══════════════════════════════════════════════════════════════════
         cluster_positions = {}   # node_idx → (canvas_x, canvas_y)
         cell_info = []           # (col, row, cluster_id, members, local_pos, color)
+        header_texts = []        # (text artist, id line, full name, cell left x) — fitted below
 
         GRID_COLS   = 4          # 고정 열 수 (클러스터가 많으면 행만 추가)
         CELL_W      = 1.0        # 셀 너비 (정규화 단위)
@@ -1226,21 +1231,22 @@ class GOClusteringDialog(QDialog):
                     break
             id_line = f"C{cluster_id:03d}  (n={len(members)})"
             name_line = ""
+            header_fs = max(5, self.label_size - 1)
             if desc_col:
                 for m in members:
                     if self.clustered_df.loc[m, 'is_representative']:
-                        full = str(self.clustered_df.loc[m, desc_col])
-                        name_line = (full[:38] + '…') if len(full) > 40 else full
+                        name_line = str(self.clustered_df.loc[m, desc_col])
                         break
-            rep_label = f"{id_line}\n{name_line}" if name_line else id_line
-            ax.text(ox + CELL_W * 0.5,
-                    oy + CELL_H - header_h * 0.5,
-                    rep_label,
-                    fontsize=max(5, self.label_size - 1),
-                    ha='center', va='center',
-                    color='#222222', weight='bold',
-                    clip_on=True, zorder=3,
-                    linespacing=1.4)
+            txt = ax.text(ox + CELL_W * 0.5,
+                          oy + CELL_H - header_h * 0.5,
+                          f"{id_line}\n{name_line}" if name_line else id_line,
+                          fontsize=header_fs,
+                          ha='center', va='center',
+                          color='#222222', weight='bold',
+                          clip_on=True, zorder=3,
+                          linespacing=1.4)
+            if name_line:
+                header_texts.append((txt, id_line, name_line, ox))
 
         # ── Convex hull (옵션) ────────────────────────────────────────────
         if self.show_hulls:
@@ -1385,7 +1391,23 @@ class GOClusteringDialog(QDialog):
             self.figure.tight_layout()
         except Exception:
             pass
-        
+
+        # shorten each cluster name until it fits its cell (after the limits, aspect
+        # and layout are final), so a long name does not run into the next cell
+        if header_texts:
+            try:
+                renderer = self.figure.canvas.get_renderer()
+                ax.apply_aspect()
+                room = 0.94 * abs(ax.transData.transform((CELL_W, 0))[0]
+                                  - ax.transData.transform((0, 0))[0])
+                for txt, id_line, full, _ox in header_texts:
+                    n = len(full)
+                    while n > 8 and txt.get_window_extent(renderer).width > room:
+                        n = int(n * 0.92)
+                        txt.set_text(f"{id_line}\n{full[:n].rstrip()}…")
+            except Exception:
+                pass
+
         self.canvas.draw()
         
     def _on_network_hover(self, event):

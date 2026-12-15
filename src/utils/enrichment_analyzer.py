@@ -248,6 +248,17 @@ class EnrichmentAnalyzer:
                 "W1 no background supplied — local GO uses all GO-annotated genes of the "
                 "organism as the population (supply a background for a DE-tested universe).")
 
+        local_go: List[Any] = []
+
+        def run_local_go(lib: str) -> List[Any]:
+            # One GOATOOLS run tests BP, CC and MF together (FDR within each); every
+            # library keeps only its own terms. Handing the whole run to each library
+            # listed every term once per ticked library, under that library's label.
+            if not local_go:
+                local_go.append(self._goatools_call(study_entrez, population_entrez,
+                                                    organism, one_sided=one_sided))
+            return [r for r in local_go[0] if getattr(r, "NS", lib) == lib]
+
         results: List[RawResult] = []
         for lib in libraries:
             # 라벨 관례: GO={direction}_{ontology}, KEGG=KEGG_{direction}
@@ -283,9 +294,7 @@ class EnrichmentAnalyzer:
                     warnings.append("W1 mouse GO: no online library — using local (GOATOOLS) (A3).")
                     try:
                         results.append(
-                            RawResult(label, "goatools",
-                                      self._goatools_call(study_entrez, population_entrez, organism,
-                                  one_sided=one_sided),
+                            RawResult(label, "goatools", run_local_go(lib),
                                       meta={"population": population_entrez or [],
                                             "engine_effective": engine_effective})
                         )
@@ -312,9 +321,7 @@ class EnrichmentAnalyzer:
             else:
                 try:
                     results.append(
-                        RawResult(label, "goatools",
-                                  self._goatools_call(study_entrez, population_entrez, organism,
-                                  one_sided=one_sided),
+                        RawResult(label, "goatools", run_local_go(lib),
                                   meta={"population": population_entrez or [],
                                         "engine_effective": engine_effective})
                     )

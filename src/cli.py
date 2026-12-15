@@ -719,6 +719,7 @@ def cmd_enrichment(args: argparse.Namespace) -> int:
         request = EnrichmentRequest(
             source="meta", meta_cutoff=args.meta_cutoff,
             meta_direction_required=args.meta_direction_required,
+            direction=args.direction,
             organism=args.organism, libraries=libraries, engine=args.engine,
             background=background,
             extra={"one_sided": args.one_sided, "prerank": args.prerank},
@@ -1347,10 +1348,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mg = msub.add_parser("genes", help="유전자 수준 meta (GUI Analysis → Meta-analysis, Genes와 동일)")
     _meta_common(p_mg)
-    p_mg.add_argument("--log2fc-min", type=float, default=1.0,
-                      help="|log2FC| 하한 (default: 1.0)")
-    p_mg.add_argument("--adj-pvalue-max", type=float, default=0.05,
-                      help="adj p-value 상한 (default: 0.05)")
+    p_mg.add_argument("--log2fc-min", type=float, default=0.0,
+                      help="표에 나열할 유전자의 |log2FC| 하한 (default: 0 = 모든 유전자). "
+                           "meta 통계와 FDR은 항상 측정된 모든 유전자로 계산")
+    p_mg.add_argument("--adj-pvalue-max", type=float, default=1.0,
+                      help="표에 나열할 유전자의 adj p-value 상한 (default: 1)")
     p_mg.add_argument("--common-only", action="store_true",
                       help="모든 데이터셋에서 통과한 유전자만")
     p_mg.add_argument("--no-unique", action="store_true",
@@ -1436,7 +1438,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_enrich.add_argument("--engine-background", action="store_true",
                           help="modules/significant 모드: 배경을 데이터셋 유전자 대신 엔진 기본으로")
     p_enrich.add_argument("--direction", choices=["UP", "DOWN", "TOTAL"], default="TOTAL",
-                          help="dataset 모드: 방향 (default: TOTAL)")
+                          help="dataset / meta 모드: 방향 — UP, DOWN 또는 둘 다(TOTAL). "
+                               "meta 모드는 meta 효과(meta_log2fc_mean)의 부호 (default: TOTAL)")
     p_enrich.add_argument("--fc-min", type=float, default=1.0,
                           help="dataset 모드: |log2FC| 하한 (default: 1.0)")
     p_enrich.add_argument("--fdr-max", type=float, default=0.05,
@@ -1455,7 +1458,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_enrich.add_argument("--gene-list-file", default=None,
                           help="paste 모드: 유전자 목록 파일 (한 줄에 하나)")
     p_enrich.add_argument("--meta-cutoff", type=float, default=0.05,
-                          help="meta 모드: meta_fdr_fisher 상한 (default: 0.05)")
+                          help="meta 모드: meta_fdr_stouffer 상한 (예전 표는 meta_fdr_fisher; "
+                               "default: 0.05)")
     p_enrich.add_argument("--meta-direction-required", action="store_true",
                           help="meta 모드: meta_direction과 부호 불일치 행 제거")
     p_enrich.add_argument("--prerank", action="store_true",

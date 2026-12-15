@@ -507,9 +507,12 @@ cmg-seqviewer-cli meta terms go_a.csv go_b.csv --out meta_terms.csv
 cmg-seqviewer-cli meta terms go_a.csv go_b.csv --term-ids GO:0006955 hsa04110
 ```
 
-`meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes enter the
-table), `--common-only`, `--no-unique`, and `--cross-species` (mouse/rat/
-macaque/marmoset → human orthologs). Inputs that share a recorded Experiment ID
+`meta genes` takes `--log2fc-min` / `--adj-pvalue-max` (which genes are listed:
+those passing in any dataset; default 0 and 1, every gene), `--common-only`,
+`--no-unique`, and `--cross-species` (mouse/rat/macaque/marmoset → human
+orthologs). The meta statistics and their FDR always use every gene the inputs
+measured, whatever the cutoffs; `meta terms` likewise uses every term of the
+combined lists. Inputs that share a recorded Experiment ID
 count as one experiment; `--representative` (a dataset name, input file or
 `--db-id`, repeatable) picks which comparison represents it, default the first.
 `meta terms` leaves GO lists that keep only significant terms out of the
@@ -591,6 +594,10 @@ cmg-seqviewer-cli enrichment --mode paste --gene-list-file genes.txt \
 # e.g. exported from a GUI Meta-analysis: Genes sheet or `meta genes --out`)
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
   --meta-cutoff 0.05 --out results/meta_go.csv
+
+# only the genes whose meta effect goes up (or DOWN); TOTAL (default) = both
+cmg-seqviewer-cli enrichment meta_signature.csv --mode meta \
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
 
 # GSEA prerank instead of ORA on the same meta-signature source
 cmg-seqviewer-cli enrichment meta_signature.csv --mode meta --prerank
@@ -744,7 +751,9 @@ cmg-seqviewer-cli meta genes study1_DE.csv study2_DE.csv study3_DE.csv \
 cmg-seqviewer-cli plot results/meta.csv --plot-type meta_volcano \
   --out results/meta_volcano.png
 cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
-  --out results/meta_go.csv
+  --meta-direction-required --direction UP --out results/meta_go_up.csv
+cmg-seqviewer-cli enrichment results/meta.csv --mode meta --meta-cutoff 0.05 \
+  --meta-direction-required --direction DOWN --out results/meta_go_down.csv
 ```
 
 ### Meta-analysis next to a time course
@@ -773,4 +782,4 @@ cmg-seqviewer-cli meta link meta=results/meta.csv ts=study1_timeseries.csv \
 - **GUI is unavailable** — that is expected; all commands above run headlessly.
 
 ---
-**See also**: [User Guide](../user-guide.md) · [FAQ](24-faq.md) · [AI Agent / MCP](19a-ai-agent-mcp.md)
+**See also**: [User Guide](https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md) · [FAQ](24-faq.md) · [AI Agent / MCP](19a-ai-agent-mcp.md)

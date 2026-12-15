@@ -77,9 +77,9 @@ class EnrichmentRequest:
             problems.append(f"unknown source: {self.source}")
         if self.direction not in REQUEST_DIRECTIONS:
             problems.append(f"invalid direction: {self.direction}")
-        if self.direction == DIRECTION_ALL and self.source != "dataset":
-            problems.append(f"direction={DIRECTION_ALL!r} requires source='dataset' "
-                            "(paste/meta have no per-direction fold-change data)")
+        if self.direction == DIRECTION_ALL and self.source not in ("dataset", "meta"):
+            problems.append(f"direction={DIRECTION_ALL!r} requires source='dataset' or "
+                            "'meta' (a pasted list has no fold changes)")
         if self.organism not in VALID_ORGANISMS:
             problems.append(f"invalid organism: {self.organism}")
         if self.engine not in VALID_ENGINES:

@@ -421,7 +421,7 @@ class VolcanoPlotWidget(QWidget):
         )
         self._labels.legend_check.setChecked(self.show_legend)
         self._labels.changed.connect(self._plot)
-        labels_group = QGroupBox("Plot Labels & Legend")
+        labels_group = QGroupBox("Plot Labels && Legend")
         lv = QVBoxLayout(labels_group)
         lv.addWidget(self._labels)
         left_panel.addWidget(labels_group)
@@ -429,7 +429,7 @@ class VolcanoPlotWidget(QWidget):
         # ── Figure Style & Export ────────────────────────────────────
         self._style = FigureStylePanel()
         self._style.changed.connect(self._plot)
-        style_group = QGroupBox("Figure Style & Export")
+        style_group = QGroupBox("Figure Style && Export")
         sv = QVBoxLayout(style_group)
         sv.addWidget(self._style)
         left_panel.addWidget(style_group)
@@ -1254,7 +1254,7 @@ class HeatmapWidget(QWidget):
         left_panel.addWidget(custom_group)
 
         # --- Plot Labels & Legend ---
-        labels_group = QGroupBox("Plot Labels & Legend")
+        labels_group = QGroupBox("Plot Labels && Legend")
         labels_vbox = QVBoxLayout()
         self._labels = PlotLabelsPanel()
         self._labels.changed.connect(self._plot)
@@ -1263,7 +1263,7 @@ class HeatmapWidget(QWidget):
         left_panel.addWidget(labels_group)
 
         # --- Figure Style & Export ---
-        style_group = QGroupBox("Figure Style & Export")
+        style_group = QGroupBox("Figure Style && Export")
         style_vbox = QVBoxLayout()
         self._style = FigureStylePanel()
         self._style.changed.connect(self._plot)

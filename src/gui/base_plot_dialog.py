@@ -119,13 +119,13 @@ class BasePlotDialog(QDialog):
 
         self._setup_controls(left_layout)           # 서브클래스 제공
 
-        labels_group = QGroupBox("Plot Labels & Legend")
+        labels_group = QGroupBox("Plot Labels && Legend")
         lv = QVBoxLayout()
         lv.addWidget(self._labels)
         labels_group.setLayout(lv)
         left_layout.addWidget(labels_group)
 
-        style_group = QGroupBox("Figure Style & Export")
+        style_group = QGroupBox("Figure Style && Export")
         sv = QVBoxLayout()
         sv.addWidget(self._style)
         style_group.setLayout(sv)

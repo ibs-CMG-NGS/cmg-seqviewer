@@ -13,14 +13,10 @@ repo_name: ibs-CMG-NGS/cmg-seqviewer
 docs_dir: docs/user/help
 site_dir: site
 
-# Every help page links to ../user-guide.md (docs/user/user-guide.md) in its
-# "See also" line — intentionally outside docs_dir/this site's scope (that
-# broader docs/user/*.md set is a separate, not-yet-synced doc surface, see
-# CLAUDE.md). Keep that one link class as a warning instead of a --strict
-# build failure; any other broken internal link should still fail CI.
+# A broken link between help pages fails `mkdocs build --strict` in CI.
 validation:
   links:
-    not_found: ignore
+    not_found: warn
 
 theme:
   name: material
