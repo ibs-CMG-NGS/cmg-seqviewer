@@ -29,6 +29,10 @@ current dataset is.
 
 ## 11.2 The Compare Datasets dialog
 
+![Compare Datasets dialog](assets/11-compare-dialog@2x.png)
+*Statistics comparison of three DE results: genes with |log2FC| ≥ 1 and
+padj ≤ 0.05 in any of them.*
+
 1. **Comparison type** — the dataset list shows only the datasets that fit:
 
  - **Statistics** (DE): genes passing **|log2FC| ≥** and **padj ≤** (filled
@@ -58,13 +62,20 @@ cross-species choices are remembered for the next comparison in the session.
 
 ## 11.3 Comparison Results
 
+![Comparison: Statistics sheet](assets/11-comparison-sheet@2x.png)
+*The comparison opens in a new tab and under **Cross-Dataset Results** in the
+Datasets tree.*
+
 The Statistics tab includes:
 
 - **gene_id, symbol:** Gene identifiers
 
-- **Status:** Common, Unique_Dataset1, etc.
+- **Status:** **Common** (passes in every dataset) or **Unique (…)** with the
+ datasets it passes in
 
-- **Found_in:** Comma-separated list of datasets
+- **Found_in:** in how many datasets it passes, e.g. `2/3`
+
+- **nan** in a dataset's columns: the gene did not pass in that dataset
 
 - **Dataset columns:** For each dataset:
 
@@ -75,6 +86,9 @@ The Statistics tab includes:
 ## 11.4 Venn Diagram
 
 Visualize overlap between 2-3 datasets:
+
+![Venn diagram](assets/11-venn-diagram@2x.png)
+*DEGs of three time points: shared and time-point-specific genes.*
 
 ### From Loaded Datasets:
 
