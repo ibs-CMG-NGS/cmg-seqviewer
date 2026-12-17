@@ -107,8 +107,21 @@ class Shots:
     # README + help 1
     def shot_main_window(self):
         win = self.main_window()
+        # Split View: the Datasets tree and the Filter panel side by side
+        win._act_split_btn.setChecked(True)
+        win._on_act_split_toggled(True)
+        fp = win.filter_panel
+        fp.filter_tabs.setCurrentIndex(1)                     # 📊 Statistical
+        fp.adj_pvalue_input.setValue(0.05)
+        fp.log2fc_input.setValue(1.0)
+        settle(self.app, 0.8)
         save(win, self.app, "01-main-window", self.help)
         save(win, self.app, "main-window", self.readme)
+        win._act_split_btn.setChecked(False)
+        win._on_act_split_toggled(False)
+        win._on_act_dataset_clicked(True)
+        win._act_dataset_btn.setChecked(True)
+        settle(self.app, 0.4)
 
     # help 3
     def shot_database_browser(self):
@@ -404,16 +417,95 @@ class Shots:
         print("    workbench:", dlg.status_label.text())
 
     # README
+    @staticmethod
+    def volcano(df):
+        """A volcano plot with the top 10 genes labelled."""
+        from gui.visualization_dialog import VolcanoPlotDialog
+        dlg = VolcanoPlotDialog(df)
+        dlg._widget.annot_mode_combo.setCurrentIndex(1)            # Top N (by significance)
+        return dlg
+
     def shot_readme_plots(self):
         from gui.venn_dialog import VennDiagramDialog
-        from gui.visualization_dialog import VolcanoPlotDialog
         # Visualization → Volcano Plot renames these columns before opening the dialog
         df = self.dataset("LPS 24h vs Ctrl DE").dataframe.rename(
             columns={"log2fc": "log2FC", "adj_pvalue": "padj"})
-        self.plot_dialog(VolcanoPlotDialog(df), "volcano-plot", self.readme, (1040, 720))
+        self.plot_dialog(self.volcano(df), "volcano-plot", self.readme, (1040, 720))
         dlg = VennDiagramDialog([self.dataset(f"LPS {t} vs Ctrl DE") for t in TIMES])
         dlg.filter_combo.setCurrentIndex(1)                         # DEG only
         self.plot_dialog(dlg, "venn-diagram", self.readme, (980, 700))
+
+    # help 2, 7, 9, 11 — loading a file with unusual column names, comparing
+    # datasets, and the basic plots
+    def shot_sections(self):
+        import pandas as pd
+        from gui.column_mapper_dialog import ColumnMapperDialog
+        from gui.compare_dialog import CompareDialog
+        from gui.go_comparison_dot_plot_dialog import GOComparisonDotPlotDialog
+        from gui.venn_dialog import VennDiagramDialog
+        from models.data_models import DatasetType
+        from utils.data_loader import DataLoader
+
+        # 2: a limma-style table whose column names the app does not recognise
+        de = self.dataset("LPS 24h vs Ctrl DE").dataframe
+        raw = pd.DataFrame({"Gene": de["gene_id"], "Symbol": de["symbol"],
+                            "logFC": de["log2fc"].round(3), "AveExpr": de["base_mean"].round(1),
+                            "P.Value": de["pvalue"].map(lambda v: float(f"{v:.3g}")),
+                            "BH_adj": de["adj_pvalue"].map(lambda v: float(f"{v:.3g}"))})
+        auto = DataLoader()._map_columns(raw, DatasetType.DIFFERENTIAL_EXPRESSION)
+        print(f"    auto-detected: {auto}")
+        dlg = ColumnMapperDialog(raw, DatasetType.DIFFERENTIAL_EXPRESSION, auto)
+        for std, col in {"gene_id": "Gene", "log2fc": "logFC", "pvalue": "P.Value",
+                         "adj_pvalue": "BH_adj", "base_mean": "AveExpr"}.items():
+            combo = dlg.mapping_combos[std]
+            combo.setCurrentIndex(combo.findData(col))
+        dlg.show()
+        settle(self.app)
+        dlg.resize(760, 640)
+        save(dlg, self.app, "02-column-mapper", self.help)
+        dlg.close()
+
+        # 11: the Compare Datasets dialog, the three time points ticked
+        win = self.main_window()
+        names = [f"LPS {t} vs Ctrl DE" for t in TIMES]
+        dlg = CompareDialog(win.presenter.datasets, win, preselect=names,
+                            defaults={"log2fc_min": 1.0, "adj_pvalue_max": 0.05})
+        dlg.show()
+        settle(self.app)
+        dlg.resize(640, 680)
+        save(dlg, self.app, "11-compare-dialog", self.help)
+        params = dlg.params()
+        dlg.close()
+        win._perform_basic_comparison(params["dataset_names"], params["comparison_type"], params)
+        settle(self.app, 0.5)
+        print(f"    {win.data_tabs.tabText(win.data_tabs.currentIndex())}: "
+              f"{win.data_tabs.currentWidget().model().rowCount()} genes")
+        save(win, self.app, "11-comparison-sheet", self.help)
+
+        # 7: the GO lists of the three time points side by side
+        go_names = [f"LPS {t} vs Ctrl GO+KEGG" for t in TIMES]
+        missing = [a for a in go_names if a not in win.presenter.datasets]
+        if missing:
+            win._on_database_datasets_selected([self.ids[a] for a in missing])
+            settle(self.app, 0.5)
+        win._perform_basic_comparison(go_names, "go_term", {
+            "comparison_type": "go_term", "dataset_names": go_names, "term_ids": []})
+        settle(self.app, 0.5)
+        go_cmp = win.tab_data[win.data_tabs.currentIndex()]["dataset"]
+        print(f"    {go_cmp.name}: {len(go_cmp.dataframe)} rows")
+        part = self.subset(go_cmp, gene_set="UP", ontology="BP")
+        part.metadata = dict(go_cmp.metadata)
+        dlg = GOComparisonDotPlotDialog(part)
+        dlg._auto_color_range()                   # the colour range of the plotted terms
+        self.plot_dialog(dlg, "07-go-comparison-dot-plot", self.help, (1180, 720))
+
+        # 9: the volcano plot and Venn diagram (also in the README)
+        df = self.dataset("LPS 24h vs Ctrl DE").dataframe.rename(
+            columns={"log2fc": "log2FC", "adj_pvalue": "padj"})
+        self.plot_dialog(self.volcano(df), "09-volcano-plot", self.help, (1040, 720))
+        dlg = VennDiagramDialog([self.dataset(f"LPS {t} vs Ctrl DE") for t in TIMES])
+        dlg.filter_combo.setCurrentIndex(1)                         # DEG only
+        self.plot_dialog(dlg, "11-venn-diagram", self.help, (980, 700))
 
 
 SHOTS = {
@@ -424,6 +516,7 @@ SHOTS = {
     "enrichment": "shot_enrichment",
     "atac-multi-group": "shot_atac_and_multi_group",
     "readme-plots": "shot_readme_plots",
+    "sections": "shot_sections",
     "uc-clustering": "shot_uc_clustering",
     "uc-enrichment": "shot_uc_enrichment",
     "uc-meta": "shot_uc_meta",

@@ -39,7 +39,7 @@ All sections of this guide (numbers match the first/second-level headings; click
 ## 1.1 Overview
 
 ![Main Window](assets/01-main-window@2x.png)
-*Main window with six datasets loaded: the Datasets panel on the left and a DE table on the right.*
+*Main window with six datasets loaded, in Split View: the Datasets panel, the Filter panel (Statistical tab) and a DE table.*
 
 
 CMG-SeqViewer is a comprehensive tool for analyzing and visualizing
@@ -64,7 +64,8 @@ CMG-SeqViewer is a comprehensive tool for analyzing and visualizing
 The interface consists of four main areas:
 
 - **Left side:** two panels, switched with the icons on the far-left bar
- (or shown side by side in Split View):
+ (☰ Datasets, ⊟ Filter); **∥** at the bottom of the bar (Split View) shows
+ them side by side, as in the picture above:
 
  - **Datasets** — tree of all loaded datasets and their derived sheets
  (Filtered, Comparison, Plot); click a node to switch tabs. The **▶ Compare…**

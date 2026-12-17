@@ -24,30 +24,30 @@ class ColumnMapperDialog(QDialog):
     # 표준 컬럼 정의
     STANDARD_COLUMNS = {
         DatasetType.DIFFERENTIAL_EXPRESSION: {
-            'gene_id': '유전자 ID (필수)',
-            'log2fc': 'log2 Fold Change (필수)',
-            'pvalue': 'p-value (선택)',
-            'adj_pvalue': 'Adjusted p-value (필수)',
-            'base_mean': 'Base Mean (선택)',
+            'gene_id': 'Gene ID (required)',
+            'log2fc': 'log2 Fold Change (required)',
+            'pvalue': 'p-value (optional)',
+            'adj_pvalue': 'Adjusted p-value (required)',
+            'base_mean': 'Base Mean (optional)',
         },
         DatasetType.GO_ANALYSIS: {
-            'description': 'GO Term/Description (필수)',
-            'term_id': 'Term ID (선택)',
-            'gene_count': 'Gene Count (필수)',
-            'pvalue': 'p-value (선택)',
-            'fdr': 'FDR (필수)',
-            'gene_symbols': 'Gene Symbols (선택)',
+            'description': 'GO Term/Description (required)',
+            'term_id': 'Term ID (optional)',
+            'gene_count': 'Gene Count (required)',
+            'pvalue': 'p-value (optional)',
+            'fdr': 'FDR (required)',
+            'gene_symbols': 'Gene Symbols (optional)',
         },
         DatasetType.ATAC_SEQ: {
-            'peak_id': 'Peak ID (필수)',
-            'log2fc': 'log2 Fold Change (필수)',
-            'adj_pvalue': 'Adjusted p-value (필수)',
-            'pvalue': 'p-value (선택)',
-            'chromosome': 'Chromosome (선택)',
-            'peak_start': 'Peak Start (선택)',
-            'peak_end': 'Peak End (선택)',
-            'nearest_gene': 'Nearest Gene (선택)',
-            'annotation': 'Annotation (선택)',
+            'peak_id': 'Peak ID (required)',
+            'log2fc': 'log2 Fold Change (required)',
+            'adj_pvalue': 'Adjusted p-value (required)',
+            'pvalue': 'p-value (optional)',
+            'chromosome': 'Chromosome (optional)',
+            'peak_start': 'Peak Start (optional)',
+            'peak_end': 'Peak End (optional)',
+            'nearest_gene': 'Nearest Gene (optional)',
+            'annotation': 'Annotation (optional)',
         },
     }
     
@@ -86,19 +86,19 @@ class ColumnMapperDialog(QDialog):
         
         # 안내 메시지
         info_label = QLabel(
-            "📋 <b>컬럼 매핑 설정</b><br>"
-            "Excel 파일의 컬럼을 표준 컬럼명으로 매핑하세요.<br>"
-            "자동 감지된 매핑을 확인하고 필요시 수정할 수 있습니다."
+            "📋 <b>Column mapping</b><br>"
+            "Match the columns of your file to the app's standard columns.<br>"
+            "The detected matches are filled in; check them and change any that are wrong."
         )
         info_label.setWordWrap(True)
         layout.addWidget(info_label)
         
         # 데이터셋 타입 표시
-        type_label = QLabel(f"<b>데이터셋 타입:</b> {self.dataset_type.value}")
+        type_label = QLabel(f"<b>Dataset type:</b> {self.dataset_type.value}")
         layout.addWidget(type_label)
         
         # 데이터 미리보기
-        preview_group = QGroupBox("데이터 미리보기 (처음 5행)")
+        preview_group = QGroupBox("Data preview (first 5 rows)")
         preview_layout = QVBoxLayout(preview_group)
         
         self.preview_table = QTableWidget()
@@ -110,14 +110,14 @@ class ColumnMapperDialog(QDialog):
         layout.addWidget(preview_group)
         
         # 매핑 설정
-        mapping_group = QGroupBox("컬럼 매핑")
+        mapping_group = QGroupBox("Column mapping")
         mapping_layout = QVBoxLayout(mapping_group)
         
         # 매핑 테이블 헤더
         header_layout = QHBoxLayout()
-        header_layout.addWidget(QLabel("<b>표준 컬럼</b>"))
-        header_layout.addWidget(QLabel("<b>Excel 컬럼</b>"))
-        header_layout.addWidget(QLabel("<b>미리보기</b>"))
+        header_layout.addWidget(QLabel("<b>Standard column</b>"))
+        header_layout.addWidget(QLabel("<b>Column in your file</b>"))
+        header_layout.addWidget(QLabel("<b>First value</b>"))
         mapping_layout.addLayout(header_layout)
         
         # 매핑 콤보박스들
@@ -134,7 +134,7 @@ class ColumnMapperDialog(QDialog):
             
             # Excel 컬럼 선택 콤보박스
             combo = QComboBox()
-            combo.addItem("-- 선택 안함 --", None)
+            combo.addItem("-- not mapped --", None)
             for col in self.dataframe.columns:
                 combo.addItem(col, col)
             combo.currentIndexChanged.connect(self._on_mapping_changed)
@@ -155,13 +155,13 @@ class ColumnMapperDialog(QDialog):
         # 설정 저장/불러오기
         settings_layout = QHBoxLayout()
         
-        self.save_mapping_check = QCheckBox("이 매핑을 기본값으로 저장")
+        self.save_mapping_check = QCheckBox("Save this mapping as the default")
         self.save_mapping_check.setChecked(False)
         settings_layout.addWidget(self.save_mapping_check)
         
         settings_layout.addStretch()
         
-        self.reset_btn = QPushButton("🔄 초기화")
+        self.reset_btn = QPushButton("🔄 Reset")
         self.reset_btn.clicked.connect(self._reset_mapping)
         settings_layout.addWidget(self.reset_btn)
         
@@ -171,11 +171,11 @@ class ColumnMapperDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
         
-        self.cancel_btn = QPushButton("취소")
+        self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(self.cancel_btn)
         
-        self.ok_btn = QPushButton("✅ 확인")
+        self.ok_btn = QPushButton("✅ OK")
         self.ok_btn.clicked.connect(self._validate_and_accept)
         self.ok_btn.setDefault(True)
         btn_layout.addWidget(self.ok_btn)
@@ -226,7 +226,7 @@ class ColumnMapperDialog(QDialog):
             if original_col and original_col in self.dataframe.columns:
                 # 첫 번째 non-null 값 표시
                 first_value = self.dataframe[original_col].dropna().iloc[0] if len(self.dataframe[original_col].dropna()) > 0 else "N/A"
-                preview_label.setText(f"예: {first_value}")
+                preview_label.setText(f"e.g. {first_value}")
             else:
                 preview_label.setText("")
     
@@ -259,8 +259,8 @@ class ColumnMapperDialog(QDialog):
         if missing_fields:
             QMessageBox.warning(
                 self,
-                "필수 필드 누락",
-                f"다음 필수 필드를 매핑해야 합니다:\n\n" + "\n".join(f"• {f}" for f in missing_fields)
+                "Required Columns Missing",
+                "Map these required columns:\n\n" + "\n".join(f"• {f}" for f in missing_fields)
             )
             return
         

@@ -61,6 +61,28 @@ Your input file should contain columns for:
 *Note: Column names are case-insensitive. The tool will automatically
  detect variations like "Log2FoldChange", "log2fc", etc.*
 
+### When the columns are not recognised: Column Mapping
+
+If a required column cannot be found (for example a limma table with
+`logFC` and `BH_adj`), the **Column Mapping** dialog opens before the file is
+loaded:
+
+![Column Mapping dialog](assets/02-column-mapper@2x.png)
+*A limma-style table: Gene ID, log2FC, p-value, adjusted p-value and base
+mean are matched to the file's `Gene`, `logFC`, `P.Value`, `BH_adj` and
+`AveExpr` columns.*
+
+- The top table previews the first rows of the file.
+
+- Each standard column has a list of the file's columns; the detected
+ matches are filled in. Fix any that are wrong, or set **-- not mapped --**.
+ *(required)* columns must be mapped; **OK** names any that are missing.
+
+- **First value** shows what the chosen column holds, as a quick check.
+
+- Tick **Save this mapping as the default** to reuse it for the next file of
+ the same type. **Reset** returns to the detected matches.
+
 *This section describes the DE format. GO/KEGG, Multi-Group, ATAC, Composition,
 and Expression Summary have their own schemas — see sections **5**, **15**,
 **13**, **20**, and **21**. Expression Summary is loaded through the database

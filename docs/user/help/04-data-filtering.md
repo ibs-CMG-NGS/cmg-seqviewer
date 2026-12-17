@@ -2,6 +2,9 @@
 
 ## 4.1 Filter Panel
 
+![Filter panel in Split View](assets/01-main-window@2x.png)
+*The Filter panel (middle) next to the Datasets tree, with the Statistical tab open.*
+
 The **Filter** panel (Ctrl+2) filters the current sheet — the line
 **Applies to: dataset › sheet** at the top shows which one. It has two tabs,
 and **Apply Filter** in a tab uses that tab's settings only:

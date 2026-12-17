@@ -40,23 +40,30 @@ GO:0008150
 
 ## 7.4 Comparison Results Table
 
-The result tab contains one row per GO term with columns for each dataset:
+The result tab contains one row per GO term (and gene set) with columns for
+each dataset:
 
 | Column | Description |
 |---|---|
 | `term_id` | GO/KEGG term identifier (e.g., `GO:0006915`) |
+| `gene_set` | UP / DOWN / TOTAL (or a module), when the GO results have gene sets: a term is compared within its gene set |
 | `description` | Term name / description |
 | `ontology` | BP / MF / CC / KEGG |
-| `<Dataset>_fdr` | Adjusted p-value (FDR) for each dataset |
+| `<Dataset>_fe` | Fold enrichment in each dataset |
+| `<Dataset>_fdr` | Adjusted p-value (FDR) in each dataset |
 | `<Dataset>_gene_count` | Number of enriched genes |
-| `<Dataset>_fold_enrichment` | Fold enrichment score |
-| `found_in` | Comma-separated list of datasets where the term is significant |
 
-Terms not found in a dataset receive `NaN` for that dataset's columns.
+Terms not found in a dataset receive `NaN` for that dataset's columns. To
+combine the evidence across datasets (combined p-values, FDR), use
+**Analysis → Meta-analysis** with GO/KEGG terms (Section 11.7).
 
 ## 7.5 GO Term Comparison Dot Plot
 
 After running a GO Term Comparison, visualize the result as a dot plot:
+
+![GO/KEGG Term Comparison dot plot](assets/07-go-comparison-dot-plot@2x.png)
+*UP / BP terms of three time points side by side: colour = −log10(FDR) (range
+set with **Auto**), size = fold enrichment, an empty circle = not in that list.*
 
 1. Switch to the **"Comparison: GO Terms"** tab
 2. Click **Visualization → GO/KEGG Dot Plot**

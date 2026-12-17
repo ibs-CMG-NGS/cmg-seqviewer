@@ -19,6 +19,10 @@ The **Visualization** menu is organized into groups. General single-dataset
 
 Visualize differential expression with log2FC vs. -log10(padj):
 
+![Volcano plot](assets/09-volcano-plot@2x.png)
+*Volcano plot of a DE table: up- and down-regulated genes past the cutoffs in
+colour, the top genes labelled.*
+
 - Select **Visualization → Volcano Plot** (or **Ctrl+V**)
 
 - Hover over points to see gene details (tooltip auto-adjusts to stay visible)

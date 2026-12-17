@@ -687,13 +687,15 @@ class GONetworkDialog(BasePlotDialog):
             self.canvas.draw()
             return
 
-        # 동적 figure 크기 (표시될 term 수 기반)
         n_shown = min(len(rep_df), self._top_n_spin.value())
+        # The figure fills the canvas (it is not in a scroll area): a figure shorter
+        # than the canvas left the strip below it unpainted, showing an earlier plot.
         # figure.dpi includes the screen's device pixel ratio; widget sizes are logical pixels
         dpi = self.figure.dpi / self.canvas.device_pixel_ratio
-        canvas_w_px = self.canvas.width()
+        canvas_w_px, canvas_h_px = self.canvas.width(), self.canvas.height()
         w_in = (canvas_w_px / dpi) if canvas_w_px > 50 else 8.0
-        self.figure.set_size_inches(w_in, max(5.0, n_shown * 0.38 + 1.5))
+        h_in = (canvas_h_px / dpi) if canvas_h_px > 50 else max(5.0, n_shown * 0.38 + 1.5)
+        self.figure.set_size_inches(w_in, h_in)
 
         render_go_cluster_dot(self.figure, rep_df, self._dotplot_params())
 
