@@ -180,6 +180,19 @@ class MetaAnalysisService:
             return ids or None
         return None
 
+    @staticmethod
+    def all_term_ids(datasets: Sequence[Dataset]) -> List[str]:
+        """Every term ID of the datasets (union, first-seen order)."""
+        seen: Dict[str, None] = {}
+        for ds in datasets:
+            df = ds.dataframe
+            if df is None or StandardColumns.TERM_ID not in df.columns:
+                continue
+            for t in df[StandardColumns.TERM_ID].astype(str).str.strip().str.upper():
+                if t and t != "NAN":
+                    seen.setdefault(t, None)
+        return list(seen)
+
     # --------------------------------------------------------------- gene level
 
     def gene_meta(self, datasets: Sequence[Dataset], *, log2fc_min: float = 1.0,

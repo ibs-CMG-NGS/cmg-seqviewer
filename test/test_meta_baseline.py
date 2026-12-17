@@ -31,6 +31,7 @@ class _FakeWindow:
     """Minimal stand-in for MainWindow: the attributes the compare methods touch."""
 
     _show_meta_notice = mw.MainWindow._show_meta_notice
+    _show_tab_of = mw.MainWindow._show_tab_of
     _compare_statistics = mw.MainWindow._compare_statistics
     _compare_go_terms = mw.MainWindow._compare_go_terms
     _run_meta_analysis = mw.MainWindow._run_meta_analysis

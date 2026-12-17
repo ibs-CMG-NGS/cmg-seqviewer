@@ -2425,6 +2425,7 @@ class MainWindow(QMainWindow):
         comparison_tab_name = f"Comparison: Gene List ({len(datasets)} datasets)"
         table = self._create_data_tab(comparison_tab_name, sheet_type='comparison')
         self.populate_table(table, result_df)
+        self._show_tab_of(table)
         self.logger.info(f"Gene list comparison completed: {len(result_df)} genes across {len(datasets)} datasets")
 
     def _show_meta_notice(self, level, title, text):
@@ -2439,6 +2440,8 @@ class MainWindow(QMainWindow):
 
         if params is not None:
             term_ids = MetaAnalysisService.resolve_term_ids(params.get('term_ids') or None)
+            if not term_ids:    # the dialog: "empty compares every term"
+                term_ids = MetaAnalysisService.all_term_ids(datasets)
         else:   # 예전 프로젝트: Filter 패널의 term 목록
             criteria = self.filter_panel.get_filter_criteria()
             term_ids = MetaAnalysisService.resolve_term_ids(criteria.term_id_list,
@@ -2455,8 +2458,10 @@ class MainWindow(QMainWindow):
         comp_dataset = result.to_dataset()
         table = self._create_data_tab(result.title, sheet_type='comparison')
         self.populate_table(table, result.table, comp_dataset)
+        self._show_tab_of(table)
 
-        # 비교 탭으로 자동 이동
+    def _show_tab_of(self, table):
+        """Switch to the tab that holds ``table`` (a new comparison sheet)."""
         new_tab_index = self.data_tabs.indexOf(table)
         if new_tab_index >= 0:
             self.data_tabs.setCurrentIndex(new_tab_index)
@@ -2492,6 +2497,7 @@ class MainWindow(QMainWindow):
 
         table = self._create_data_tab(result.title, sheet_type='comparison')
         self.populate_table(table, result.table)
+        self._show_tab_of(table)
 
     def _update_comparison_panel_datasets(self):
         """데이터셋 목록이 바뀔 때 presenter가 부르는 훅.

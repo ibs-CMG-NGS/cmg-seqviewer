@@ -116,6 +116,7 @@ class _Win:
     _compare_gene_list = mw.MainWindow._compare_gene_list
     _replay_comparison = mw.MainWindow._replay_comparison
     _show_meta_notice = mw.MainWindow._show_meta_notice
+    _show_tab_of = mw.MainWindow._show_tab_of
     _compare_preselect = mw.MainWindow._compare_preselect
     _compare_dialog_defaults = mw.MainWindow._compare_dialog_defaults
 
@@ -126,8 +127,10 @@ class _Win:
         self.presenter = SimpleNamespace(datasets=_all(),
                                          current_dataset=SimpleNamespace(name=current) if current else None)
         self.dataset_manager = SimpleNamespace(selected_root_datasets=lambda: list(selected))
-        self.data_tabs = SimpleNamespace(indexOf=lambda _t: -1, setCurrentIndex=lambda _i: None)
-        self.tabs, self.tables, self.recipes = [], [], []
+        self.tabs, self.tables, self.recipes, self.shown = [], [], [], []
+        self.data_tabs = SimpleNamespace(indexOf=lambda t: self._made.index(t),
+                                         setCurrentIndex=self.shown.append)
+        self._made = []
         self._pending = None
 
     @property
@@ -142,7 +145,8 @@ class _Win:
 
     def _create_data_tab(self, name, sheet_type=None):
         self.tabs.append(name)
-        return object()
+        self._made.append(object())
+        return self._made[-1]
 
     def populate_table(self, table, df, dataset=None):
         self.tables.append(df)
@@ -292,3 +296,26 @@ def test_tree_compare_button_shows_selection_and_emits_it(qtbot):
     assert emitted[-1] == ["DE_A", "DE_C"]
     tree.clearSelection()
     assert panel.compare_btn.text() == "▶ Compare…"
+
+
+def test_every_comparison_switches_to_its_new_tab(no_boxes):
+    win = _Win()
+    win._perform_basic_comparison(["DE_A", "DE_B"], STATISTICS, {
+        "log2fc_min": 1.0, "adj_pvalue_max": 0.05, "common_only": False,
+        "include_unique": True, "cross_species": False})
+    sym = list(de_datasets()["DE_A"].dataframe["symbol"][:3])
+    win._perform_basic_comparison(["DE_A", "DE_B"], GENE_LIST, {"gene_list": sym})
+    win._perform_basic_comparison(["GO_1", "GO_2"], GO_TERM, {"term_ids": GO_TERMS[:5]})
+    assert win.shown == [0, 1, 2]
+
+
+def test_empty_term_ids_compare_every_term(no_boxes):
+    """The dialog says "empty compares every term": it used to stop with
+    "GO Term ID List Required"."""
+    win = _Win()
+    win._perform_basic_comparison(["GO_1", "GO_2"], GO_TERM, {"term_ids": []})
+    assert not no_boxes and len(win.tables) == 1
+    ds = go_datasets()
+    every = set(ds["GO_1"].dataframe["term_id"].str.upper()) | set(
+        ds["GO_2"].dataframe["term_id"].str.upper())
+    assert set(win.tables[0]["term_id"].str.upper()) == every
