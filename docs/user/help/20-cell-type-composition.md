@@ -44,6 +44,14 @@ composition dataset).
 - **Mean proportion by condition** — grouped bars per cell type, one bar per
   `PropMean.<condition>` column, optionally shown as percentages.
 
+![Cell-Type Composition: PropRatio](assets/20-composition-ratio@2x.png)
+*PropRatio view of a synthetic mouse cortex experiment (4 control and 4 LPS
+samples): microglia, infiltrating macrophages and astrocytes increase, and
+the neuron share drops. `ns` marks cell types with FDR above the threshold.*
+
+![Cell-Type Composition: mean proportion by condition](assets/20-composition-means@2x.png)
+*The same table in the Mean proportion by condition view, shown as %.*
+
 Controls:
 
 | Control | Meaning |
