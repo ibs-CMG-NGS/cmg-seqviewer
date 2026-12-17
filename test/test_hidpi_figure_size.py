@@ -97,3 +97,27 @@ def test_expression_distribution_figure_fills_the_canvas(qtbot):
     _on_2x_screen(dlg, qtbot)
     dlg._fit_figure_to_canvas()
     assert _logical_width(dlg.figure) == pytest.approx(dlg.canvas.width(), abs=2)
+
+
+def test_volcano_axis_labels_stay_inside_the_figure_after_a_resize(qtbot):
+    """The volcano laid its margins out once (tight_layout()) for the figure's first
+    size; in a smaller window the y-axis label was cut off at the left edge."""
+    import numpy as np
+    from gui.visualization_dialog import VolcanoPlotDialog
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"gene_id": [f"g{i}" for i in range(300)],
+                       "symbol": [f"G{i}" for i in range(300)],
+                       "log2FC": rng.normal(0, 2, 300), "padj": rng.uniform(1e-20, 1, 300)})
+    dlg = VolcanoPlotDialog(df)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    dlg.resize(1040, 720)
+    QApplication.processEvents()
+    w = dlg._widget
+    w.canvas._set_device_pixel_ratio(RATIO)
+    w.canvas.draw()
+    renderer = w.figure.canvas.get_renderer()
+    ax = w.figure.axes[0]
+    for label in (ax.yaxis.label, ax.xaxis.label):
+        box = label.get_window_extent(renderer)
+        assert box.x0 >= 0 and box.y0 >= 0, label.get_text()

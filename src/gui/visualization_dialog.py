@@ -453,8 +453,10 @@ class VolcanoPlotWidget(QWidget):
         right_panel = QVBoxLayout(right_widget)
         right_panel.setContentsMargins(0, 0, 0, 0)
 
-        # Matplotlib Figure
-        self.figure = Figure(figsize=(self.fig_width, self.fig_height))
+        # Matplotlib Figure. The margins are laid out on every draw (also after the
+        # canvas is resized): a one-off tight_layout() left them sized for the
+        # figure's first size and clipped the y-axis label in a smaller window.
+        self.figure = Figure(figsize=(self.fig_width, self.fig_height), layout="tight")
         self.canvas = FigureCanvas(self.figure)
         self.toolbar = NavigationToolbar(self.canvas, self)
 
@@ -657,13 +659,15 @@ class VolcanoPlotWidget(QWidget):
                                  arrowprops=dict(arrowstyle="->"),
                                  zorder=1000)
         self.annot.set_visible(False)
+        self.annot.set_in_layout(False)       # the hover box does not move the margins
         self.figure.canvas.mpl_connect("motion_notify_event", self._on_hover)
 
         # PlotLabelsPanel 재적용 (다이얼로그에선 패널이 최종 권한)
         if hasattr(self, '_labels'):
             self._labels.apply_to_axes(ax)
 
-        self.figure.tight_layout()
+        # no figure.tight_layout() here: it would replace the figure's "tight" layout
+        # engine (margins laid out on every draw) with a one-off layout
         self.canvas.draw()
 
     # ── Gene Annotation 관련 메서드 ───────────────────────────────────────────
