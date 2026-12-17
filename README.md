@@ -16,7 +16,7 @@
 
 ![CMG-SeqViewer main window](docs/images/main-window@2x.png)
 
-*Main window — the dataset tree (the Filter panel opens in the same place) and the Excel-like data view.*
+*Main window in Split View — the Datasets tree, the Filter panel (statistical cutoffs for the current sheet) and the Excel-like data view.*
 
 ---
 

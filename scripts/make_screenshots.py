@@ -107,8 +107,21 @@ class Shots:
     # README + help 1
     def shot_main_window(self):
         win = self.main_window()
+        # Split View: the Datasets tree and the Filter panel side by side
+        win._act_split_btn.setChecked(True)
+        win._on_act_split_toggled(True)
+        fp = win.filter_panel
+        fp.filter_tabs.setCurrentIndex(1)                     # 📊 Statistical
+        fp.adj_pvalue_input.setValue(0.05)
+        fp.log2fc_input.setValue(1.0)
+        settle(self.app, 0.8)
         save(win, self.app, "01-main-window", self.help)
         save(win, self.app, "main-window", self.readme)
+        win._act_split_btn.setChecked(False)
+        win._on_act_split_toggled(False)
+        win._on_act_dataset_clicked(True)
+        win._act_dataset_btn.setChecked(True)
+        settle(self.app, 0.4)
 
     # help 3
     def shot_database_browser(self):
