@@ -61,6 +61,9 @@ def test_cluster_dot_plot_fills_the_canvas(qtbot):
     _on_2x_screen(dlg, qtbot)
     dlg._update_plot()
     assert _logical_width(dlg.figure) == pytest.approx(dlg.canvas.width(), abs=2)
+    # and as tall: a shorter figure left an unpainted strip (an earlier plot) below it
+    logical_h = dlg.figure.get_figheight() * dlg.figure.dpi / RATIO
+    assert logical_h == pytest.approx(dlg.canvas.height(), abs=2)
 
 
 def test_clustering_network_canvas_matches_its_figure(qtbot):
