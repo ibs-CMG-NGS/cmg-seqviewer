@@ -11,7 +11,8 @@ website show ``@2x`` images at half their pixel size, so they stay sharp on
 high-DPI screens.
 
 The data is the synthetic demo of scripts/make_demo_data.py (the repository is
-public), the same data users download for the use cases in Help section 1a. The
+public), the same data users download for the use cases in Help section 1a;
+the single-cell shots (Help 20-22) use the synthetic tables of scrna_demo.py. The
 script never touches your database or settings: the app's data folder and
 QSettings point into a temporary folder, deleted at the end. The use-case shots
 run the app's own GO enrichment, which needs GO annotation files: they are kept
@@ -508,6 +509,48 @@ class Shots:
         self.plot_dialog(dlg, "11-venn-diagram", self.help, (980, 700))
 
 
+    # help 20, 21, 22 — single-cell views, on the synthetic tables of scrna_demo.py
+    def shot_scrna(self):
+        import scrna_demo
+        from gui.composition_dialog import CompositionDialog
+        from gui.expression_distribution_dialog import ExpressionDistributionDialog
+        from gui.expression_summary_dialog import ExpressionSummaryDialog
+        from utils.composition_loader import CompositionLoader
+        from utils.expression_distribution_loader import ExpressionDistributionLoader
+        from utils.expression_summary_loader import ExpressionSummaryLoader
+
+        comp = CompositionLoader().load_from_dataframe(
+            scrna_demo.composition(), name="Cortex LPS vs Control composition")
+        print(f"    composition: {int((comp.dataframe['fdr'] <= 0.05).sum())} of "
+              f"{len(comp.dataframe)} cell types FDR<=0.05")
+        self.plot_dialog(CompositionDialog(comp), "20-composition-ratio", self.help, (1100, 660))
+        dlg = CompositionDialog(comp)
+        dlg.means_radio.setChecked(True)
+        self.plot_dialog(dlg, "20-composition-means", self.help, (1100, 660))
+
+        pb = scrna_demo.pseudobulk()
+        dist = ExpressionDistributionLoader().load_from_dataframe(
+            pb, name="Cortex LPS pseudobulk",
+            distribution_schema={"layout": "pseudobulk", "pct_scale": "0-100",
+                                 "sample_unit": "biological_replicate"})
+        dlg = ExpressionDistributionDialog(dist, initial_genes=["Il1b", "Lcn2"])
+        dlg.plot_combo.setCurrentText("Box + points")      # one point per sample
+        self.plot_dialog(dlg, "21-expression-distribution", self.help, (1240, 800))
+
+        summary = ExpressionSummaryLoader().load_from_dataframe(
+            scrna_demo.summary(pb), name="Cortex LPS mean expression",
+            expression_schema={"pct_scale": "0-100"})
+        markers = ["Slc17a7", "Gad1", "Pvalb", "Sst", "Aqp4", "P2ry12", "Ms4a7",
+                   "Mbp", "Pdgfra", "Cldn5"]
+        dlg = ExpressionSummaryDialog(summary, initial_genes=markers)
+        dlg.cell_type_list.selectAll()
+        self.plot_dialog(dlg, "22-expression-dot-plot", self.help, (1240, 800))
+        dlg = ExpressionSummaryDialog(summary, initial_genes=markers)
+        dlg.cell_type_list.selectAll()
+        dlg.view_combo.setCurrentIndex(1)                          # Top-N heatmap
+        self.plot_dialog(dlg, "22-expression-heatmap", self.help, (1240, 800))
+
+
 SHOTS = {
     "main-window": "shot_main_window",
     "database-browser": "shot_database_browser",
@@ -517,6 +560,7 @@ SHOTS = {
     "atac-multi-group": "shot_atac_and_multi_group",
     "readme-plots": "shot_readme_plots",
     "sections": "shot_sections",
+    "scrna": "shot_scrna",
     "uc-clustering": "shot_uc_clustering",
     "uc-enrichment": "shot_uc_enrichment",
     "uc-meta": "shot_uc_meta",

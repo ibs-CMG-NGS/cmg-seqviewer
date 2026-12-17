@@ -121,6 +121,13 @@ Open the dataset in the Database Browser, then choose
   Long cell-type labels are truncated to **Label length**; hover a dot to see
   the full gene/cell-type name, mean, pct, and n_cells.
 
+![Expression Summary: dot plot](assets/22-expression-dot-plot@2x.png)
+*Ten marker genes across every cell type of a synthetic mouse cortex summary
+(Select all). Dot size is % expressing, colour is mean expression.*
+
+![Expression Summary: Top-N heatmap](assets/22-expression-heatmap@2x.png)
+*The same genes and cell types as a Z-score heatmap.*
+
 ## 22.6 Export and CLI
 
 - **Export Data** saves the currently displayed long table (dot plot) or

@@ -116,16 +116,23 @@ Open the dataset in the Database Browser, then choose
   gene(s). Use **Top 10 by mean**, **Select all**, or **Clear**. The list is
   ranked by mean and keeps your selection when genes change.
 - **Group by**: `Condition`, `Dataset`, or `Sample` (only columns present in
-  the table). `Condition` is the default and draws side-by-side violins for
-  each condition; individual sample values are overlaid as points.
-- **Plot type**: Violin, Box, Strip, or Box + points. Quantile input forces
-  Box/range because there are no cell-level values.
+  the table). `Condition` is the default and draws one violin or box per
+  condition, side by side, for each cell type.
+- **Plot type**: Violin, Box, Strip, or Box + points. Strip and Box + points
+  draw one point per sample; Violin and Box draw the shape only. With few
+  samples per condition, Box + points shows the data most honestly.
+  Quantile input forces Box/range because there are no sample values.
 - **Min n_cells / Min % expressing**: remove low-support groups.
 - **Log scale (y)**: useful for long-tailed expression.
 - **Label length**: truncate long cell-type labels.
 
 The plot is refit to the window on resize. **Refresh Plot** redraws with the
 current filters.
+
+![Expression Distribution: Box + points](assets/21-expression-distribution@2x.png)
+*Il1b and Lcn2 in a synthetic pseudobulk table (4 control and 4 LPS samples),
+grouped by condition, Box + points. Each point is one sample. Il1b rises in
+microglia and macrophages, Lcn2 in astrocytes and endothelial cells.*
 
 ## 21.6 Export
 
