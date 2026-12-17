@@ -1216,6 +1216,9 @@ where you choose the datasets, the comparison type and its options:</p>
 <p>Datasets you selected in the tree are ticked in advance; otherwise the
 current dataset is.</p>
 <h2 id="112-the-compare-datasets-dialog">11.2 The Compare Datasets dialog<a class="headerlink" href="#112-the-compare-datasets-dialog" title="Permanent link">&para;</a></h2>
+<p><img alt="Compare Datasets dialog" src="../assets/11-compare-dialog%402x.png" />
+<em>Statistics comparison of three DE results: genes with |log2FC| ≥ 1 and
+padj ≤ 0.05 in any of them.</em></p>
 <ol>
 <li>
 <p><strong>Comparison type</strong> — the dataset list shows only the datasets that fit:</p>
@@ -1251,16 +1254,23 @@ current dataset is.</p>
 datasets, thresholds and options (Section 17). The union / intersection and
 cross-species choices are remembered for the next comparison in the session.</p>
 <h2 id="113-comparison-results">11.3 Comparison Results<a class="headerlink" href="#113-comparison-results" title="Permanent link">&para;</a></h2>
+<p><img alt="Comparison: Statistics sheet" src="../assets/11-comparison-sheet%402x.png" />
+<em>The comparison opens in a new tab and under <strong>Cross-Dataset Results</strong> in the
+Datasets tree.</em></p>
 <p>The Statistics tab includes:</p>
 <ul>
 <li>
 <p><strong>gene_id, symbol:</strong> Gene identifiers</p>
 </li>
 <li>
-<p><strong>Status:</strong> Common, Unique_Dataset1, etc.</p>
+<p><strong>Status:</strong> <strong>Common</strong> (passes in every dataset) or <strong>Unique (…)</strong> with the
+ datasets it passes in</p>
 </li>
 <li>
-<p><strong>Found_in:</strong> Comma-separated list of datasets</p>
+<p><strong>Found_in:</strong> in how many datasets it passes, e.g. <code>2/3</code></p>
+</li>
+<li>
+<p><strong>nan</strong> in a dataset's columns: the gene did not pass in that dataset</p>
 </li>
 <li>
 <p><strong>Dataset columns:</strong> For each dataset:</p>
@@ -1274,6 +1284,8 @@ cross-species choices are remembered for the next comparison in the session.</p>
 </ul>
 <h2 id="114-venn-diagram">11.4 Venn Diagram<a class="headerlink" href="#114-venn-diagram" title="Permanent link">&para;</a></h2>
 <p>Visualize overlap between 2-3 datasets:</p>
+<p><img alt="Venn diagram" src="../assets/11-venn-diagram%402x.png" />
+<em>DEGs of three time points: shared and time-point-specific genes.</em></p>
 <h3 id="from-loaded-datasets">From Loaded Datasets:<a class="headerlink" href="#from-loaded-datasets" title="Permanent link">&para;</a></h3>
 <ol>
 <li>

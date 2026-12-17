@@ -1165,7 +1165,8 @@ column contract (<code>term_id</code>, <code>description</code>, <code>gene_set<
 the comparison table and dot plot treat them identically.</p>
 </blockquote>
 <h2 id="74-comparison-results-table">7.4 Comparison Results Table<a class="headerlink" href="#74-comparison-results-table" title="Permanent link">&para;</a></h2>
-<p>The result tab contains one row per GO term with columns for each dataset:</p>
+<p>The result tab contains one row per GO term (and gene set) with columns for
+each dataset:</p>
 <table>
 <thead>
 <tr>
@@ -1179,6 +1180,10 @@ the comparison table and dot plot treat them identically.</p>
 <td>GO/KEGG term identifier (e.g., <code>GO:0006915</code>)</td>
 </tr>
 <tr>
+<td><code>gene_set</code></td>
+<td>UP / DOWN / TOTAL (or a module), when the GO results have gene sets: a term is compared within its gene set</td>
+</tr>
+<tr>
 <td><code>description</code></td>
 <td>Term name / description</td>
 </tr>
@@ -1187,26 +1192,27 @@ the comparison table and dot plot treat them identically.</p>
 <td>BP / MF / CC / KEGG</td>
 </tr>
 <tr>
+<td><code>&lt;Dataset&gt;_fe</code></td>
+<td>Fold enrichment in each dataset</td>
+</tr>
+<tr>
 <td><code>&lt;Dataset&gt;_fdr</code></td>
-<td>Adjusted p-value (FDR) for each dataset</td>
+<td>Adjusted p-value (FDR) in each dataset</td>
 </tr>
 <tr>
 <td><code>&lt;Dataset&gt;_gene_count</code></td>
 <td>Number of enriched genes</td>
 </tr>
-<tr>
-<td><code>&lt;Dataset&gt;_fold_enrichment</code></td>
-<td>Fold enrichment score</td>
-</tr>
-<tr>
-<td><code>found_in</code></td>
-<td>Comma-separated list of datasets where the term is significant</td>
-</tr>
 </tbody>
 </table>
-<p>Terms not found in a dataset receive <code>NaN</code> for that dataset's columns.</p>
+<p>Terms not found in a dataset receive <code>NaN</code> for that dataset's columns. To
+combine the evidence across datasets (combined p-values, FDR), use
+<strong>Analysis → Meta-analysis</strong> with GO/KEGG terms (Section 11.7).</p>
 <h2 id="75-go-term-comparison-dot-plot">7.5 GO Term Comparison Dot Plot<a class="headerlink" href="#75-go-term-comparison-dot-plot" title="Permanent link">&para;</a></h2>
 <p>After running a GO Term Comparison, visualize the result as a dot plot:</p>
+<p><img alt="GO/KEGG Term Comparison dot plot" src="../assets/07-go-comparison-dot-plot%402x.png" />
+<em>UP / BP terms of three time points side by side: colour = −log10(FDR) (range
+set with <strong>Auto</strong>), size = fold enrichment, an empty circle = not in that list.</em></p>
 <ol>
 <li>Switch to the <strong>"Comparison: GO Terms"</strong> tab</li>
 <li>Click <strong>Visualization → GO/KEGG Dot Plot</strong></li>
