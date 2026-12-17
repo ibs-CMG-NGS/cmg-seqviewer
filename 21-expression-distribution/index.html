@@ -1231,16 +1231,22 @@ recommended for <code>sample_unit</code>, <code>condition</code>, and provenance
   gene(s). Use <strong>Top 10 by mean</strong>, <strong>Select all</strong>, or <strong>Clear</strong>. The list is
   ranked by mean and keeps your selection when genes change.</li>
 <li><strong>Group by</strong>: <code>Condition</code>, <code>Dataset</code>, or <code>Sample</code> (only columns present in
-  the table). <code>Condition</code> is the default and draws side-by-side violins for
-  each condition; individual sample values are overlaid as points.</li>
-<li><strong>Plot type</strong>: Violin, Box, Strip, or Box + points. Quantile input forces
-  Box/range because there are no cell-level values.</li>
+  the table). <code>Condition</code> is the default and draws one violin or box per
+  condition, side by side, for each cell type.</li>
+<li><strong>Plot type</strong>: Violin, Box, Strip, or Box + points. Strip and Box + points
+  draw one point per sample; Violin and Box draw the shape only. With few
+  samples per condition, Box + points shows the data most honestly.
+  Quantile input forces Box/range because there are no sample values.</li>
 <li><strong>Min n_cells / Min % expressing</strong>: remove low-support groups.</li>
 <li><strong>Log scale (y)</strong>: useful for long-tailed expression.</li>
 <li><strong>Label length</strong>: truncate long cell-type labels.</li>
 </ul>
 <p>The plot is refit to the window on resize. <strong>Refresh Plot</strong> redraws with the
 current filters.</p>
+<p><img alt="Expression Distribution: Box + points" src="../assets/21-expression-distribution%402x.png" />
+<em>Il1b and Lcn2 in a synthetic pseudobulk table (4 control and 4 LPS samples),
+grouped by condition, Box + points. Each point is one sample. Il1b rises in
+microglia and macrophages, Lcn2 in astrocytes and endothelial cells.</em></p>
 <h2 id="216-export">21.6 Export<a class="headerlink" href="#216-export" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Export Data</strong> saves the currently filtered long table as CSV/TSV/Excel.</li>
