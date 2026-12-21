@@ -1804,9 +1804,15 @@ fig.savefig(root / "outputs" / "{source_stem}.svg", bbox_inches="tight")
 
 def _build_composition_plot_script(source_stem: str, params_repr: str) -> str:
     render_src = _render_source("composition", "render_composition",
-                                "select_composition_rows", "fdr_stars")
+                                "select_composition_rows", "fdr_stars",
+                                "prop_ratio_scale", "prop_ratio_effect",
+                                "prop_ratio_label", "_ratio_scale_of")
     if render_src is None:
         return _build_generic_plot_script(source_stem, "composition", params_repr)
+    # the functions use the module's colour tables: inline them too
+    from plots import composition as _comp
+    render_src = (f"_GROUP_COLORS = {_comp._GROUP_COLORS!r}\n"
+                  f"_RATIO_COLORS = {_comp._RATIO_COLORS!r}\n\n\n" + render_src)
 
     return f'''"""Recreate the Cell-Type Composition plot from this bundle.
 

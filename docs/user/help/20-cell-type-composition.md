@@ -13,7 +13,8 @@ change?" but "which cell populations expand or shrink?".
 
 A composition table is auto-detected when it contains:
 
-- a **cell type** column (`cell_type`, `CellType`, `population`, ...)
+- a **cell type** column (`cell_type`, `CellType`, `population`, `cluster`,
+  or propeller's `BaselineProp.clusters`)
 - **condition mean** columns named `PropMean.<condition>` (at least two), or a
   `PropRatio` column
 - a **p-value / FDR** column (`P.Value`, `pvalue`, `FDR`, `padj`, ...)
@@ -29,6 +30,24 @@ Typical pipeline output:
 `PropMean.*` columns keep their original names; the condition labels are read
 from the name after `PropMean.` (or `prop_mean_`).
 
+A file written from R by `write.csv(propeller(...))` loads as it is: its
+`BaselineProp.clusters` column gives the cell types.
+
+### What PropRatio means
+
+Tools write `PropRatio` in two ways:
+
+- **a ratio** of the two mean proportions, Treatment / Control (propeller
+  does this): 1 means no change, 2 means twice as many cells;
+- **a difference**, Treatment − Control (as in the table above): 0 means no
+  change.
+
+The app tells them apart by comparing `PropRatio` with the two `PropMean.*`
+columns (which also gives the direction). Without `PropMean.*` columns, a
+`PropRatio` column with no negative value is read as a ratio. The x-axis label
+says which one it is and in which direction, e.g.
+`log2 PropRatio (LPS / Control)`.
+
 ## 20.3 Opening the view
 
 **Visualization → 🧬 Single-cell RNA-seq → 🧫 Cell-Type Composition** (the current tab must be a
@@ -36,8 +55,10 @@ composition dataset).
 
 ## 20.4 Plot modes
 
-- **PropRatio (difference)** — one horizontal bar per cell type, sorted by
-  the absolute change. Bars are **red** for significant increases, **blue**
+- **PropRatio (change between conditions)** — one horizontal bar per cell
+  type, sorted by the absolute change. A ratio is drawn as **log2**, so a
+  doubling (+1) and a halving (−1) are the same length; a difference is drawn
+  as it is. Bars are **red** for significant increases, **blue**
   for significant decreases, and **grey** for non-significant changes
   (FDR ≤ threshold). Significance stars (`*`, `**`, `***`) are shown at the
   bar ends.
@@ -51,6 +72,12 @@ the neuron share drops. `ns` marks cell types with FDR above the threshold.*
 
 ![Cell-Type Composition: mean proportion by condition](assets/20-composition-means@2x.png)
 *The same table in the Mean proportion by condition view, shown as %.*
+
+**Changed in this version:** a propeller `PropRatio` (a ratio) is drawn as
+log2 around 0. Earlier versions drew every `PropRatio` as a difference, so the
+bars of a ratio all pointed right and a decrease looked like an increase.
+Figure bundles of composition plots also run again: their script failed with a
+`NameError`.
 
 Controls:
 

@@ -1363,7 +1363,10 @@ def build_server(policy: Optional[MCPPolicy] = None, database_dir: Optional[str 
         return (
             "Use load_dataset with type_hint=composition, summarize_dataset for group "
             "counts, and plot with plot_type=composition. Report FDR/PropRatio "
-            "interpretation without exposing raw rows by default."
+            "interpretation without exposing raw rows by default. PropRatio is a "
+            "ratio of mean proportions in propeller output (1 = no change) and a "
+            "difference in some other tools (0 = no change); compare it with the "
+            "PropMean.* columns before interpreting it."
         )
 
     @server.prompt(
