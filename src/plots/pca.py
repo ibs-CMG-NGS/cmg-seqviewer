@@ -11,7 +11,8 @@ import pandas as pd
 def render_pca(fig, df, params):
     """PCA plot을 fig에 그린다. (scores_df, explained_ratio) 반환. 샘플 없으면 None.
 
-    params: n_genes, transform('log2'|'log1p'|'none'), scaling('standard'|'none'),
+    params: n_genes, transform('log2'|'log1p'|'none'; 생략하면 log2, 값이 이미 log
+            척도(VST 등)면 none), scaling('standard'|'none'),
             x_pc(1-base), y_pc(1-base), point_size, show_labels(bool), title,
             sample_columns(list, 명시 시 자동감지 대신 사용 — Multi-Group 등),
             sample_groups(dict {group: [cols]}, 주면 점을 그룹별 색으로 칠하고 범례 추가)
@@ -42,10 +43,15 @@ def render_pca(fig, df, params):
 
     # 상위 N 유전자 (분산) → transform → 전치 → scaling → SVD
     expr = df[sample_cols].fillna(0)
+    transform = params.get('transform')
+    if not transform:       # utils.expression_scale.looks_log_scaled 와 같은 규칙 (번들에 inline 되므로 복사)
+        raw = df[sample_cols].to_numpy(dtype=float)
+        raw = raw[np.isfinite(raw)]
+        is_log = raw.size > 0 and (raw.min() < 0 or np.percentile(raw, 99) < 30)
+        transform = 'none' if is_log else 'log2'
     n = min(int(params.get('n_genes', 500)), len(expr))
     expr = expr.loc[expr.var(axis=1).nlargest(n).index]
     mat = expr.values.astype(float)
-    transform = params.get('transform', 'log2')
     if transform == 'log2':
         mat = np.log2(mat + 1.0)
     elif transform == 'log1p':

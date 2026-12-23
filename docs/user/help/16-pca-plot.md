@@ -40,7 +40,8 @@ The number of detected samples and a column preview are shown in
 
  | **Transformation**
  | log2(x+1)
- | Applied to raw abundance values before PCA.
+ | Applied to raw abundance values before PCA. If the values already look
+ log-scaled (VST, rlog), the dialog starts at **None** and says so.
 
 - **log2(x+1)** — standard RNA-seq transform,
  stabilises variance, comparable to DESeq2 vst output

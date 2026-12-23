@@ -5,8 +5,11 @@ RNA-seq DE 결과와 ATAC-seq DA 결과를 nearest_gene 또는 promoter window�
 concordance를 계산합니다.
 
 입력 DataFrame 컬럼(StandardColumns 기준):
-  RNA-seq : symbol, log2fc, adj_pvalue, base_mean
-  ATAC-seq: nearest_gene, log2fc, adj_pvalue, distance_to_tss, annotation
+  RNA-seq : symbol, log2fc, adj_pvalue, base_mean (+ gene_id)
+  ATAC-seq: nearest_gene, log2fc, adj_pvalue, distance_to_tss, annotation (+ gene_id)
+
+유전자는 양쪽에 gene_id가 있으면 그것으로 먼저 잇고, 없거나 맞지 않으면 심볼로 잇는다
+(``link_peaks_to_rna_genes``). 주석 버전이 다르면 같은 유전자의 심볼이 다르기 때문이다.
 
 출력 DataFrame 컬럼 (IntegratedColumns 기준):
   symbol, rna_log2fc, rna_padj, rna_base_mean,
@@ -15,6 +18,7 @@ concordance를 계산합니다.
 """
 
 import logging
+import re
 from typing import Optional
 
 import numpy as np
@@ -39,6 +43,63 @@ _ORDERED_COLS = [
     IntegratedColumns.CONCORDANCE,
     IntegratedColumns.REGULATORY_STATUS,
 ]
+
+
+_ENSEMBL_VERSION = re.compile(r"^(ENS[A-Z]*G\d+)\.\d+$")
+
+
+def _clean_text(values: pd.Series) -> pd.Series:
+    """앞뒤 공백을 뗀 문자열. 빈 값은 None (dtype은 항상 object)."""
+    out = [None if pd.isna(v) or str(v).strip() in ("", "nan", "None", "<NA>")
+           else str(v).strip() for v in values]
+    return pd.Series(out, index=values.index, dtype=object)
+
+
+def _gene_ids(df: pd.DataFrame) -> Optional[pd.Series]:
+    """비교에 쓸 gene_id: Ensembl 버전(.12)은 떼고, 숫자뿐인 값은 버린다.
+
+    숫자 ID는 Entrez인지 행 번호인지 구별할 수 없어 잘못 이을 수 있다 → 심볼로 잇는다.
+    """
+    if StandardColumns.GENE_ID not in df.columns:
+        return None
+    out = [None if v is None or v.replace(".", "", 1).isdigit()
+           else _ENSEMBL_VERSION.sub(r"\1", v) for v in _clean_text(df[StandardColumns.GENE_ID])]
+    ids = pd.Series(out, index=df.index, dtype=object)
+    return ids if ids.notna().any() else None
+
+
+def rna_gene_labels(rna_df: pd.DataFrame) -> Optional[pd.Series]:
+    """통합 표에서 RNA 유전자를 부르는 이름: 심볼, 비어 있으면 gene_id."""
+    symbol = (_clean_text(rna_df[StandardColumns.SYMBOL])
+              if StandardColumns.SYMBOL in rna_df.columns else None)
+    gene_id = (_clean_text(rna_df[StandardColumns.GENE_ID])
+               if StandardColumns.GENE_ID in rna_df.columns else None)
+    if symbol is None:
+        return gene_id
+    return symbol if gene_id is None else symbol.where(symbol.notna(), gene_id)
+
+
+def link_peaks_to_rna_genes(rna_df: pd.DataFrame, atac_df: pd.DataFrame) -> pd.DataFrame:
+    """peak의 nearest_gene을 RNA 결과가 그 유전자를 부르는 이름으로 바꾼 사본.
+
+    gene_id가 같으면 RNA 쪽 이름을 쓴다. gene_id가 RNA에 없는 peak는 심볼을 그대로 두어
+    심볼로 이어지게 하되, 그 이름의 RNA 유전자에 gene_id로 이어진 peak가 이미 있으면 다른
+    유전자이므로 자기 gene_id로 부른다. 어느 쪽이든 gene_id가 없으면 그대로 돌려준다.
+    """
+    gene_col = StandardColumns.NEAREST_GENE
+    rna_ids, peak_ids, labels = _gene_ids(rna_df), _gene_ids(atac_df), rna_gene_labels(rna_df)
+    if rna_ids is None or peak_ids is None or labels is None:
+        return atac_df
+    known = pd.DataFrame({"id": rna_ids, "label": labels}).dropna().drop_duplicates("id")
+    by_id = peak_ids.map(dict(zip(known["id"], known["label"])))
+    matched = by_id.notna()
+    if not matched.any():
+        return atac_df
+    names = _clean_text(atac_df[gene_col])
+    other_gene = ~matched & peak_ids.notna() & names.isin(set(by_id[matched]))
+    out = atac_df.copy()
+    out[gene_col] = names.where(~matched, by_id).where(~other_gene, peak_ids)
+    return out
 
 
 class MultiOmicsIntegrator:
@@ -76,7 +137,8 @@ class MultiOmicsIntegrator:
 
         모든 peak이 nearest_gene으로 귀속됩니다.
         """
-        atac_grouped = self._group_atac_by_gene(atac_df, gene_col=StandardColumns.NEAREST_GENE)
+        atac_grouped = self._select_atac_grouped(
+            link_peaks_to_rna_genes(rna_df, atac_df), "nearest_gene", 0)
         return self._build_integrated(rna_df, atac_grouped)
 
     def integrate_by_promoter(
@@ -90,7 +152,8 @@ class MultiOmicsIntegrator:
 
         ATAC-seq 데이터에 distance_to_tss 컬럼이 있을 때 사용합니다.
         """
-        atac_grouped = self._select_atac_grouped(atac_df, "promoter_only", tss_window)
+        atac_grouped = self._select_atac_grouped(
+            link_peaks_to_rna_genes(rna_df, atac_df), "promoter_only", tss_window)
         return self._build_integrated(rna_df, atac_grouped)
 
     def build_joined(
@@ -106,7 +169,8 @@ class MultiOmicsIntegrator:
         비싼 부분(groupby + outer merge)만 한 번 실행해두고, 이후
         classify_dataframe()으로 cutoff를 바꿔가며 저렴하게 재분류할 때 쓴다.
         """
-        atac_grouped = self._select_atac_grouped(atac_df, method, tss_window)
+        atac_grouped = self._select_atac_grouped(
+            link_peaks_to_rna_genes(rna_df, atac_df), method, tss_window)
         return self._merge_only(rna_df, atac_grouped)
 
     # ------------------------------------------------------------------ #
@@ -235,10 +299,11 @@ class MultiOmicsIntegrator:
         available = [c for c in rename_map if c in rna_df.columns]
         rna = rna_df[available].copy().rename(columns={k: rename_map[k] for k in available})
 
-        # symbol이 없으면 gene_id fallback
-        if IntegratedColumns.GENE_SYMBOL not in rna.columns:
-            if StandardColumns.GENE_ID in rna_df.columns:
-                rna[IntegratedColumns.GENE_SYMBOL] = rna_df[StandardColumns.GENE_ID]
+        # symbol이 없거나 비어 있으면 gene_id fallback (빈 심볼끼리 한 행으로 합쳐지지 않게)
+        labels = rna_gene_labels(rna_df)
+        if labels is not None:
+            rna[IntegratedColumns.GENE_SYMBOL] = labels
+            rna = rna[labels.notna()]
 
         # 중복 gene symbol 제거 (padj 기준으로 가장 유의한 행 유지)
         if IntegratedColumns.RNA_PADJ in rna.columns:
