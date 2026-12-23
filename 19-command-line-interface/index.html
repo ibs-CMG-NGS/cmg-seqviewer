@@ -1089,6 +1089,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#integrate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        integrate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#meta" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1522,7 +1533,7 @@ variants</strong> for the GUI/MCP/dev extras.</p>
 </tr>
 <tr>
 <td><code>datasets</code></td>
-<td>List, describe, or load datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection</td>
+<td>List, describe, load, or edit datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection</td>
 </tr>
 <tr>
 <td><code>compare</code></td>
@@ -1535,6 +1546,10 @@ variants</strong> for the GUI/MCP/dev extras.</p>
 <tr>
 <td><code>meta</code></td>
 <td>Cross-dataset meta-analysis: <code>meta genes</code> (DE) and <code>meta terms</code> (GO/KEGG); <code>meta link</code> lines results up by gene; <code>meta recompute</code> re-checks a saved result</td>
+</tr>
+<tr>
+<td><code>integrate</code></td>
+<td>Join a DE and an ATAC-seq result by gene and sort genes into concordance categories</td>
 </tr>
 <tr>
 <td><code>enrichment</code></td>
@@ -1848,6 +1863,21 @@ cmg-seqviewer-cli datasets annotate &lt;id&gt; --experiment-id 2026-05-abc-rna/a
 </code></pre>
 <p><code>--project</code> sets the project of the given entries and, unless
 <code>--experiment-id</code> is also given, uses it as their Experiment ID.</p>
+<p><code>datasets edit</code> sets metadata fields, the same as the Database Browser's
+<strong>✏️ Edit Metadata</strong> and <strong>Bulk Edit</strong> (Section 3.4). It prints every change as
+old → new and saves only with <code>--apply</code>:</p>
+<pre><code class="language-bash">cmg-seqviewer-cli datasets edit &lt;id&gt; --organism mouse --genome-build mm10
+cmg-seqviewer-cli datasets edit &lt;id1&gt; &lt;id2&gt; --contrast-case 6H --contrast-control Ctrl --apply
+cmg-seqviewer-cli datasets edit &lt;id1&gt; &lt;id2&gt; --tags pilot --add --apply
+cmg-seqviewer-cli datasets edit &lt;id&gt; --clear timepoint --apply
+</code></pre>
+<p>Fields: <code>--alias</code> (one dataset only), <code>--condition</code>, <code>--cell-type</code>,
+<code>--organism</code>, <code>--tissue</code>, <code>--timepoint</code>, <code>--contrast-case</code>,
+<code>--contrast-control</code>, <code>--project</code>, <code>--experiment-id</code>, <code>--genome-build</code>,
+<code>--notes</code>, <code>--researcher</code>, <code>--tags</code>. Only the fields you give change, and an
+empty value never overwrites an existing one; use <code>--clear FIELD</code> to empty a
+field. <code>--researcher</code> and <code>--tags</code> take comma-separated values and replace the
+list, or add to it with <code>--add</code>.</p>
 <p>The exported file is a plain table — Expression Summary companion data
 (<code>pct_matrix</code>/<code>gene_index</code>/<code>cell_type_summary</code>) does not travel with it, so
 <code>expression lookup</code> on a file loaded this way degrades to mean-only ranking
@@ -1955,6 +1985,26 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 <code>--include-table</code> includes the table in JSON (limited by <code>--table-limit</code>,
 default 50); <code>--out</code> writes the full table and adds its path to JSON as
 <code>artifact</code>.</p>
+<h3 id="integrate"><code>integrate</code><a class="headerlink" href="#integrate" title="Permanent link">&para;</a></h3>
+<p>Joins an RNA-seq DE result with an ATAC-seq DA result by gene, as <strong>Analysis →
+Integrate RNA + ATAC…</strong> does (<a href="../14-multi-omics-integration/">Section 14</a>):</p>
+<pre><code class="language-bash">cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet --out integrated.csv
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet \
+    --method promoter-only --tss-window 3000 --out integrated.xlsx --json
+cmg-seqviewer-cli integrate --rna-db-id &lt;id1&gt; --atac-db-id &lt;id2&gt; --out integrated.parquet
+
+# plot the result
+cmg-seqviewer-cli plot integrated.csv --plot-type quadrant --out quadrant.png
+</code></pre>
+<p>Give each side as a file (<code>--rna</code>, <code>--atac</code>) or a database ID (<code>--rna-db-id</code>,
+<code>--atac-db-id</code>). The cutoffs are <code>--rna-padj-max</code>, <code>--rna-log2fc-min</code>,
+<code>--atac-padj-max</code> and <code>--atac-log2fc-min</code> (defaults 0.05 and 1.0). An <code>.xlsx</code>
+output has one sheet per category, as <strong>File → Export Multi-Omics Results…</strong>;
+other formats hold one table with all genes.</p>
+<p>Read the warnings. If the promoter window cannot be applied (no
+<code>distance_to_tss</code> values, or no peak inside the window), all peaks are linked
+by nearest gene instead, and <code>method_used</code> in the JSON says so. If the two
+results share no gene, the warning suggests why.</p>
 <h3 id="meta"><code>meta</code><a class="headerlink" href="#meta" title="Permanent link">&para;</a></h3>
 <p>Cross-dataset meta-analysis — the same computation as the GUI's
 <strong>Analysis → Meta-analysis (across experiments)</strong> — <code>meta genes</code> for the

@@ -1232,6 +1232,9 @@
  | Only peaks with <code>|distance_to_tss|</code> within the TSS Window
  (default 2,000 bp) are used.
  Focuses on proximal promoter regulation.</p>
+<p>If the ATAC-seq result has no <code>distance_to_tss</code> values, or no peak lies within
+ the window, Promoter Only cannot be applied. All peaks are then linked by
+ nearest gene, and a message tells you so after <strong>Apply</strong>.</p>
 <h2 id="145-significance-thresholds">14.5 Significance Thresholds<a class="headerlink" href="#145-significance-thresholds" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -1352,6 +1355,10 @@ applied in the Workbench; to change them, open the Workbench again.</p>
 <p><strong>ATAC_only</strong> — ATAC-significant without RNA change</p>
 </li>
 </ol>
+<p>You can open the exported file again with <strong>File → Open Dataset</strong>: it comes
+ back as an integrated sheet, so the plots in 14.8 work on it.</p>
+<p>From the command line, <code>cmg-seqviewer-cli integrate</code> runs the same integration
+ (see <a href="../19-command-line-interface/">Command Line Interface</a>).</p>
 <h2 id="1410-typical-biological-interpretation">14.10 Typical Biological Interpretation<a class="headerlink" href="#1410-typical-biological-interpretation" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
