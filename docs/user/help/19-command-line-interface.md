@@ -62,6 +62,7 @@ PYTHONPATH=src python -m cli --help
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
 | `datasets` | List, describe, or load datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
+| `capabilities` | Which analyses the datasets allow, and what is missing for the others ([section 2a](02a-available-analyses.md)) |
 | `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene; `meta recompute` re-checks a saved result |
 | `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, meta-signature (+GSEA prerank), or Multi-Group modules / significant genes |
 | `modules` | Module list of a Multi-Group result (size, pattern, top genes) |

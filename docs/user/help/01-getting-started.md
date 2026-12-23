@@ -7,6 +7,7 @@ All sections of this guide (numbers match the first/second-level headings; click
 - [1. Getting Started](01-getting-started.md)
 - [1a. Use Cases (Worked Examples)](01a-use-cases.md)
 - [2. Loading Data](02-loading-data.md)
+- [2a. Available Analyses](02a-available-analyses.md)
 - [3. Dataset Database](03-dataset-database.md)
 - [4. Data Filtering](04-data-filtering.md)
 - [5. GO/KEGG Analysis](05-go-kegg-analysis.md)

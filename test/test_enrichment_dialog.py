@@ -450,6 +450,18 @@ class _FakeAction:
     def isEnabled(self):
         return self._enabled
 
+    # the window also writes why an action is disabled into its tooltip
+    _tip = ""
+
+    def text(self):
+        return "GO/KEGG Enrichment Analysis..."
+
+    def toolTip(self):
+        return self._tip
+
+    def setToolTip(self, tip):
+        self._tip = tip
+
 
 class _FakePresenter:
     def __init__(self):

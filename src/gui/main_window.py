@@ -853,8 +853,20 @@ class MainWindow(QMainWindow):
         help_doc_action.setShortcut("F1")
         help_doc_action.triggered.connect(self._on_help_documentation)
         help_menu.addAction(help_doc_action)
-        
+
+        self.available_analyses_action = QAction("🧭 Available Analyses...", self)
+        self.available_analyses_action.setToolTip(
+            "Which analyses the loaded data allows, and what is missing for the others")
+        self.available_analyses_action.triggered.connect(self._on_available_analyses)
+        help_menu.addAction(self.available_analyses_action)
+
         help_menu.addSeparator()
+
+        # every menu shows its actions' tooltips: a disabled action says what it needs
+        for menu in menubar.findChildren(QMenu):
+            menu.setToolTipsVisible(True)
+        for menu in (analysis_menu, viz_menu):          # judged again as it opens
+            menu.aboutToShow.connect(self._refresh_capabilities)
         
         about_action = QAction("&About", self)
         about_action.triggered.connect(self._on_about)
@@ -1090,7 +1102,10 @@ class MainWindow(QMainWindow):
             if col == StandardColumns.GENE_SYMBOLS or col.lower() == 'gene_symbols':
                 table.setColumnWidth(i, 150)  # 초기 너비를 150px로 제한
                 break
-    
+
+        # 새 탭은 비어 있을 때 currentChanged가 먼저 나온다: 내용이 들어온 지금 다시 판정
+        self._refresh_capabilities()
+
     def _sort_table_by_column(self, table: QTableView, col: int):
         """헤더 클릭 시 수동 정렬 (setSortingEnabled 미사용)
 
@@ -3097,42 +3112,14 @@ class MainWindow(QMainWindow):
         if tab_index in self.tab_data:
             dataset = self.tab_data[tab_index]['dataset']
 
-        is_atac = (dataset is not None and
-                   dataset.dataset_type == DatasetType.ATAC_SEQ)
-        is_multi_omics = (dataset is not None and
-                          dataset.dataset_type == DatasetType.MULTI_OMICS)
-        is_motif = (dataset is not None and
-                    dataset.dataset_type == DatasetType.MOTIF_ENRICHMENT)
-        is_footprint = (dataset is not None and
-                        dataset.dataset_type == DatasetType.TF_FOOTPRINT)
-        is_chromvar = (dataset is not None and
-                       dataset.dataset_type == DatasetType.CHROMVAR_DIFF_TF)
-
         # FilterPanel 갱신 (dataset type에 따라 섹션 동적 표시/숨김)
         if hasattr(self.filter_panel, 'update_for_dataset'):
             self.filter_panel.update_for_dataset(dataset)
         # 'Applies to:' — 데이터셋을 열거나 바꿔도 탭 자체는 그대로일 수 있어 여기서도 갱신
         self._update_filter_target(tab_index)
 
-        # ATAC 전용 Visualization 메뉴 활성화
-        if hasattr(self, 'genomic_dist_action'):
-            self.genomic_dist_action.setEnabled(is_atac)
-        if hasattr(self, 'tss_distance_action'):
-            self.tss_distance_action.setEnabled(is_atac)
-        if hasattr(self, 'ma_plot_action'):
-            self.ma_plot_action.setEnabled(is_atac)
-        if hasattr(self, 'motif_enrichment_action'):
-            self.motif_enrichment_action.setEnabled(is_motif)
-        if hasattr(self, 'tf_footprint_action'):
-            self.tf_footprint_action.setEnabled(is_footprint)
-        if hasattr(self, 'chromvar_action'):
-            self.chromvar_action.setEnabled(is_chromvar)
-
-        # Multi-Omics 전용 Visualization 메뉴 활성화
-        for action_name in ('quadrant_plot_action', 'concordance_heatmap_action',
-                            'concordance_summary_action', 'integrated_volcano_action'):
-            if hasattr(self, action_name):
-                getattr(self, action_name).setEnabled(is_multi_omics)
+        # 메뉴 활성화와 툴팁은 services/capabilities.py가 한 곳에서 정한다
+        self._refresh_capabilities()
 
     def _on_clear_log(self):
         """로그 지우기"""
@@ -3858,13 +3845,85 @@ class MainWindow(QMainWindow):
         현재-데이터셋 타입이 아니라 DE 존재 여부 기준으로 활성화한다.
         로드/등록/제거 시 각각 갱신된다 (dataset_loaded 시그널 + 트리 이벤트).
         """
-        if not hasattr(self, "enrichment_action"):
-            return
-        has_de = any(
-            getattr(d, "dataset_type", None) == DatasetType.DIFFERENTIAL_EXPRESSION
-            for d in self.presenter.datasets.values()
-        )
-        self.enrichment_action.setEnabled(has_de)
+        self._refresh_capabilities()
+
+    # action attribute → services.capabilities key
+    _CAPABILITY_ACTIONS = {
+        "enrichment_action": "enrichment", "compare_action": "compare",
+        "meta_analysis_action": "meta_analysis", "cluster_go_action": "cluster_go",
+        "filter_go_action": "filter_go", "integrate_action": "integrate",
+        "volcano_action": "volcano", "histogram_action": "histogram",
+        "heatmap_action": "heatmap", "pca_action": "pca",
+        "multi_heatmap_action": "multi_group_heatmap",
+        "composition_action": "composition",
+        "expression_summary_action": "expression_summary",
+        "expression_distribution_action": "expression_distribution",
+        "go_dotplot_action": "go_dotplot", "go_barplot_action": "go_barplot",
+        "go_network_action": "go_cluster_dot",
+        "genomic_dist_action": "genomic_distribution",
+        "tss_distance_action": "tss_distance", "ma_plot_action": "ma_plot",
+        "motif_enrichment_action": "motif_plot", "tf_footprint_action": "footprint_plot",
+        "chromvar_action": "chromvar_plot", "dotplot_action": "comparison_dot",
+        "venn_action": "venn", "da_peak_overlap_action": "da_peak_overlap",
+        "count_summary_action": "count_summary",
+        "annotation_compare_action": "annotation_compare",
+        "meta_volcano_action": "meta_volcano", "meta_forest_action": "meta_forest",
+        "quadrant_plot_action": "quadrant_plot",
+        "concordance_heatmap_action": "concordance_heatmap",
+        "concordance_summary_action": "concordance_summary",
+        "integrated_volcano_action": "integrated_volcano",
+    }
+
+    def _capability_context(self):
+        """What services.capabilities judges: the open tab and every loaded dataset."""
+        from services.capabilities import Context
+        # self.__dict__, not hasattr: this also runs while the window is being built
+        tabs = self.__dict__.get("data_tabs")
+        index = tabs.currentIndex() if tabs is not None else -1
+        entry = self.__dict__.get("tab_data", {}).get(index, {}) if index >= 0 else {}
+        columns = ()
+        widget = self.data_tabs.widget(index) if index >= 0 else None
+        model = widget.model() if isinstance(widget, QTableView) else None
+        if isinstance(model, DataFrameTableModel) and model.dataframe() is not None:
+            columns = tuple(str(c) for c in model.dataframe().columns)
+        full = entry.get("dataframe")          # the shown table may hide columns
+        if full is not None:
+            columns += tuple(str(c) for c in full.columns if str(c) not in columns)
+        return Context(current=entry.get("dataset"), current_columns=columns,
+                       tab_title=tabs.tabText(index) if index >= 0 else "",
+                       loaded=tuple(self.presenter.datasets.values()))
+
+    def _refresh_capabilities(self):
+        """Enable each analysis action the data allows; a disabled one says why."""
+        actions = {a: self.__dict__[a] for a in self._CAPABILITY_ACTIONS if a in self.__dict__}
+        if not actions:
+            return                                  # the menus are not built yet
+        from services.capabilities import LIMITED, capabilities
+        caps = {c.key: c for c in capabilities(self._capability_context())}
+        originals = self.__dict__.setdefault("_capability_tooltips", {})
+        for attr, key in self._CAPABILITY_ACTIONS.items():
+            action = actions.get(attr)
+            cap = caps.get(key)
+            if action is None or cap is None:
+                continue
+            if attr not in originals:
+                tip = action.toolTip()       # Qt's default tooltip is the action's text
+                plain = action.text().replace("&", "").replace("...", "").strip()
+                originals[attr] = "" if tip.replace("...", "").strip() == plain else tip
+            action.setEnabled(cap.available)
+            if not cap.available:
+                tip = "Not available: " + " ".join(cap.reasons)
+            elif cap.state == LIMITED:
+                tip = "\n".join(filter(None, [originals[attr], "Limited: " + " ".join(cap.reasons)]))
+            else:
+                tip = originals[attr]
+            action.setToolTip(tip)
+
+    def _on_available_analyses(self):
+        """Help → Available Analyses: every analysis, what it needs, and why not."""
+        from gui.available_analyses_dialog import AvailableAnalysesDialog
+        from services.capabilities import capabilities
+        AvailableAnalysesDialog(capabilities(self._capability_context()), self).exec()
 
     def _on_enrichment_analysis(self):
         """GO/KEGG Enrichment Analysis 다이얼로그 (plan §10-2)."""
