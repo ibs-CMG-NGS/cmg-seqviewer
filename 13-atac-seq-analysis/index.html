@@ -1193,19 +1193,27 @@
  in addition to RNA-seq DE data. The application automatically detects ATAC-seq
  data on load based on the presence of a <code>peak_id</code> column.</p>
 <h2 id="131-loading-atac-seq-data">13.1 Loading ATAC-seq Data<a class="headerlink" href="#131-loading-atac-seq-data" title="Permanent link">&para;</a></h2>
-<p>Use <strong>File → Open ATAC-seq Dataset…</strong> or drag-and-drop an Excel/Parquet file.
- Supported formats match the standard DESeq2 DA output (HOMER-annotated):</p>
+<p>Use <strong>File → Open ATAC-seq Dataset…</strong> or drag and drop a file. Excel, CSV,
+ tab-separated (<code>.tsv</code>, <code>.txt</code>) and Parquet files are supported. The columns of
+ common tools (DESeq2, edgeR, limma, DiffBind, ChIPseeker) are recognised:</p>
 <p>| Standard column| Accepted input names</p>
 <p>| peak_id| peak_id, peakid, peak_name, interval</p>
-<p>| chromosome| chr, chromosome, seqnames</p>
+<p>| chromosome| chr, chrom, chromosome, seqnames</p>
 <p>| peak_start / peak_end| start / end, startpos / endpos</p>
 <p>| nearest_gene| gene_name, nearest_gene, symbol</p>
 <p>| annotation| annotation, peak_annotation, feature</p>
 <p>| distance_to_tss| distancetotss, distance_to_tss, distance.to.tss</p>
 <p>| base_mean| baseMean, base_mean, conc</p>
-<p>| log2fc| log2FoldChange, log2fc, logFC</p>
-<p>| adj_pvalue| padj, adj_pvalue, FDR</p>
+<p>| log2fc| log2FoldChange, log2fc, logFC, Fold</p>
+<p>| pvalue| pvalue, p-value, p.value, pval</p>
+<p>| adj_pvalue| padj, adj_pvalue, adj.P.Val, FDR</p>
 <p>| direction| direction, regulation</p>
+<p><strong>No peak ID column?</strong> DiffBind and some other tools do not write one. If the
+ file has chromosome, start and end, the peak ID is made from them
+ (<code>chr1:1000-1500</code>). If it was saved in R with row names (<code>write.csv</code>), the row
+ names are used. Open such a file with <strong>File → Open ATAC-seq Dataset…</strong>, because
+ automatic detection needs a <code>peak_id</code> column. If a required column still cannot
+ be found, the <strong>Column Mapping</strong> dialog opens.</p>
 <p>A <code>peak_width</code> column is automatically calculated as
  <code>peak_end − peak_start</code>.</p>
 <h2 id="132-column-display-levels">13.2 Column Display Levels<a class="headerlink" href="#132-column-display-levels" title="Permanent link">&para;</a></h2>

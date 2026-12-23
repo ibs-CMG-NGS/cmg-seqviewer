@@ -1600,6 +1600,7 @@ valid: True
 headers do not otherwise self-identify as ATAC-seq) — the same purpose as
 <strong>File → Open ATAC-seq Dataset...</strong> in the GUI:</p>
 <pre><code class="language-bash">cmg-seqviewer-cli load weird_headers.parquet --type atac
+cmg-seqviewer-cli load diffbind_report.csv --type atac
 </code></pre>
 <p>Use <code>--type</code> for any supported type when auto-detection is ambiguous:</p>
 <pre><code class="language-bash">cmg-seqviewer-cli load data.csv --type go_analysis
