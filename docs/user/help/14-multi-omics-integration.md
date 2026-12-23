@@ -11,8 +11,14 @@ Multi-Omics Integration combines **RNA-seq DE** results and
 
 - At least one **RNA-seq** dataset and one **ATAC-seq** dataset loaded
 
-- Both datasets must share gene identifiers (RNA uses `symbol`;
- ATAC uses `nearest_gene`)
+- Both datasets must share gene identifiers. If both have a `gene_id`
+ column with Ensembl IDs, genes are matched by ID first (the version suffix is
+ ignored). Genes without a matching ID are matched by name: `symbol` in the
+ RNA result, `nearest_gene` in the ATAC result
+
+**Why the ID comes first:** the same gene can have different names in two
+ annotation versions (`Ctgf` is now `Ccn2`), so matching by name alone misses
+ it. The integrated table shows the name used in the RNA result.
 
 ## 14.3 Step-by-Step Workflow
 
@@ -118,7 +124,7 @@ Each gene is assigned one of seven concordance labels:
 
 ## 14.7 Integrated Result Columns
 
-12. `symbol` — gene symbol
+12. `symbol` — gene symbol (the gene ID if the gene has no symbol)
 
 13. `rna_log2fc`, `rna_padj`, `rna_base_mean` — RNA-seq stats
 

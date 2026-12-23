@@ -21,6 +21,7 @@ from PyQt6.QtGui import QColor, QIcon, QPixmap, QPainter, QFont
 from PyQt6.QtCore import Qt
 
 from models.standard_columns import StandardColumns
+from utils.expression_scale import looks_log_scaled
 from gui.base_plot_dialog import BasePlotDialog
 from gui.ui_theme import CAPTION_PT
 
@@ -131,7 +132,9 @@ class PCADialog(BasePlotDialog):
         # 설정 복원
         s = self._saved_settings
         self.n_genes    = s['n_genes']
-        self.transform  = s['transform']
+        # 이미 log 척도(VST 등)인 값에는 log를 다시 적용하지 않는다
+        self._log_scaled = looks_log_scaled(dataframe[self.sample_cols]) if self.sample_cols else False
+        self.transform  = 'none' if self._log_scaled else s['transform']
         self.scaling    = s['scaling']
         self.x_pc       = s['x_pc']
         self.y_pc       = s['y_pc']
@@ -186,6 +189,12 @@ class PCADialog(BasePlotDialog):
         transform_map = {'log2': 0, 'log1p': 1, 'none': 2}
         self.transform_combo.setCurrentIndex(transform_map.get(self.transform, 0))
         pca_layout.addRow("Transformation:", self.transform_combo)
+        if self._log_scaled:
+            note = QLabel("These values look log-scaled already (e.g. VST), "
+                          "so no transformation is selected.")
+            note.setWordWrap(True)
+            note.setStyleSheet(f"color: #555; font-size: {CAPTION_PT}pt;")
+            pca_layout.addRow(note)
 
         self.scaling_combo = QComboBox()
         self.scaling_combo.addItems(["StandardScaler", "None"])
@@ -384,9 +393,10 @@ class PCADialog(BasePlotDialog):
         self.show_labels = self.label_check.isChecked()
 
     def _save_settings(self):
+        if not self._log_scaled:        # None chosen for log-scaled data is not for counts
+            PCADialog._saved_settings['transform'] = self.transform
         PCADialog._saved_settings.update({
             'n_genes':     self.n_genes,
-            'transform':   self.transform,
             'scaling':     self.scaling,
             'x_pc':        self.x_pc,
             'y_pc':        self.y_pc,

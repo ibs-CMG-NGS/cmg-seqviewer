@@ -29,6 +29,7 @@ import pandas as pd
 from models.data_models import Dataset, DatasetType
 from services.link_service import (_PADJ_COLUMNS, _PVALUE_COLUMNS, _SYMBOL_COLUMNS, _first,
                                    _module_label, module_column)
+from utils.expression_scale import looks_log_scaled
 
 #: WGCNA leaves unassigned genes in module "grey" (numeric label 0)
 UNASSIGNED_MODULES = ("grey", "gray", "0", "unassigned", "na", "none")
@@ -121,9 +122,7 @@ def _already_log(dataset: Dataset, values: np.ndarray) -> bool:
     norm = (dataset.metadata or {}).get("normalization_type")
     if str(getattr(norm, "value", norm) or "").lower() == "vst":
         return True
-    finite = values[np.isfinite(values)]
-    # counts are non-negative and reach the hundreds; log-scale values rarely pass 30
-    return finite.size > 0 and (finite.min() < 0 or np.nanpercentile(finite, 99) < 30)
+    return looks_log_scaled(values)
 
 
 def group_zscores(dataset: Dataset) -> Optional[pd.DataFrame]:
