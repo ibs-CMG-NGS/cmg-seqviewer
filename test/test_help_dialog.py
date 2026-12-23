@@ -164,7 +164,7 @@ class TestHelpStructure:
     def test_last_section_is_faq(self):
         files = sorted(REPO_HELP.glob("*.md"))
         assert files[-1].name == "24-faq.md"
-        assert len(files) == 26
+        assert len(files) == 27
         assert (REPO_HELP / "19-command-line-interface.md").exists()
         assert (REPO_HELP / "01a-use-cases.md").exists()
         assert (REPO_HELP / "19a-ai-agent-mcp.md").exists()

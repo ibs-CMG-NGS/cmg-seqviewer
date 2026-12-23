@@ -477,6 +477,37 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_capabilities(args: argparse.Namespace) -> int:
+    """Which analyses the given datasets allow (the judgement that enables the GUI menus)."""
+    from services.capabilities import UNAVAILABLE, for_datasets
+    logger = logging.getLogger("cmg_cli.capabilities")
+    datasets = [_load(Path(p), args.type, logger) for p in args.files]
+    if args.db_id:
+        db = _database_service(args)
+        datasets += [db.load(dataset_id) for dataset_id in args.db_id]
+    if not datasets:
+        raise ValueError("give at least one file or --db-id")
+    report = for_datasets(datasets)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
+    def show(rows):
+        for cap in rows:
+            if cap["state"] == UNAVAILABLE and not args.all:
+                continue
+            why = f" — {' '.join(cap['reasons'])}" if cap["reasons"] else ""
+            print(f"  [{cap['state']}] {cap['title']}{why}")
+    for entry in report["datasets"]:
+        print(f"{entry['name']} ({entry['dataset_type']})")
+        show(entry["analyses"])
+    print("All datasets together")
+    show(report["across_datasets"])
+    if not args.all:
+        print("(--all also lists the analyses that are not available, and why)")
+    return 0
+
+
 def _meta_datasets(args: argparse.Namespace, logger: logging.Logger) -> list:
     datasets, aliases = [], {}
     for p in args.files:
@@ -1315,6 +1346,21 @@ def build_parser() -> argparse.ArgumentParser:
                            help="JSON 테이블 최대 행 (default: 50)")
     p_compare.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_compare.set_defaults(func=cmd_compare)
+
+    p_caps = sub.add_parser(
+        "capabilities",
+        help="데이터셋으로 가능한 분석과, 안 되는 분석에 빠진 데이터 (GUI Help → Available Analyses와 동일)")
+    p_caps.add_argument("files", nargs="*", help="입력 파일 (--db-id와 함께 쓸 수 있음)")
+    p_caps.add_argument("--db-id", action="append", default=None,
+                        help="데이터베이스 dataset_id (여러 번 지정 가능)")
+    p_caps.add_argument("--database-dir", default=None,
+                        help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_caps.add_argument("--type", choices=_TYPE_CHOICES, default=None,
+                        help="파일 입력에 적용할 명시적 타입 힌트")
+    p_caps.add_argument("--all", action="store_true",
+                        help="가능하지 않은 분석도 이유와 함께 표시 (--json은 항상 전부)")
+    p_caps.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_caps.set_defaults(func=cmd_capabilities)
 
     p_meta = sub.add_parser(
         "meta", help="데이터셋 간 meta 분석 (genes: DE, terms: GO/KEGG)")
