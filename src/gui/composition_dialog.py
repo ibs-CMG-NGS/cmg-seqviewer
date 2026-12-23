@@ -3,7 +3,7 @@
 propeller/limma 기반 세포타입 비율 변화 결과(`cell_type`, `PropMean.<cond>`,
 `PropRatio`, `P.Value`, `FDR`)를 시각화한다.
 
-- PropRatio 보기: 세포 타입별 비율 차이를 발산형 막대로, FDR 별표와 함께 표시
+- PropRatio 보기: 세포 타입별 변화(비는 log2, 차이는 그대로)를 발산형 막대로, FDR 별표와 함께 표시
 - Mean proportion 보기: 조건별 평균 비율을 세포 타입별 그룹 막대로 표시
 """
 from __future__ import annotations
@@ -38,6 +38,9 @@ class CompositionDialog(BasePlotDialog):
                                  if prop_mean_condition(c) is not None]
             self.conditions = [prop_mean_condition(c) for c in self.mean_columns]
 
+        from plots.composition import prop_ratio_scale
+        self.ratio_scale, self.ratio_reverse = prop_ratio_scale(self.df, self.mean_columns)
+
         super().__init__(f"Cell-Type Composition — {dataset.name}", parent, figsize=(10, 7))
         self._update_plot()
 
@@ -46,7 +49,7 @@ class CompositionDialog(BasePlotDialog):
     def _setup_controls(self, layout: QVBoxLayout):
         view_group = QGroupBox("View")
         view_layout = QVBoxLayout()
-        self.ratio_radio = QRadioButton("PropRatio (difference)")
+        self.ratio_radio = QRadioButton("PropRatio (change between conditions)")
         self.means_radio = QRadioButton("Mean proportion by condition")
         self.ratio_radio.setChecked(True)
         self._view_group = QButtonGroup(self)
@@ -120,6 +123,8 @@ class CompositionDialog(BasePlotDialog):
             'mode': 'means' if self.means_radio.isChecked() else 'ratio',
             'cell_type_col': 'cell_type',
             'ratio_col': 'prop_ratio',
+            'ratio_scale': self.ratio_scale,
+            'ratio_reverse': self.ratio_reverse,
             'pvalue_col': 'pvalue',
             'fdr_col': 'fdr',
             'mean_columns': list(self.mean_columns),

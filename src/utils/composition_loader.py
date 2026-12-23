@@ -7,7 +7,8 @@ R 파이프라인의 일반적인 출력 형태:
 
 - `cell_type` : 세포 타입 이름 (행 식별자)
 - `PropMean.<condition>` : 조건별 평균 비율 (가변 개수)
-- `PropRatio` : 조건 간 비율 차이
+- `PropRatio` : 조건 간 변화. propeller는 비(A/B), 다른 도구는 차이(A−B)를 쓴다
+  (plots.composition.prop_ratio_scale이 구분한다)
 - `P.Value` / `FDR` : 통계 유의성
 
 표준화 결과:
@@ -35,6 +36,8 @@ from models.data_models import Dataset, DatasetType
 _CELL_TYPE_KEYS = {
     'cell_type', 'celltype', 'cell_type_name', 'celltype_name',
     'population', 'cell_population',
+    # propeller (speckle) writes the cluster names here (and as row names)
+    'baselineprop.clusters', 'clusters', 'cluster',
 }
 _PVALUE_KEYS = {'pvalue', 'p_value', 'p.value', 'pval', 'p-value'}
 _FDR_KEYS = {

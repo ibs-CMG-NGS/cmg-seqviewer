@@ -95,3 +95,21 @@ def test_render_composition_smoke():
     rows = select_composition_rows(ds.dataframe, {
         **base, "mode": "ratio", "significant_only": True})
     assert list(rows["cell_type"]) == ["T cell", "B cell"]
+
+
+def test_propeller_csv_as_written_by_r_loads(tmp_path):
+    """write.csv(propeller(...)): row names, BaselineProp.clusters, BaselineProp.Freq."""
+    import pandas as pd
+    from utils.composition_loader import CompositionLoader
+
+    path = tmp_path / "propeller.csv"
+    path.write_text(
+        '"","BaselineProp.clusters","BaselineProp.Freq","PropMean.LPS",'
+        '"PropMean.Control","PropRatio","Tstatistic","P.Value","FDR"\n'
+        '"Microglia","Microglia",0.09,0.12,0.06,2,8.1,1e-04,3e-04\n'
+        '"Neuron","Neuron",0.55,0.5,0.6,0.8333,-3.2,0.01,0.015\n', encoding="utf-8")
+    df = pd.read_csv(path)
+    assert CompositionLoader.is_composition_dataframe(df)
+    ds = CompositionLoader().load(path)
+    assert list(ds.dataframe["cell_type"]) == ["Microglia", "Neuron"]
+    assert ds.metadata["conditions"] == ["LPS", "Control"]

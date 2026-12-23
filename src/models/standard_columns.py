@@ -47,7 +47,7 @@ class StandardColumns:
 
     # === Cell-type Composition (propeller/limma) 컬럼 ===
     CELL_TYPE = 'cell_type'       # 세포 타입 이름
-    PROP_RATIO = 'prop_ratio'     # 조건 간 비율 차이 (PropRatio)
+    PROP_RATIO = 'prop_ratio'     # 조건 간 변화 (PropRatio: 비 또는 차이)
     # PropMean.<condition> 컬럼은 조건명이 가변이므로 표준화하지 않고 그대로 보존
     # (Dataset.metadata['mean_columns'] / ['conditions'] 참고)
 
