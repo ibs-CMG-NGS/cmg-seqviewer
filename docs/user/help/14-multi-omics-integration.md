@@ -200,13 +200,16 @@ peaks of a gene, so the two counts are not the same.
 - **Same direction** is the share of genes significant in both whose chromatin and
  expression change the same way. The left panel gives the share expected by chance.
 
-**Check the notes on the left.** They tell you when the numbers cannot be trusted:
+**Check the notes on the left.** They tell you when the numbers need care:
 
 - The table has only significant peaks or genes. There is no background then, so
  load the table with all tested rows.
 - Few significant genes. The confidence intervals are wide.
 - The directions are opposite more often than chance. Check that both comparisons
  are the same way round (case vs control) and that no sample labels are swapped.
+ If they are right, this is not an error. In a time course, expression can already be
+ returning while the chromatin is still changing. ATAC-seq normalization can also
+ shift the log2FC of weakly accessible promoters.
 
 An association does not show that a peak regulates the gene: each peak is linked
 to its nearest gene, which is not always its target. Neighbouring genes also tend to

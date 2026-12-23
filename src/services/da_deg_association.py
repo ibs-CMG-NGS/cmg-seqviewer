@@ -270,8 +270,9 @@ def associate(rna: Dataset, atac: Dataset, method: str = "nearest_gene",
         notices.append(
             f"Chromatin and expression change in opposite directions more often than chance "
             f"({direction['agreement_pct']:.0f}% agree, {direction['expected_agreement_pct']:.0f}% "
-            "expected). Before reading biology into it, check that both comparisons are the "
-            "same way round (case vs control) and that no sample labels are swapped.")
+            "expected). Check that both comparisons are the same way round (case vs control) "
+            "and that no sample labels are swapped. If they are right, it can be real: "
+            "expression and chromatin may change at different times.")
     settings = {
         "rna": rna.name, "atac": atac.name, "method_used": method_used,
         "tss_window": tss_window if method_used == "promoter_only" else None,
