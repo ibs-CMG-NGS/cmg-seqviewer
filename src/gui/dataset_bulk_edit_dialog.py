@@ -121,6 +121,11 @@ class BulkEditDialog(QDialog):
         )
         self.project_input.textEdited.connect(self._sync_experiment_from_project)
 
+        # Genome build (ATAC-seq 좌표 기준)
+        self.genome_build_check, self.genome_build_input = self._add_text_row(
+            meta_layout, "Genome Build:", "e.g., mm10, hg38"
+        )
+
         # Researcher (list 필드 - Replace/Add 모드)
         self.researcher_check, self.researcher_input, self.researcher_mode = self._add_list_row(
             meta_layout, "Researcher:", "Comma-separated initials (e.g., ljh, hiy)"
@@ -223,6 +228,7 @@ class BulkEditDialog(QDialog):
             self.timepoint_check.isChecked(),
             self.project_check.isChecked(),
             self.experiment_check.isChecked(),
+            self.genome_build_check.isChecked(),
             self.researcher_check.isChecked(),
             self.tags_check.isChecked(),
             self.notes_check.isChecked(),
@@ -298,6 +304,9 @@ class BulkEditDialog(QDialog):
 
         if self.experiment_check.isChecked():
             metadata.experiment_id = self.experiment_input.text().strip()
+
+        if self.genome_build_check.isChecked():
+            metadata.genome_build = self.genome_build_input.text().strip()
 
         if self.researcher_check.isChecked():
             metadata.researcher = self._merge_list(

@@ -53,14 +53,14 @@ Right-click any row (selecting it first if it wasn't already selected) for a
 
 4. **1 dataset selected:** the **✏️ Edit Metadata** button/menu item opens
  the single-dataset editor (alias, condition, cell type, organism, tissue,
- timepoint, contrast, project, experiment ID, researcher, tags, notes —
+ timepoint, contrast, project, experiment ID, genome build, researcher, tags, notes —
  see 3.13 for contrast / project / experiment ID)
 
 5. **2+ datasets selected:** the same button becomes
  **✏️ Bulk Edit (N)** and opens the **Bulk Edit** dialog:
 
  - Each field (Condition, Cell Type, Organism, Tissue, Timepoint, Project,
- Experiment ID, Researcher, Tags, Notes) has its own checkbox — only
+ Experiment ID, Genome Build, Researcher, Tags, Notes) has its own checkbox — only
  **checked** fields are overwritten on every selected dataset;
  unchecked fields are left untouched
 
@@ -72,6 +72,9 @@ Right-click any row (selecting it first if it wasn't already selected) for a
  each dataset already has
 
  - Click **💾 Apply to N Dataset(s)** to commit
+
+6. **Command line:** `cmg-seqviewer-cli datasets edit` changes the same fields
+ (see [Command Line Interface](19-command-line-interface.md))
 
 ## 3.5 Importing a New Dataset into the Database
 

@@ -5481,6 +5481,11 @@ class MainWindow(QMainWindow):
                 rna_padj=rna_padj_, rna_lfc=rna_lfc_, atac_padj=atac_padj_, atac_lfc=atac_lfc_,
             )
             self.status_label.setText(f"Integrated: {rna_name_} + {atac_name_}")
+            result = self.presenter.current_dataset
+            notices = ((getattr(result, 'metadata', None) or {}).get('integration_notices')
+                       if getattr(result, 'dataset_type', None) == DatasetType.MULTI_OMICS else None)
+            if notices:
+                QMessageBox.warning(self, "RNA + ATAC Integration", "\n\n".join(notices))
             # 다음에 열 때 같은 데이터셋·방식·cutoff로 시작 (세션 동안)
             self._last_integration_params = {
                 'rna_name': rna_name_, 'atac_name': atac_name_, 'method': method_,

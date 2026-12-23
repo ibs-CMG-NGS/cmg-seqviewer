@@ -143,6 +143,11 @@ class DatasetEditDialog(QDialog):
             "use e.g. 'project/atac' when one project has several experiments.")
         meta_layout.addRow("Experiment ID:", self.experiment_input)
 
+        # Genome build (ATAC-seq 좌표 기준)
+        self.genome_build_input = QLineEdit()
+        self.genome_build_input.setPlaceholderText("e.g., mm10, hg38")
+        meta_layout.addRow("Genome Build:", self.genome_build_input)
+
         # Researcher (분석 담당자 이니셜, 콤마 구분)
         self.researcher_input = QLineEdit()
         self.researcher_input.setPlaceholderText("Comma-separated initials (e.g., ljh, hiy)")
@@ -187,6 +192,7 @@ class DatasetEditDialog(QDialog):
         self.contrast_control_input.setText(self.metadata.contrast_control)
         self.project_input.setText(self.metadata.project_name)
         self.experiment_input.setText(self.metadata.experiment_id)
+        self.genome_build_input.setText(self.metadata.genome_build)
 
         # Researcher (list → 콤마 구분)
         if self.metadata.researcher:
@@ -220,6 +226,7 @@ class DatasetEditDialog(QDialog):
             self.metadata.contrast_control = self.contrast_control_input.text().strip()
             self.metadata.project_name = self.project_input.text().strip()
             self.metadata.experiment_id = self.experiment_input.text().strip()
+            self.metadata.genome_build = self.genome_build_input.text().strip()
             self.metadata.notes = self.notes_input.toPlainText().strip()
 
             # Researcher 파싱 (콤마 구분 → list)

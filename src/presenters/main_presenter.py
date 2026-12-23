@@ -1208,31 +1208,16 @@ class MainPresenter(QObject):
         )
 
         try:
-            from models.multi_omics_dataset import MultiOmicsDataset
-            from models.data_models import DatasetType
+            from services.integration_service import IntegrationService
 
-            mo = MultiOmicsDataset(
-                name=f"{rna_name} + {atac_name}",
-                rna_dataset=self.datasets[rna_name],
-                atac_dataset=self.datasets[atac_name],
-                integration_method=method,
-                tss_window=tss_window,
-                rna_padj_cutoff=rna_padj,
-                rna_lfc_cutoff=rna_lfc,
-                atac_padj_cutoff=atac_padj,
-                atac_lfc_cutoff=atac_lfc,
-            )
-
-            integrated_df = mo.integrate()
-
-            # MULTI_OMICS Dataset으로 저장
-            result_dataset = mo.to_dataset()
+            result = IntegrationService(self.logger).integrate(
+                self.datasets[rna_name], self.datasets[atac_name],
+                method=method, tss_window=tss_window, rna_padj=rna_padj, rna_lfc=rna_lfc,
+                atac_padj=atac_padj, atac_lfc=atac_lfc)
+            integrated_df, result_dataset = result.table, result.dataset
             unique_name = self.view.dataset_manager._generate_unique_name(result_dataset.name)
             result_dataset.name = unique_name
-            mo.name = unique_name
             # 재생성 레시피: 통합 결과는 파일이 없으므로 프로젝트 복원 시 이 레시피로 replay 한다.
-            if not hasattr(result_dataset, 'metadata') or result_dataset.metadata is None:
-                result_dataset.metadata = {}
             result_dataset.metadata['integration_recipe'] = {
                 'rna_name': rna_name, 'atac_name': atac_name, 'method': method,
                 'tss_window': tss_window, 'rna_padj': rna_padj, 'rna_lfc': rna_lfc,
@@ -1242,7 +1227,7 @@ class MainPresenter(QObject):
             self.current_dataset = result_dataset
 
             # 집계 정보 로그
-            cats = mo.get_category_counts()
+            cats = {c: n for c, n in result.counts.items() if n}
             self.logger.info(
                 f"Integration complete '{unique_name}': "
                 f"{len(integrated_df)} genes | {cats}"
@@ -1272,26 +1257,10 @@ class MainPresenter(QObject):
           Integrated_Summary, Concordant_UP, Concordant_DOWN,
           Discordant, RNA_only, ATAC_only
         """
-        from models.multi_omics_dataset import ConcordanceCategory, IntegratedColumns
-
-        col_cat = IntegratedColumns.CONCORDANCE
-
-        sheet_map = {
-            "Integrated_Summary": integrated_df,
-            "Concordant_UP":   integrated_df[integrated_df[col_cat] == ConcordanceCategory.CONCORDANT_BOTH_UP],
-            "Concordant_DOWN": integrated_df[integrated_df[col_cat] == ConcordanceCategory.CONCORDANT_BOTH_DOWN],
-            "Discordant":      integrated_df[integrated_df[col_cat].isin([
-                ConcordanceCategory.DISCORDANT_RNA_UP,
-                ConcordanceCategory.DISCORDANT_RNA_DOWN,
-            ])],
-            "RNA_only":  integrated_df[integrated_df[col_cat] == ConcordanceCategory.RNA_ONLY],
-            "ATAC_only": integrated_df[integrated_df[col_cat] == ConcordanceCategory.ATAC_ONLY],
-        }
+        from services.integration_service import write_excel
 
         try:
-            with pd.ExcelWriter(file_path, engine="openpyxl") as writer:
-                for sheet_name, df in sheet_map.items():
-                    df.to_excel(writer, sheet_name=sheet_name, index=False)
+            write_excel(integrated_df, file_path)
             self.logger.info(f"Multi-omics Excel exported: {file_path}")
             self.audit_logger.log_action(
                 "Export Multi-Omics Excel",
