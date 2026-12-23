@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -896,6 +896,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="20.2 Input format">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-propratio-means" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What PropRatio means
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1077,7 +1094,8 @@ change?" but "which cell populations expand or shrink?".</p>
 <h2 id="202-input-format">20.2 Input format<a class="headerlink" href="#202-input-format" title="Permanent link">&para;</a></h2>
 <p>A composition table is auto-detected when it contains:</p>
 <ul>
-<li>a <strong>cell type</strong> column (<code>cell_type</code>, <code>CellType</code>, <code>population</code>, ...)</li>
+<li>a <strong>cell type</strong> column (<code>cell_type</code>, <code>CellType</code>, <code>population</code>, <code>cluster</code>,
+  or propeller's <code>BaselineProp.clusters</code>)</li>
 <li><strong>condition mean</strong> columns named <code>PropMean.&lt;condition&gt;</code> (at least two), or a
   <code>PropRatio</code> column</li>
 <li>a <strong>p-value / FDR</strong> column (<code>P.Value</code>, <code>pvalue</code>, <code>FDR</code>, <code>padj</code>, ...)</li>
@@ -1123,13 +1141,30 @@ change?" but "which cell populations expand or shrink?".</p>
 </table>
 <p><code>PropMean.*</code> columns keep their original names; the condition labels are read
 from the name after <code>PropMean.</code> (or <code>prop_mean_</code>).</p>
+<p>A file written from R by <code>write.csv(propeller(...))</code> loads as it is: its
+<code>BaselineProp.clusters</code> column gives the cell types.</p>
+<h3 id="what-propratio-means">What PropRatio means<a class="headerlink" href="#what-propratio-means" title="Permanent link">&para;</a></h3>
+<p>Tools write <code>PropRatio</code> in two ways:</p>
+<ul>
+<li><strong>a ratio</strong> of the two mean proportions, Treatment / Control (propeller
+  does this): 1 means no change, 2 means twice as many cells;</li>
+<li><strong>a difference</strong>, Treatment − Control (as in the table above): 0 means no
+  change.</li>
+</ul>
+<p>The app tells them apart by comparing <code>PropRatio</code> with the two <code>PropMean.*</code>
+columns (which also gives the direction). Without <code>PropMean.*</code> columns, a
+<code>PropRatio</code> column with no negative value is read as a ratio. The x-axis label
+says which one it is and in which direction, e.g.
+<code>log2 PropRatio (LPS / Control)</code>.</p>
 <h2 id="203-opening-the-view">20.3 Opening the view<a class="headerlink" href="#203-opening-the-view" title="Permanent link">&para;</a></h2>
 <p><strong>Visualization → 🧬 Single-cell RNA-seq → 🧫 Cell-Type Composition</strong> (the current tab must be a
 composition dataset).</p>
 <h2 id="204-plot-modes">20.4 Plot modes<a class="headerlink" href="#204-plot-modes" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>PropRatio (difference)</strong> — one horizontal bar per cell type, sorted by
-  the absolute change. Bars are <strong>red</strong> for significant increases, <strong>blue</strong>
+<li><strong>PropRatio (change between conditions)</strong> — one horizontal bar per cell
+  type, sorted by the absolute change. A ratio is drawn as <strong>log2</strong>, so a
+  doubling (+1) and a halving (−1) are the same length; a difference is drawn
+  as it is. Bars are <strong>red</strong> for significant increases, <strong>blue</strong>
   for significant decreases, and <strong>grey</strong> for non-significant changes
   (FDR ≤ threshold). Significance stars (<code>*</code>, <code>**</code>, <code>***</code>) are shown at the
   bar ends.</li>
@@ -1142,6 +1177,11 @@ samples): microglia, infiltrating macrophages and astrocytes increase, and
 the neuron share drops. <code>ns</code> marks cell types with FDR above the threshold.</em></p>
 <p><img alt="Cell-Type Composition: mean proportion by condition" src="../assets/20-composition-means%402x.png" />
 <em>The same table in the Mean proportion by condition view, shown as %.</em></p>
+<p><strong>Changed in this version:</strong> a propeller <code>PropRatio</code> (a ratio) is drawn as
+log2 around 0. Earlier versions drew every <code>PropRatio</code> as a difference, so the
+bars of a ratio all pointed right and a decrease looked like an increase.
+Figure bundles of composition plots also run again: their script failed with a
+<code>NameError</code>.</p>
 <p>Controls:</p>
 <table>
 <thead>
