@@ -484,8 +484,18 @@ def cmd_integrate(args: argparse.Namespace) -> int:
     from services.integration_service import IntegrationService, write_excel
     logger = logging.getLogger("cmg_cli.integrate")
 
+    def read(path, expected):
+        if expected == DatasetType.ATAC_SEQ:
+            # --atac names the type, so headers detection does not know (no peak_id
+            # column) are fine; anything else goes on to detection for a clearer error
+            try:
+                return _load(Path(path), "atac", logger)
+            except ValueError:
+                pass
+        return _load(Path(path), None, logger)
+
     def load(path, db_id, expected, label):
-        ds = _database_service(args).load(db_id) if db_id else _load(Path(path), None, logger)
+        ds = _database_service(args).load(db_id) if db_id else read(path, expected)
         if ds.dataset_type != expected:
             raise ValueError(
                 f"{label} input {db_id or path} is {ds.dataset_type.value}, "

@@ -119,6 +119,13 @@ def test_cli_integrate_swapped_inputs(files, capsys):
     assert "swapped" in capsys.readouterr().err
 
 
+def test_cli_integrate_reads_atac_headers_that_detection_does_not_know(files, tmp_path, capsys):
+    path = tmp_path / "da2.parquet"
+    _da().rename(columns={"peak_id": "Interval", "nearest_gene": "SYMBOL"}).to_parquet(path)
+    assert cli.main(["integrate", "--rna", files[0], "--atac", str(path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["shared_genes"] == 3
+
+
 def test_cli_integrate_from_the_database(tmp_path, capsys):
     db, ids = tmp_path / "db", []
     for ds in _datasets():
