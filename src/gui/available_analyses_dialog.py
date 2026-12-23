@@ -20,7 +20,7 @@ _STATE_COLOR = {READY: "#1b7f3b", LIMITED: "#a66300", UNAVAILABLE: "#9e9e9e"}
 
 
 class AvailableAnalysesDialog(QDialog):
-    COLUMNS = ("Analysis", "State", "Menu", "Needs", "Why not / what is limited")
+    COLUMNS = ("Analysis", "State", "What is missing", "Needs", "Menu")
 
     def __init__(self, caps: Sequence[Capability], parent=None):
         super().__init__(parent)
@@ -46,9 +46,10 @@ class AvailableAnalysesDialog(QDialog):
         self.table.setWordWrap(True)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        for col in range(len(self.COLUMNS) - 1):
-            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(len(self.COLUMNS) - 1, QHeaderView.ResizeMode.Stretch)
+        for col in range(len(self.COLUMNS)):       # the text columns share the width and wrap
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents if col < 2
+                                        else QHeaderView.ResizeMode.Stretch)
+        header.sectionResized.connect(lambda *_: self.table.resizeRowsToContents())
         layout.addWidget(self.table)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
@@ -61,8 +62,8 @@ class AvailableAnalysesDialog(QDialog):
         self.table.setRowCount(len(caps))
         for row, cap in enumerate(caps):
             scope = " (open tab)" if cap.scope == "tab" else ""
-            values = (cap.title + scope, _STATE_TEXT[cap.state], cap.menu, cap.needs,
-                      " ".join(cap.reasons))
+            values = (cap.title + scope, _STATE_TEXT[cap.state], " ".join(cap.reasons),
+                      cap.needs, cap.menu)
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 if col == 1:

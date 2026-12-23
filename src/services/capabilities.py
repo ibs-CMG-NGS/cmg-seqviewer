@@ -142,6 +142,57 @@ def _tab_is_with(types: Sequence[DatasetType], column: str, missing: str):
 
 
 # ── checks that look at more than the tab type ───────────────────────────────
+def _tab_columns(*wanted: Tuple[str, Tuple[str, ...]]) -> Callable[[Context], Verdict]:
+    """Any dataset type will do as long as it has the columns: (shown name, aliases)."""
+    def check(ctx: Context) -> Verdict:
+        if ctx.current is None:
+            return _no("Open the tab of one dataset (not a comparison sheet).")
+        have = set(ctx.current_columns) | _columns(ctx.current)
+        missing = [name for name, aliases in wanted if not have & set(aliases)]
+        if missing:
+            return _no(f"The open tab has no {' and no '.join(missing)} column.")
+        return _ok()
+    return check
+
+
+_LOG2FC = ("log2FC", ("log2fc", "log2FC"))
+_PADJ = ("adjusted p-value", ("adj_pvalue", "padj"))
+
+# as in the heatmap and the PCA plot: numeric columns whose name has none of these
+_NOT_SAMPLE = ("basemean", "base_mean", "log2fold", "log2fc", "logfc", "foldchange", "lfcse",
+               "stat", "pval", "p_value", "padj", "fdr", "qvalue", "adj_p", "gene", "symbol",
+               "dataset", "description", "name")
+_NOT_SAMPLE_COLUMNS = {"peak_start", "peak_end", "peak_width", "distance_to_tss",
+                       "cluster_id", "start", "end", "width"}
+
+
+def _sample_columns(ds) -> list:
+    import pandas as pd
+    df = getattr(ds, "dataframe", None)
+    if df is None:
+        return []
+    explicit = (getattr(ds, "metadata", None) or {}).get("sample_columns") or []
+    found = [c for c in explicit if c in df.columns]
+    return found or [c for c in df.columns
+                     if not any(p in str(c).lower() for p in _NOT_SAMPLE)
+                     and str(c).lower() not in _NOT_SAMPLE_COLUMNS
+                     and not str(c).startswith("_")
+                     and pd.api.types.is_numeric_dtype(df[c])]
+
+
+def _tab_with_samples(*types: DatasetType) -> Callable[[Context], Verdict]:
+    base = _tab_is(*types)
+
+    def check(ctx: Context) -> Verdict:
+        verdict = base(ctx)
+        if verdict[0] != READY:
+            return verdict
+        if len(_sample_columns(ctx.current)) < 2:
+            return _no("The open tab has no per-sample columns (at least 2 needed).")
+        return _ok()
+    return check
+
+
 def _cluster_go(ctx: Context) -> Verdict:
     verdict = _tab_is(DatasetType.GO_ANALYSIS)(ctx)
     if verdict[0] != READY:
@@ -262,6 +313,7 @@ def _annotation_compare(ctx: Context) -> Verdict:
 
 
 _DE_TABS = (DatasetType.DIFFERENTIAL_EXPRESSION, DatasetType.MULTI_GROUP)
+_SAMPLE_TABS = _DE_TABS + (DatasetType.ATAC_SEQ,)
 _A = "Analysis"
 _V = "Visualization"
 
@@ -283,13 +335,16 @@ ANALYSES: Tuple[_Spec, ...] = (
           "(distance_to_tss for the promoter window)", _integrate),
     # Visualization: expression
     _Spec("volcano", "Volcano Plot", f"{_V} → Volcano Plot", "tab",
-          "a DE result or Multi-Group table", _tab_is(*_DE_TABS)),
+          "a DE or ATAC-seq DA result (log2FC and adjusted p-value)",
+          _tab_columns(_LOG2FC, _PADJ)),
     _Spec("histogram", "P-adj Histogram", f"{_V} → P-adj Histogram", "tab",
-          "a DE result or Multi-Group table", _tab_is(*_DE_TABS)),
+          "a result with adjusted p-values (DE, ATAC-seq DA, Multi-Group)",
+          _tab_columns(_PADJ)),
     _Spec("heatmap", "Heatmap", f"{_V} → Heatmap", "tab",
-          "a DE result or Multi-Group table", _tab_is(*_DE_TABS)),
+          "a DE, ATAC-seq DA or Multi-Group table with per-sample columns",
+          _tab_with_samples(*_SAMPLE_TABS)),
     _Spec("pca", "PCA Plot", f"{_V} → PCA Plot", "tab",
-          "a DE result or Multi-Group table with per-sample columns", _tab_is(*_DE_TABS)),
+          "a DE or Multi-Group table with per-sample columns", _tab_with_samples(*_DE_TABS)),
     _Spec("multi_group_heatmap", "Multi-Group Heatmap", f"{_V} → Multi-Group Heatmap",
           "tab", "a Multi-Group table", _tab_is(DatasetType.MULTI_GROUP)),
     # Visualization: single cell

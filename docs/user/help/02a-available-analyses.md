@@ -12,7 +12,7 @@ needs.
 - **Limited**: it runs, but part of the result is missing. For example, a
   meta-analysis of DE results without an lfcSE column has no random-effects
   estimates.
-- **Not available**: the last column says what to load or open.
+- **Not available**: **What is missing** says what to load or open.
 
 It makes no difference how a dataset came in: from the database, from an
 imported folder with a manifest, or from your own file through **Column
@@ -32,10 +32,10 @@ have loaded.
 | Cluster GO Terms | Analysis → Cluster GO Terms | a filtered GO/KEGG sheet | the open tab |
 | Filter GO/KEGG Results | Analysis → Filter GO/KEGG Results | a GO/KEGG result | the open tab |
 | Integrate RNA + ATAC | Analysis → Integrate RNA + ATAC | a DE result and an ATAC-seq DA result with nearest_gene (distance_to_tss for the promoter window) | the loaded datasets |
-| Volcano Plot | Visualization → Volcano Plot | a DE result or Multi-Group table | the open tab |
-| P-adj Histogram | Visualization → P-adj Histogram | a DE result or Multi-Group table | the open tab |
-| Heatmap | Visualization → Heatmap | a DE result or Multi-Group table | the open tab |
-| PCA Plot | Visualization → PCA Plot | a DE result or Multi-Group table with per-sample columns | the open tab |
+| Volcano Plot | Visualization → Volcano Plot | a DE or ATAC-seq DA result (log2FC and adjusted p-value) | the open tab |
+| P-adj Histogram | Visualization → P-adj Histogram | a result with adjusted p-values (DE, ATAC-seq DA, Multi-Group) | the open tab |
+| Heatmap | Visualization → Heatmap | a DE, ATAC-seq DA or Multi-Group table with per-sample columns | the open tab |
+| PCA Plot | Visualization → PCA Plot | a DE or Multi-Group table with per-sample columns | the open tab |
 | Multi-Group Heatmap | Visualization → Multi-Group Heatmap | a Multi-Group table | the open tab |
 | Cell-Type Composition | Visualization → Single-cell RNA-seq → Cell-Type Composition | a cell-type composition table | the open tab |
 | Gene × Cell-Type Expression | Visualization → Single-cell RNA-seq → Gene × Cell-Type Expression | an expression summary | the open tab |

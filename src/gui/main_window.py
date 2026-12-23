@@ -865,6 +865,8 @@ class MainWindow(QMainWindow):
         # every menu shows its actions' tooltips: a disabled action says what it needs
         for menu in menubar.findChildren(QMenu):
             menu.setToolTipsVisible(True)
+        for menu in (analysis_menu, viz_menu):          # judged again as it opens
+            menu.aboutToShow.connect(self._refresh_capabilities)
         
         about_action = QAction("&About", self)
         about_action.triggered.connect(self._on_about)
@@ -1100,7 +1102,10 @@ class MainWindow(QMainWindow):
             if col == StandardColumns.GENE_SYMBOLS or col.lower() == 'gene_symbols':
                 table.setColumnWidth(i, 150)  # 초기 너비를 150px로 제한
                 break
-    
+
+        # 새 탭은 비어 있을 때 currentChanged가 먼저 나온다: 내용이 들어온 지금 다시 판정
+        self._refresh_capabilities()
+
     def _sort_table_by_column(self, table: QTableView, col: int):
         """헤더 클릭 시 수동 정렬 (setSortingEnabled 미사용)
 
@@ -3881,6 +3886,9 @@ class MainWindow(QMainWindow):
         model = widget.model() if isinstance(widget, QTableView) else None
         if isinstance(model, DataFrameTableModel) and model.dataframe() is not None:
             columns = tuple(str(c) for c in model.dataframe().columns)
+        full = entry.get("dataframe")          # the shown table may hide columns
+        if full is not None:
+            columns += tuple(str(c) for c in full.columns if str(c) not in columns)
         return Context(current=entry.get("dataset"), current_columns=columns,
                        tab_title=tabs.tabText(index) if index >= 0 else "",
                        loaded=tuple(self.presenter.datasets.values()))
