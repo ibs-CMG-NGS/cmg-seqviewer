@@ -105,6 +105,7 @@ headers do not otherwise self-identify as ATAC-seq) — the same purpose as
 
 ```bash
 cmg-seqviewer-cli load weird_headers.parquet --type atac
+cmg-seqviewer-cli load diffbind_report.csv --type atac
 ```
 
 Use `--type` for any supported type when auto-detection is ambiguous:

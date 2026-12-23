@@ -43,6 +43,12 @@ try:
 except ImportError:  # package-relative import (src.gui.main_window)
     from ..version import __version__ as APP_VERSION
 
+#: every table format load_any_dataset reads; the open dialogs and drag-and-drop share it
+DATA_FILE_SUFFIXES = ('.xlsx', '.xls', '.xlsm', '.csv', '.tsv', '.txt', '.parquet')
+DATA_FILE_FILTER = (f"Data Files ({' '.join('*' + s for s in DATA_FILE_SUFFIXES)});;"
+                    "Excel Files (*.xlsx *.xls *.xlsm);;CSV / TSV Files (*.csv *.tsv *.txt);;"
+                    "Parquet Files (*.parquet);;All Files (*)")
+
 
 def _is_wsl() -> bool:
     """WSL/WSLg 환경인지 감지한다."""
@@ -1281,7 +1287,7 @@ class MainWindow(QMainWindow):
     def _on_open_dataset(self):
         """데이터셋 열기"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Open Dataset", "", "Excel Files (*.xlsx *.xls);;All Files (*)"
+            self, "Open Dataset", "", DATA_FILE_FILTER
         )
         
         if file_path:
@@ -1313,7 +1319,7 @@ class MainWindow(QMainWindow):
         """ATAC-seq DA 데이터셋 열기"""
         file_path, _ = QFileDialog.getOpenFileName(
             self, "Open ATAC-seq Dataset", "",
-            "ATAC-seq Files (*.xlsx *.xls *.parquet);;Excel Files (*.xlsx *.xls);;Parquet Files (*.parquet);;All Files (*)"
+            DATA_FILE_FILTER
         )
         if not file_path:
             return
@@ -1377,8 +1383,7 @@ class MainWindow(QMainWindow):
     def _on_add_dataset(self):
         """추가 데이터셋 로드"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Add Dataset", "", 
-            "Excel Files (*.xlsx *.xls);;CSV Files (*.csv);;All Files (*)"
+            self, "Add Dataset", "", DATA_FILE_FILTER
         )
         
         if file_path:
@@ -1391,7 +1396,7 @@ class MainWindow(QMainWindow):
             urls = event.mimeData().urls()
             if urls:
                 file_path = urls[0].toLocalFile()
-                if file_path.lower().endswith(('.xlsx', '.xls', '.csv', '.tsv')):
+                if file_path.lower().endswith(DATA_FILE_SUFFIXES):
                     event.accept()
                     return
         event.ignore()
@@ -1403,7 +1408,7 @@ class MainWindow(QMainWindow):
             urls = event.mimeData().urls()
             if urls:
                 file_path = urls[0].toLocalFile()
-                if file_path.lower().endswith(('.xlsx', '.xls', '.csv', '.tsv')):
+                if file_path.lower().endswith(DATA_FILE_SUFFIXES):
                     self._load_dataset_with_name(file_path)
                     event.accept()
                     return

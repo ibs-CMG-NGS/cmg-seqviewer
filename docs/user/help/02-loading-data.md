@@ -8,11 +8,14 @@ To load a dataset:
 
 2. Click **Add Dataset** button in the Dataset Manager, or
 
-3. Drag and drop an Excel file directly onto the application
+3. Drag and drop a file directly onto the application
 
 4. Enter a name for the dataset (default: filename without extension)
 
 5. The dataset will appear in a new tab and in the dataset selector
+
+Excel (`.xlsx`, `.xls`, `.xlsm`), CSV (`.csv`), tab-separated (`.tsv`, `.txt`) and
+Parquet (`.parquet`) files can be opened in each of these ways.
 
 ## 2.2 Recent Files
 

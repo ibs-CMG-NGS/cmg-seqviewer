@@ -53,7 +53,7 @@ class ATACSeqLoader:
     """
     ATAC-seq DA 데이터 로더.
 
-    Excel과 Parquet 모두 동일한 COLUMN_PATTERNS로 컬럼을 매핑하며,
+    Excel, CSV/TSV, Parquet 모두 동일한 COLUMN_PATTERNS로 컬럼을 매핑하며,
     peak_width(end-start)를 계산 컬럼으로 추가합니다.
     """
 
@@ -66,7 +66,7 @@ class ATACSeqLoader:
 
     def load(self, path: Path, name: Optional[str] = None,
             column_mapper_callback=None) -> Dataset:
-        """확장자에 따라 Excel 또는 Parquet 자동 선택.
+        """확장자에 따라 Excel, CSV/TSV 또는 Parquet 자동 선택.
 
         column_mapper_callback: 필수 컬럼(peak_id/log2fc/adj_pvalue)이 인식되지
         않을 때 수동 매핑 UI 콜백 — (df, dataset_type, auto_mapping) -> {표준: 원본}.
@@ -75,12 +75,17 @@ class ATACSeqLoader:
         name = name or path.stem
         suffix = path.suffix.lower()
 
-        if suffix in ('.xlsx', '.xls'):
+        if suffix in ('.xlsx', '.xls', '.xlsm'):
             return self._load_excel(path, name, column_mapper_callback)
+        elif suffix in ('.csv', '.tsv', '.txt'):
+            # low_memory=False: 1, 2, … X 가 섞인 염색체 컬럼을 한 dtype으로 읽는다
+            df = pd.read_csv(path, sep=',' if suffix == '.csv' else '\t', low_memory=False)
+            return self._map_and_build(df, name, path, column_mapper_callback)
         elif suffix == '.parquet':
             return self._load_parquet(path, name, column_mapper_callback)
         else:
-            raise ValueError(f"Unsupported file format for ATAC-seq loader: {suffix}")
+            raise ValueError(f"Unsupported file format for ATAC-seq loader: {suffix} "
+                             "(use .xlsx/.xls/.xlsm/.csv/.tsv/.txt/.parquet)")
 
     # ------------------------------------------------------------------ #
     #  Detection helper (used by DataLoader)
@@ -123,6 +128,9 @@ class ATACSeqLoader:
         """컬럼 매핑 → 필수 컬럼 확인 → peak_width 계산 → Dataset 생성."""
         mapping = self._map_columns(df)
         df = df.rename(columns=mapping)
+        if 'chromosome' in df.columns and pd.api.types.is_numeric_dtype(df['chromosome']):
+            df['chromosome'] = [None if pd.isna(v) else str(int(v)) for v in df['chromosome']]
+        df = self._fill_peak_id(df)
         df = self._ensure_required_columns(df, column_mapper_callback)
 
         # peak_width 계산 (peak_start / peak_end 있을 때)
@@ -163,6 +171,32 @@ class ATACSeqLoader:
     #  Helpers
     # ------------------------------------------------------------------ #
 
+    @staticmethod
+    def _fill_peak_id(df: pd.DataFrame) -> pd.DataFrame:
+        """peak ID 컬럼이 없는 표에 peak_id를 만든다.
+
+        1. 좌표가 있으면(DiffBind 등) ``chr:start-end``
+        2. R ``write.csv``가 행 이름을 이름 없는 첫 컬럼에 남겼으면 그 값
+        행 번호뿐이면 ID가 아니므로 만들지 않는다 → 수동 매핑으로 간다.
+        """
+        if 'peak_id' in df.columns or df.empty:
+            return df
+        coords = ['chromosome', 'peak_start', 'peak_end']
+        if all(c in df.columns for c in coords) and df[coords].notna().all(axis=None):
+            chrom, start, end = (df[c] for c in coords)
+            if all(pd.api.types.is_numeric_dtype(c) for c in (start, end)):
+                start, end = start.astype('int64'), end.astype('int64')
+            ids = chrom.astype(str) + ':' + start.astype(str) + '-' + end.astype(str)
+        else:
+            first = df.columns[0]
+            if not str(first).startswith('Unnamed') or pd.api.types.is_numeric_dtype(df[first]):
+                return df
+            ids = df[first]
+            df = df.drop(columns=first)
+        df = df.copy()
+        df.insert(0, 'peak_id', ids)
+        return df
+
     def _map_columns(self, df: pd.DataFrame) -> Dict[str, str]:
         """
         {원본 컬럼명: 표준 컬럼명} 매핑 반환.
@@ -175,22 +209,25 @@ class ATACSeqLoader:
         뺏겼다. data_loader.py의 동일 버그와 같은 원인 — §반입 일반성 감사 후속.)
         """
         mapping: Dict[str, str] = {}
-        cols_lower = {col: col.lower().replace(' ', '_').replace('.', '_')
+        cols_lower = {col: str(col).lower().replace(' ', '_').replace('.', '_')
                       for col in df.columns}
+        # 헤더의 점을 밑줄로 바꾸므로 패턴도 같게 (limma 'adj.P.Val')
+        all_patterns = {std: [p.replace('.', '_') for p in patterns]
+                        for std, patterns in COLUMN_PATTERNS.items()}
         already_mapped: set = set()
 
         # 1단계: 전체 표준 컬럼에 대해 완전 일치부터
-        for standard_col, patterns in COLUMN_PATTERNS.items():
+        for standard_col, patterns in all_patterns.items():
             for original_col, lower_col in cols_lower.items():
                 if original_col in already_mapped:
                     continue
-                if any(lower_col == p for p in patterns):
+                if lower_col.replace('-', '_') in patterns:      # DiffBind 'p-value'
                     mapping[original_col] = standard_col
                     already_mapped.add(original_col)
                     break
 
         # 2단계: 완전 일치로 못 찾은 표준 컬럼만 부분 포함으로
-        for standard_col, patterns in COLUMN_PATTERNS.items():
+        for standard_col, patterns in all_patterns.items():
             if standard_col in mapping.values():
                 continue
             for original_col, lower_col in cols_lower.items():
