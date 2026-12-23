@@ -23,8 +23,9 @@ Subcommands:
     query       — select columns/rows and print or export
     plot        — render a registered plot type headlessly
     export      — write the loaded table as CSV/TSV/XLSX/Parquet
-    datasets    — list/describe/load the pre-loaded database; sync-collection
+    datasets    — list/describe/load/edit the pre-loaded database; sync-collection
     compare     — compare >=2 DE datasets (common/unique genes)
+    integrate   — join a DE and an ATAC-seq result by gene (concordance categories)
     meta        — cross-dataset meta-analysis (genes: DE, terms: GO/KEGG)
     enrichment  — GO/KEGG enrichment (dataset/paste/meta source, +GSEA prerank)
     expression  — Expression Summary gene search and gene x cell-type lookup
@@ -47,6 +48,7 @@ Usage:
     python -m cli datasets sync-collection ~/Downloads/collection.zip   # preview only
     python -m cli datasets sync-collection part-001.zip part-002.zip --apply
     python -m cli compare a.csv b.csv --json --include-table
+    python -m cli integrate --rna de.csv --atac da.parquet --out integrated.csv
     python -m cli meta genes a.csv b.csv c.csv --out meta.csv --json
     python -m cli meta genes --db-id <id1> --db-id <id2> --cross-species --out meta.xlsx
     python -m cli meta terms go1.csv go2.csv --term-fdr-max 0.05 --out terms.csv
@@ -331,6 +333,39 @@ def cmd_datasets_annotate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_datasets_edit(args: argparse.Namespace) -> int:
+    """Set metadata fields (the GUI's Edit Metadata / Bulk Edit); save only with --apply."""
+    from services.database_service import LIST_FIELDS, TEXT_FIELDS
+    values = {f: getattr(args, f) for f in TEXT_FIELDS + LIST_FIELDS
+              if getattr(args, f) is not None}
+    rows = _database_service(args).edit(
+        args.dataset_id, values, clear=[_EDIT_ALIASES.get(f, f) for f in args.clear or []],
+        add_to_lists=args.add, apply=args.apply)
+    changed = [r["dataset_id"] for r in rows if r["changes"]]
+    if args.json:
+        print(json.dumps({"applied": bool(args.apply), "changed": changed, "rows": rows},
+                         ensure_ascii=False, indent=2))
+        return 0
+    for row in rows:
+        print(f"{row['dataset_id']}\t{row['alias']}")
+        for name, change in row["changes"].items():
+            print(f"      {name}: {change['old']!r} -> {change['new']!r}")
+        if not row["changes"]:
+            print("      (no change)")
+    if args.apply:
+        print(f"saved: {len(changed)} dataset(s) updated")
+    else:
+        print("(preview only; nothing saved — review, then re-run with --apply)")
+    return 0
+
+
+# option name → metadata field, where they differ
+_EDIT_ALIASES = {"condition": "experiment_condition", "project": "project_name",
+                 "cell-type": "cell_type", "contrast-case": "contrast_case",
+                 "contrast-control": "contrast_control", "experiment-id": "experiment_id",
+                 "genome-build": "genome_build"}
+
+
 _MOVE_LABELS = {"mapping": "mapping CSV", "renamed": "renamed in the collection",
                 "sha256": "same file"}
 
@@ -440,6 +475,68 @@ def _read_gene_list(path: Optional[str]) -> Optional[list[str]]:
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     genes = [line.strip() for line in lines if line.strip()]
     return genes or None
+
+
+def cmd_integrate(args: argparse.Namespace) -> int:
+    """Join a DE and an ATAC-seq result by gene (GUI: Analysis → Integrate RNA + ATAC)."""
+    from models.data_models import DatasetType
+    from services.dataset_service import DatasetService
+    from services.integration_service import IntegrationService, write_excel
+    logger = logging.getLogger("cmg_cli.integrate")
+
+    def read(path, expected):
+        if expected == DatasetType.ATAC_SEQ:
+            # --atac names the type, so headers detection does not know (no peak_id
+            # column) are fine; anything else goes on to detection for a clearer error
+            try:
+                return _load(Path(path), "atac", logger)
+            except ValueError:
+                pass
+        return _load(Path(path), None, logger)
+
+    def load(path, db_id, expected, label):
+        ds = _database_service(args).load(db_id) if db_id else read(path, expected)
+        if ds.dataset_type != expected:
+            raise ValueError(
+                f"{label} input {db_id or path} is {ds.dataset_type.value}, "
+                f"not {expected.value}"
+                + ("; are --rna and --atac swapped?" if ds.dataset_type in (
+                    DatasetType.ATAC_SEQ, DatasetType.DIFFERENTIAL_EXPRESSION) else ""))
+        return ds
+    rna = load(args.rna, args.rna_db_id, DatasetType.DIFFERENTIAL_EXPRESSION, "RNA-seq")
+    atac = load(args.atac, args.atac_db_id, DatasetType.ATAC_SEQ, "ATAC-seq")
+    result = IntegrationService(logger).integrate(
+        rna, atac, method=args.method.replace("-", "_"), tss_window=args.tss_window,
+        rna_padj=args.rna_padj_max, rna_lfc=args.rna_log2fc_min,
+        atac_padj=args.atac_padj_max, atac_lfc=args.atac_log2fc_min)
+
+    if args.out:
+        if Path(args.out).suffix.lower() == ".xlsx":
+            write_excel(result.table, args.out)          # one sheet per category, as the GUI
+        else:
+            DatasetService(logger).export(result.table, Path(args.out))
+    for text in result.notices:
+        print(f"WARNING: {text}", file=sys.stderr)
+    if args.json:
+        payload = {
+            "rna": rna.name, "atac": atac.name, "method": args.method.replace("-", "_"),
+            "method_used": result.method_used,
+            "tss_window": args.tss_window if result.method_used == "promoter_only" else None,
+            "cutoffs": {"rna_padj": args.rna_padj_max, "rna_log2fc": args.rna_log2fc_min,
+                        "atac_padj": args.atac_padj_max, "atac_log2fc": args.atac_log2fc_min},
+            "genes": len(result.table), "shared_genes": result.shared_genes,
+            "concordance": result.counts, "notices": result.notices}
+        if args.out:
+            payload["artifact"] = str(args.out)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+    print(f"{rna.name} + {atac.name}: {len(result.table)} genes, "
+          f"{result.shared_genes} in both (method: {result.method_used})")
+    for category, n in result.counts.items():
+        print(f"  {category}: {n}")
+    if args.out:
+        print(f"wrote: {args.out}")
+    return 0
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -1310,6 +1407,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_ds_annotate.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_ds_annotate.set_defaults(func=cmd_datasets_annotate)
 
+    p_ds_edit = dsub.add_parser(
+        "edit", help="메타데이터 수정 (GUI Edit Metadata / Bulk Edit): 미리보기, --apply로 저장")
+    p_ds_edit.add_argument("dataset_id", nargs="+", help="대상 데이터셋 ID")
+    p_ds_edit.add_argument("--database-dir", default=None,
+                           help="database 디렉터리 (기본: 앱 데이터 경로)")
+    for option, field_name, text in (
+            ("--alias", "alias", "이름 (데이터셋 하나일 때만)"),
+            ("--condition", "experiment_condition", "실험 조건"),
+            ("--cell-type", "cell_type", "세포 타입"),
+            ("--organism", "organism", "유전자 ID 기준 종 (예: mouse)"),
+            ("--tissue", "tissue", "조직"),
+            ("--timepoint", "timepoint", "시간점"),
+            ("--contrast-case", "contrast_case", "비교의 case 라벨"),
+            ("--contrast-control", "contrast_control", "비교의 control 라벨"),
+            ("--project", "project_name", "프로젝트 (experiment ID는 바꾸지 않음)"),
+            ("--experiment-id", "experiment_id", "실험 묶음 ID"),
+            ("--genome-build", "genome_build", "참조 게놈 (예: mm10)"),
+            ("--notes", "notes", "메모"),
+            ("--researcher", "researcher", "담당자, 쉼표로 구분"),
+            ("--tags", "tags", "태그, 쉼표로 구분")):
+        p_ds_edit.add_argument(option, dest=field_name, default=None, help=text)
+    p_ds_edit.add_argument("--add", action="store_true",
+                           help="--researcher/--tags를 바꾸지 않고 기존 값에 추가")
+    p_ds_edit.add_argument("--clear", action="append", default=None, metavar="FIELD",
+                           choices=["condition", "cell-type", "organism", "tissue", "timepoint",
+                                    "contrast-case", "contrast-control", "project",
+                                    "experiment-id", "genome-build", "notes", "researcher",
+                                    "tags"],
+                           help="필드 비우기 (여러 번 지정 가능). 빈 값은 기존 값을 덮어쓰지 않음")
+    p_ds_edit.add_argument("--apply", action="store_true", help="저장 (없으면 미리보기만)")
+    p_ds_edit.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_ds_edit.set_defaults(func=cmd_datasets_edit)
+
     p_ds_sync = dsub.add_parser(
         "sync-collection",
         help="컬렉션 사본(폴더 또는 zip)과 DB 맞추기: 미리보기, --apply로 반영")
@@ -1325,6 +1455,29 @@ def build_parser() -> argparse.ArgumentParser:
                            help="이미 맞춘 릴리스보다 오래된 사본도 반영")
     p_ds_sync.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_ds_sync.set_defaults(func=cmd_datasets_sync_collection)
+
+    p_integrate = sub.add_parser(
+        "integrate", help="RNA-seq DE와 ATAC-seq DA를 유전자로 통합 (GUI Integrate RNA + ATAC)")
+    for key, label in (("rna", "RNA-seq DE"), ("atac", "ATAC-seq DA")):
+        source = p_integrate.add_mutually_exclusive_group(required=True)
+        source.add_argument(f"--{key}", default=None, metavar="FILE", help=f"{label} 파일")
+        source.add_argument(f"--{key}-db-id", default=None, metavar="ID",
+                            help=f"{label} 데이터베이스 dataset_id")
+    p_integrate.add_argument("--database-dir", default=None,
+                             help="database 디렉터리 (기본: 앱 데이터 경로)")
+    p_integrate.add_argument("--method", choices=["nearest-gene", "promoter-only"],
+                             default="nearest-gene", help="peak-유전자 연결 방식")
+    p_integrate.add_argument("--tss-window", type=int, default=2000,
+                             help="promoter-only의 TSS 거리 상한, bp (default: 2000)")
+    for key in ("rna", "atac"):
+        p_integrate.add_argument(f"--{key}-padj-max", type=float, default=0.05,
+                                 help=f"{key.upper()} adj p-value 상한 (default: 0.05)")
+        p_integrate.add_argument(f"--{key}-log2fc-min", type=float, default=1.0,
+                                 help=f"{key.upper()} |log2FC| 하한 (default: 1.0)")
+    p_integrate.add_argument("--out", default=None,
+                             help="통합 표 저장 (.csv/.tsv/.parquet, .xlsx는 범주별 시트)")
+    p_integrate.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_integrate.set_defaults(func=cmd_integrate)
 
     p_compare = sub.add_parser(
         "compare", help="DE 데이터셋 2개 이상의 유전자 overlap 비교")

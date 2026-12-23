@@ -65,6 +65,10 @@ To re-tune cutoffs later, open **Analysis → Integrate RNA + ATAC…** again �
  (default 2,000 bp) are used.
  Focuses on proximal promoter regulation.
 
+If the ATAC-seq result has no `distance_to_tss` values, or no peak lies within
+ the window, Promoter Only cannot be applied. All peaks are then linked by
+ nearest gene, and a message tells you so after **Apply**.
+
 ## 14.5 Significance Thresholds
 
 8. **RNA padj ≤:** Adjusted p-value cutoff for RNA-seq significance (default 0.05)
@@ -171,6 +175,12 @@ Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:
 27. **RNA_only** — RNA-significant without ATAC support
 
 28. **ATAC_only** — ATAC-significant without RNA change
+
+You can open the exported file again with **File → Open Dataset**: it comes
+ back as an integrated sheet, so the plots in 14.8 work on it.
+
+From the command line, `cmg-seqviewer-cli integrate` runs the same integration
+ (see [Command Line Interface](19-command-line-interface.md)).
 
 ## 14.10 Typical Biological Interpretation
 

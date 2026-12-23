@@ -100,6 +100,23 @@ def _read_any(file_path: Path, suffix: str, header_only: bool) -> Optional[pd.Da
     return None
 
 
+def is_integrated_table(columns) -> bool:
+    """An RNA + ATAC integration result (File → Export, or CLI ``integrate --out``)?"""
+    return {"symbol", "rna_log2fc", "atac_log2fc_mean", "concordance"} <= {
+        str(c) for c in columns}
+
+
+def _load_integrated_table(file_path: Path, final_name: str, suffix: str) -> Optional[Dataset]:
+    try:
+        head = _read_any(file_path, suffix, header_only=True)
+    except Exception:
+        return None
+    if head is None or not is_integrated_table(head.columns):
+        return None
+    return Dataset(name=final_name, dataset_type=DatasetType.MULTI_OMICS, file_path=file_path,
+                   dataframe=_read_any(file_path, suffix, header_only=False))
+
+
 def _load_meta_table(file_path: Path, final_name: str, suffix: str) -> Optional[Dataset]:
     try:
         head = _read_any(file_path, suffix, header_only=True)
@@ -161,6 +178,11 @@ def load_any_dataset(
     meta = _load_meta_table(file_path, final_name, suffix)
     if meta is not None:
         return meta
+
+    # RNA + ATAC 통합 결과 표 (앱·CLI가 내보낸 것)도 표준 컬럼명이 아니라 DE로 읽히면 실패한다.
+    integrated = _load_integrated_table(file_path, final_name, suffix)
+    if integrated is not None:
+        return integrated
 
     # ── CSV / Parquet: chromVAR diff TF 감지 ─────────────────────────
     if suffix in ('.csv', '.parquet'):

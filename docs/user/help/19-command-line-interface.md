@@ -60,10 +60,11 @@ PYTHONPATH=src python -m cli --help
 | `query` | Select columns/rows without filtering |
 | `plot` | Render a registered plot type headlessly |
 | `export` | Write the loaded table as CSV/TSV/XLSX/Parquet |
-| `datasets` | List, describe, or load datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection |
+| `datasets` | List, describe, load, or edit datasets from the pre-loaded database; suggest experiment labels; sync a dataset collection |
 | `compare` | Compare two or more DE datasets (common/unique genes) |
 | `capabilities` | Which analyses the datasets allow, and what is missing for the others ([section 2a](02a-available-analyses.md)) |
 | `meta` | Cross-dataset meta-analysis: `meta genes` (DE) and `meta terms` (GO/KEGG); `meta link` lines results up by gene; `meta recompute` re-checks a saved result |
+| `integrate` | Join a DE and an ATAC-seq result by gene and sort genes into concordance categories |
 | `enrichment` | GO/KEGG enrichment — dataset, pasted gene list, meta-signature (+GSEA prerank), or Multi-Group modules / significant genes |
 | `modules` | Module list of a Multi-Group result (size, pattern, top genes) |
 | `expression` | Expression Summary gene search and gene x cell-type lookup |
@@ -410,6 +411,25 @@ cmg-seqviewer-cli datasets annotate <id> --experiment-id 2026-05-abc-rna/atac --
 `--project` sets the project of the given entries and, unless
 `--experiment-id` is also given, uses it as their Experiment ID.
 
+`datasets edit` sets metadata fields, the same as the Database Browser's
+**✏️ Edit Metadata** and **Bulk Edit** (Section 3.4). It prints every change as
+old → new and saves only with `--apply`:
+
+```bash
+cmg-seqviewer-cli datasets edit <id> --organism mouse --genome-build mm10
+cmg-seqviewer-cli datasets edit <id1> <id2> --contrast-case 6H --contrast-control Ctrl --apply
+cmg-seqviewer-cli datasets edit <id1> <id2> --tags pilot --add --apply
+cmg-seqviewer-cli datasets edit <id> --clear timepoint --apply
+```
+
+Fields: `--alias` (one dataset only), `--condition`, `--cell-type`,
+`--organism`, `--tissue`, `--timepoint`, `--contrast-case`,
+`--contrast-control`, `--project`, `--experiment-id`, `--genome-build`,
+`--notes`, `--researcher`, `--tags`. Only the fields you give change, and an
+empty value never overwrites an existing one; use `--clear FIELD` to empty a
+field. `--researcher` and `--tags` take comma-separated values and replace the
+list, or add to it with `--add`.
+
 The exported file is a plain table — Expression Summary companion data
 (`pct_matrix`/`gene_index`/`cell_type_summary`) does not travel with it, so
 `expression lookup` on a file loaded this way degrades to mean-only ranking
@@ -489,6 +509,32 @@ cmg-seqviewer-cli compare a_DE.csv b_DE.csv --out comparison.csv
 `--include-table` includes the table in JSON (limited by `--table-limit`,
 default 50); `--out` writes the full table and adds its path to JSON as
 `artifact`.
+
+### `integrate`
+
+Joins an RNA-seq DE result with an ATAC-seq DA result by gene, as **Analysis →
+Integrate RNA + ATAC…** does ([Section 14](14-multi-omics-integration.md)):
+
+```bash
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet --out integrated.csv
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet \
+    --method promoter-only --tss-window 3000 --out integrated.xlsx --json
+cmg-seqviewer-cli integrate --rna-db-id <id1> --atac-db-id <id2> --out integrated.parquet
+
+# plot the result
+cmg-seqviewer-cli plot integrated.csv --plot-type quadrant --out quadrant.png
+```
+
+Give each side as a file (`--rna`, `--atac`) or a database ID (`--rna-db-id`,
+`--atac-db-id`). The cutoffs are `--rna-padj-max`, `--rna-log2fc-min`,
+`--atac-padj-max` and `--atac-log2fc-min` (defaults 0.05 and 1.0). An `.xlsx`
+output has one sheet per category, as **File → Export Multi-Omics Results…**;
+other formats hold one table with all genes.
+
+Read the warnings. If the promoter window cannot be applied (no
+`distance_to_tss` values, or no peak inside the window), all peaks are linked
+by nearest gene instead, and `method_used` in the JSON says so. If the two
+results share no gene, the warning suggests why.
 
 ### `meta`
 
