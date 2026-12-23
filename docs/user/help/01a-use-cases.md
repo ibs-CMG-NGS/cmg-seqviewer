@@ -412,6 +412,9 @@ peaks.*
  16 have no peak at all.
 - ATAC fold changes are often smaller than RNA ones, so ATAC |log2FC| ≥ 1 is
  strict. Try 0.5 in the Workbench and watch the counts.
+- Is the overlap more than chance? **⚖ DA–DEG Association** in the same submenu gives
+ an adjusted odds ratio of 14.3: 64% of the DEGs have a changed peak, against 11% of
+ the other genes ([Section 14.8](14-multi-omics-integration.md)).
 
 **Common mistakes**
 

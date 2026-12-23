@@ -31,6 +31,7 @@ from services.enrichment_service import EnrichmentService
 from services.expression_summary_service import ExpressionSummaryService
 from services.filter_service import FilterService
 from services.help_service import HelpService
+from services.integration_service import IntegrationService
 from services.meta_analysis_service import (
     MetaAnalysisError,
     MetaAnalysisService,
@@ -562,6 +563,52 @@ class MCPToolService:
             "meta_genes", handles, result, fdr_max, top_n, include_genes,
             include_table, table_limit,
         )
+
+    @_tool_error
+    def integrate_rna_atac(
+        self,
+        rna_handle: str,
+        atac_handle: str,
+        method: str = "nearest_gene",
+        tss_window: int = 2000,
+        rna_padj: float = 0.05,
+        rna_log2fc: float = 1.0,
+        atac_padj: float = 0.05,
+        atac_log2fc: float = 1.0,
+        association: bool = True,
+    ) -> dict:
+        """Join a DE and an ATAC-seq DA handle by gene (same as GUI Analysis > Integrate
+        RNA + ATAC) and test whether DEGs have DA peaks more often than chance (GUI DA-DEG
+        Association). method: nearest_gene or promoter_only (peaks within tss_window bp).
+        """
+        from services.da_deg_association import associate
+        rna, atac = self.registry.get(rna_handle), self.registry.get(atac_handle)
+        for ds, wanted in ((rna, DatasetType.DIFFERENTIAL_EXPRESSION),
+                           (atac, DatasetType.ATAC_SEQ)):
+            if ds.dataset_type != wanted:
+                raise ToolError("WRONG_TYPE",
+                                f"Expected {wanted.value}, got {ds.dataset_type.value}.")
+        options = dict(method=method, tss_window=tss_window, rna_padj=rna_padj,
+                       rna_lfc=rna_log2fc, atac_padj=atac_padj, atac_lfc=atac_log2fc)
+        try:
+            result = IntegrationService(self.logger).integrate(rna, atac, **options)
+            tests = associate(rna, atac, **options).to_dict() if association else None
+        except ValueError as exc:
+            raise ToolError("INTEGRATION", str(exc)) from None
+        out = self._base()
+        out.update({
+            "handles": [rna_handle, atac_handle],
+            "result_handle": self.registry.add(result.dataset, "integration"),
+            "method_used": result.method_used, "genes": len(result.table),
+            "shared_genes": result.shared_genes, "concordance": result.counts,
+            "notices": list(result.notices)})
+        if tests:
+            out["notices"] += [n for n in tests.pop("notices") if n not in out["notices"]]
+            tests["settings"] = {k: v for k, v in tests["settings"].items()
+                                 if k not in ("rna", "atac")}
+            out["association"] = tests
+        self._audit("integrate_rna_atac", rna_handle, out)
+        return out
 
     @_tool_error
     def link_results(
@@ -1197,6 +1244,7 @@ TOOL_DESCRIPTIONS = {
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
     "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Handles sharing a recorded experiment_id count as one experiment (representatives picks which); a name-based guess of a shared control only warns. Significance = Stouffer FDR (directional). Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "integrate_rna_atac": "Join a DE and an ATAC-seq DA handle by gene (same as GUI Analysis > Integrate RNA + ATAC): concordance counts and result_handle (plot quadrant, export_table). Also tests whether DEGs have DA peaks more often than chance: odds ratios (raw, and adjusted for peaks per gene), by TSS distance, and direction agreement. Counts and statistics only. Read notices: they say when the background or the direction looks wrong.",
     "link_results": "Line up results on one gene axis (same as GUI Analysis > Link Results): meta_genes result_handle, Multi-Group (LRT / time-series padj, co-expression module) and DE handles. Columns label.field (meta.fdr = Stouffer FDR, meta.dir, meta.effect, meta.concordant, meta.k; within padj or pvalue/r2, module, found; de log2fc/padj/dir); where picks genes, e.g. 'meta.dir == \"down\" and meta.fdr < 0.05 and mod.module == \"3\"'. Genes match by gene_id when shared, else symbol; species are mapped to human orthologs when mixed. Counts by default; gene names need aggregate, rows need preview. Returns result_handle.",
     "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",

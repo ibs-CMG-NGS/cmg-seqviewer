@@ -852,6 +852,15 @@ class MainWindow(QMainWindow):
         self.integrated_volcano_action.setEnabled(False)
         integ_menu.addAction(self.integrated_volcano_action)
 
+        self.da_deg_association_action = QAction("⚖ DA–DEG Association", self)
+        self.da_deg_association_action.setToolTip(
+            "Do genes near changed chromatin change in expression more often than chance?")
+        self.da_deg_association_action.triggered.connect(
+            lambda: self._on_multi_omics_visualization("association")
+        )
+        self.da_deg_association_action.setEnabled(False)
+        integ_menu.addAction(self.da_deg_association_action)
+
         # Help 메뉴
         help_menu = menubar.addMenu("&Help")
         
@@ -3877,6 +3886,7 @@ class MainWindow(QMainWindow):
         "concordance_heatmap_action": "concordance_heatmap",
         "concordance_summary_action": "concordance_summary",
         "integrated_volcano_action": "integrated_volcano",
+        "da_deg_association_action": "da_deg_association",
     }
 
     def _capability_context(self):
@@ -5540,6 +5550,36 @@ class MainWindow(QMainWindow):
             from gui.integrated_volcano_dialog import IntegratedVolcanoDialog
             dialog = IntegratedVolcanoDialog(dataframe, title=tab_name, parent=self)
             dialog.exec()
+        elif plot_type == "association":
+            self._open_da_deg_association(dataset, tab_name)
+
+    def _open_da_deg_association(self, dataset, tab_name: str):
+        """통합 시트의 원본 DE·ATAC 결과로 DA–DEG 연관 검정 (시트의 cutoff와 연결 방식 그대로)."""
+        from gui.busy_cursor import busy_cursor
+        from gui.da_deg_association_dialog import DaDegAssociationDialog
+        from services.da_deg_association import associate, integration_sources
+        sources = integration_sources(dataset, self.presenter.datasets.values())
+        if sources is None:
+            QMessageBox.warning(
+                self, "DA–DEG Association",
+                "The DE and ATAC-seq results this sheet was made from are not loaded.\n"
+                "Load them and run Integrate RNA + ATAC again.")
+            return
+        meta = dataset.metadata or {}
+        recipe = meta.get('integration_recipe') or {}
+        try:
+            with busy_cursor():
+                result = associate(
+                    *sources,
+                    method=recipe.get('method') or meta.get('integration_method', 'nearest_gene'),
+                    tss_window=recipe.get('tss_window') or meta.get('tss_window', 2000),
+                    **{k: recipe[k] for k in ('rna_padj', 'rna_lfc', 'atac_padj', 'atac_lfc')
+                       if k in recipe})
+        except ValueError as exc:
+            QMessageBox.warning(self, "DA–DEG Association", str(exc))
+            return
+        DaDegAssociationDialog(result, title=f"DA–DEG association — {tab_name}",
+                               parent=self).exec()
 
     def _on_export_multi_omics(self):
         """Multi-Omics 결과를 다중 시트 Excel로 내보내기"""

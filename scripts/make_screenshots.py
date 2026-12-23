@@ -254,6 +254,14 @@ class Shots:
         print("    concordance:", integrated["concordance"].value_counts().to_dict())
         dlg.max_genes_spin.setValue(dlg.max_genes_spin.maximum())   # show every category
         self.plot_dialog(dlg, "14-multi-omics-concordance", self.help, (1000, 700))
+        from gui.da_deg_association_dialog import DaDegAssociationDialog
+        from services.da_deg_association import associate
+        result = associate(rna, atac)
+        print(result.table[["test", "deg_with_da_peak", "deg_without_da_peak", "adjusted_odds_ratio",
+                            "adjusted_ci_low", "adjusted_ci_high"]].round(2).to_string())
+        print("    direction:", result.direction, "background:", result.settings["background_genes"])
+        self.plot_dialog(DaDegAssociationDialog(result, "DA–DEG association: LPS 24h vs Ctrl"),
+                         "14-da-deg-association", self.help, (1200, 720))
         dlg = MultiGroupHeatmapDialog(self.dataset("LPS time course modules"))
         dlg.top_n_spin.setValue(60)              # few enough rows for readable gene labels
         self.plot_dialog(dlg, "15-multi-group-heatmap", self.help, (1240, 720))

@@ -511,6 +511,22 @@ def cmd_integrate(args: argparse.Namespace) -> int:
         rna_padj=args.rna_padj_max, rna_lfc=args.rna_log2fc_min,
         atac_padj=args.atac_padj_max, atac_lfc=args.atac_log2fc_min)
 
+    association = None
+    if args.association or args.association_out or args.association_plot:
+        from services.da_deg_association import associate
+        association = associate(
+            rna, atac, method=args.method.replace("-", "_"), tss_window=args.tss_window,
+            rna_padj=args.rna_padj_max, rna_lfc=args.rna_log2fc_min,
+            atac_padj=args.atac_padj_max, atac_lfc=args.atac_log2fc_min)
+        result.notices += [n for n in association.notices
+                           if not n.startswith("Promoter window")]      # said above already
+        if args.association_out:
+            association.write(args.association_out)
+        if args.association_plot:
+            from services.plot_service import PlotService
+            PlotService(logger).render(association.table, "da_deg_association",
+                                       args.association_plot, figsize=(9.0, 6.5))
+
     if args.out:
         if Path(args.out).suffix.lower() == ".xlsx":
             write_excel(result.table, args.out)          # one sheet per category, as the GUI
@@ -529,15 +545,38 @@ def cmd_integrate(args: argparse.Namespace) -> int:
             "concordance": result.counts, "notices": result.notices}
         if args.out:
             payload["artifact"] = str(args.out)
+        if association is not None:
+            payload["association"] = {k: v for k, v in association.to_dict().items()
+                                      if k != "notices"}
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
     print(f"{rna.name} + {atac.name}: {len(result.table)} genes, "
           f"{result.shared_genes} in both (method: {result.method_used})")
     for category, n in result.counts.items():
         print(f"  {category}: {n}")
-    if args.out:
-        print(f"wrote: {args.out}")
+    if association is not None:
+        _print_association(association)
+    for path in (args.out, args.association_out, args.association_plot):
+        if path:
+            print(f"wrote: {path}")
     return 0
+
+
+def _print_association(result) -> None:
+    s, d = result.settings, result.direction
+    print(f"DA-DEG association: {s['background_genes']} background genes, {s['degs']} DEGs, "
+          f"{s['genes_with_da_peak']} genes with a DA peak")
+    print(f"  {'test':<26}{'DEGs with DA peak':>19}{'OR':>7}{'adj. OR':>9}"
+          f"{'95% CI':>15}{'p':>10}{'FDR':>10}")
+    for r in result.table.to_dict("records"):
+        n = r["deg_with_da_peak"] + r["deg_without_da_peak"]
+        ci = f"{r['adjusted_ci_low']:.2f}-{r['adjusted_ci_high']:.2f}"
+        fdr = f"{r['adjusted_fdr']:.2g}" if r["adjusted_fdr"] == r["adjusted_fdr"] else ""
+        print(f"  {r['test']:<26}{r['deg_with_da_peak']:>12} of {n:<4}{r['odds_ratio']:>6.2f}"
+              f"{r['adjusted_odds_ratio']:>9.2f}{ci:>15}{r['adjusted_pvalue']:>10.2g}{fdr:>10}")
+    if d["genes"]:
+        print(f"  direction: {d['agreement_pct']:.0f}% of {d['genes']} genes agree "
+              f"({d['expected_agreement_pct']:.0f}% expected, p = {d['pvalue']:.2g})")
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -1477,6 +1516,12 @@ def build_parser() -> argparse.ArgumentParser:
                                  help=f"{key.upper()} |log2FC| 하한 (default: 1.0)")
     p_integrate.add_argument("--out", default=None,
                              help="통합 표 저장 (.csv/.tsv/.parquet, .xlsx는 범주별 시트)")
+    p_integrate.add_argument("--association", action="store_true",
+                             help="DA–DEG 연관 검정도 계산 (GUI DA–DEG Association)")
+    p_integrate.add_argument("--association-out", default=None, metavar="FILE",
+                             help="연관 검정 표 저장 (.xlsx/.csv/.tsv)")
+    p_integrate.add_argument("--association-plot", default=None, metavar="FILE",
+                             help="연관 검정 그림 저장 (.png/.svg/.pdf)")
     p_integrate.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_integrate.set_defaults(func=cmd_integrate)
 

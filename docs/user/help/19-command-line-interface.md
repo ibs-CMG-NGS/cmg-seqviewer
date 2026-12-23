@@ -526,6 +526,19 @@ cmg-seqviewer-cli integrate --rna-db-id <id1> --atac-db-id <id2> --out integrate
 cmg-seqviewer-cli plot integrated.csv --plot-type quadrant --out quadrant.png
 ```
 
+Add `--association` to test whether DEGs have a changed peak nearby more often than
+chance, as **DA–DEG Association** does ([Section 14.8](14-multi-omics-integration.md)):
+
+```bash
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet --association
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet \
+    --association-out association.xlsx --association-plot association.png
+```
+
+`--association-out` (`.xlsx`, `.csv`, `.tsv`) and `--association-plot` save the numbers
+and the figure; each also turns the test on. With `--json` the numbers are under
+`association`.
+
 Give each side as a file (`--rna`, `--atac`) or a database ID (`--rna-db-id`,
 `--atac-db-id`). The cutoffs are `--rna-padj-max`, `--rna-log2fc-min`,
 `--atac-padj-max` and `--atac-log2fc-min` (defaults 0.05 and 1.0). An `.xlsx`

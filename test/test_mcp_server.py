@@ -750,7 +750,7 @@ def test_stdio_end_to_end(tmp_path):
                 init = await session.initialize()
                 assert init.server_info.name == "cmg-seqviewer"
                 tools = await session.list_tools()
-                assert len(tools.tools) == 24      # + link_results (P5a), module tools (P5b)
+                assert len(tools.tools) == 25      # + link_results (P5a), module tools (P5b), integrate_rna_atac
                 assert {"link_results", "list_modules", "run_enrichment_modules"} \
                     <= {t.name for t in tools.tools}
                 result = await session.call_tool(
