@@ -6,14 +6,15 @@ CMG-SeqViewer supports ATAC-seq Differential Accessibility (DA) results
 
 ## 13.1 Loading ATAC-seq Data
 
-Use **File → Open ATAC-seq Dataset…** or drag-and-drop an Excel/Parquet file.
- Supported formats match the standard DESeq2 DA output (HOMER-annotated):
+Use **File → Open ATAC-seq Dataset…** or drag and drop a file. Excel, CSV,
+ tab-separated (`.tsv`, `.txt`) and Parquet files are supported. The columns of
+ common tools (DESeq2, edgeR, limma, DiffBind, ChIPseeker) are recognised:
 
 | Standard column| Accepted input names
 
 | peak_id| peak_id, peakid, peak_name, interval
 
-| chromosome| chr, chromosome, seqnames
+| chromosome| chr, chrom, chromosome, seqnames
 
 | peak_start / peak_end| start / end, startpos / endpos
 
@@ -25,11 +26,20 @@ Use **File → Open ATAC-seq Dataset…** or drag-and-drop an Excel/Parquet file
 
 | base_mean| baseMean, base_mean, conc
 
-| log2fc| log2FoldChange, log2fc, logFC
+| log2fc| log2FoldChange, log2fc, logFC, Fold
 
-| adj_pvalue| padj, adj_pvalue, FDR
+| pvalue| pvalue, p-value, p.value, pval
+
+| adj_pvalue| padj, adj_pvalue, adj.P.Val, FDR
 
 | direction| direction, regulation
+
+**No peak ID column?** DiffBind and some other tools do not write one. If the
+ file has chromosome, start and end, the peak ID is made from them
+ (`chr1:1000-1500`). If it was saved in R with row names (`write.csv`), the row
+ names are used. Open such a file with **File → Open ATAC-seq Dataset…**, because
+ automatic detection needs a `peak_id` column. If a required column still cannot
+ be found, the **Column Mapping** dialog opens.
 
 A `peak_width` column is automatically calculated as
  `peak_end − peak_start`.
