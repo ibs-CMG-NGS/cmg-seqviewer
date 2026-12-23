@@ -1162,7 +1162,8 @@
  Reduces noise from low-variance genes.</p>
 <p>| <strong>Transformation</strong>
  | log2(x+1)
- | Applied to raw abundance values before PCA.</p>
+ | Applied to raw abundance values before PCA. If the values already look
+ log-scaled (VST, rlog), the dialog starts at <strong>None</strong> and says so.</p>
 <ul>
 <li>
 <p><strong>log2(x+1)</strong> — standard RNA-seq transform,

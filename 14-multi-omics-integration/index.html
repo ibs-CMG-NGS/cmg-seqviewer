@@ -1172,10 +1172,15 @@
 <p>At least one <strong>RNA-seq</strong> dataset and one <strong>ATAC-seq</strong> dataset loaded</p>
 </li>
 <li>
-<p>Both datasets must share gene identifiers (RNA uses <code>symbol</code>;
- ATAC uses <code>nearest_gene</code>)</p>
+<p>Both datasets must share gene identifiers. If both have a <code>gene_id</code>
+ column with Ensembl IDs, genes are matched by ID first (the version suffix is
+ ignored). Genes without a matching ID are matched by name: <code>symbol</code> in the
+ RNA result, <code>nearest_gene</code> in the ATAC result</p>
 </li>
 </ul>
+<p><strong>Why the ID comes first:</strong> the same gene can have different names in two
+ annotation versions (<code>Ctgf</code> is now <code>Ccn2</code>), so matching by name alone misses
+ it. The integrated table shows the name used in the RNA result.</p>
 <h2 id="143-step-by-step-workflow">14.3 Step-by-Step Workflow<a class="headerlink" href="#143-step-by-step-workflow" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -1279,7 +1284,7 @@
 <h2 id="147-integrated-result-columns">14.7 Integrated Result Columns<a class="headerlink" href="#147-integrated-result-columns" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p><code>symbol</code> — gene symbol</p>
+<p><code>symbol</code> — gene symbol (the gene ID if the gene has no symbol)</p>
 </li>
 <li>
 <p><code>rna_log2fc</code>, <code>rna_padj</code>, <code>rna_base_mean</code> — RNA-seq stats</p>
