@@ -10,8 +10,8 @@ needs.
 
 - **Available**: the data it needs is there.
 - **Limited**: it runs, but part of the result is missing. For example, a
-  meta-analysis of DE results without an lfcSE column has no random-effects
-  estimates.
+  meta-analysis of DE results without an lfcSE column, or a t or Wald statistic
+  to calculate it from, has no random-effects estimates.
 - **Not available**: **What is missing** says what to load or open.
 
 It makes no difference how a dataset came in: from the database, from an

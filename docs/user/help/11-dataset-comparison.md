@@ -254,9 +254,10 @@ other choices are in the **Statistics** group of the dialog.
 | **Add the 95% prediction interval** | You ask what a new, similar study would find. It needs 3 or more studies, and with 3 it is very wide |
 | **Stouffer: Weight by sample size** | The studies differ much in size. A study with 20 samples per group then counts more than one with 3 |
 
-**Hartung–Knapp makes fewer genes significant.** With 2 or 3 studies few genes, or none,
-may pass the random-effects FDR. That is what so few studies can show. The Stouffer FDR,
-the default significance, is not affected by the random-effects options.
+**Do not use Hartung–Knapp to search for genes when you have 2 or 3 studies.** Few genes,
+or none, then pass the random-effects FDR (in the demo data, 0 instead of 237). Find genes
+with the Stouffer FDR, which the random-effects options do not change, and use
+Hartung–Knapp for the interval of a gene you report.
 
 **Where the sample sizes come from.** When you choose *Weight by sample size*, the dialog
 lists the combined studies with their number of case and control samples. They are filled in

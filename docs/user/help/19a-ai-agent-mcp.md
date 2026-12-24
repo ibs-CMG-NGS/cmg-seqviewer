@@ -292,6 +292,8 @@ Supported through MCP:
 - DE dataset comparison
 - Cross-dataset meta-analysis: gene level (`meta_genes`) and GO/KEGG term
   level (`meta_terms`), with the same numbers as the GUI's **Analysis → Meta-analysis**
+  and its statistical options (REML, Hartung–Knapp, prediction interval, weights by
+  sample size)
 - Result linking (`link_results`): a meta result next to Multi-Group
   (time-series / module) and DE results by gene, same as **Analysis → Link Results**
 - Module list (`list_modules`) and per-module / padj-gene enrichment

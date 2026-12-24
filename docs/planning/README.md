@@ -1,6 +1,6 @@
 # Planning Documentation
 
-> Current plans, verified against the v1.4.1 codebase (2026-10-23).
+> Plans were last checked as a whole against v1.4.1 (2026-10-23); the status of each row is current.
 > Completed or superseded plans are retired to [archive/](archive/README.md).
 
 ## Principles
@@ -29,6 +29,7 @@ Known gaps against direction 1 (2026-12-13):
 | Document | Description | Status | Remaining work |
 |---|---|---|---|
 | [Cross-dataset meta-analysis roadmap](META_ANALYSIS_ROADMAP.md) | Meta-analysis as the core direction: service extraction, CLI/MCP exposure, metadata, experiment-level statistics (within-experiment comparisons left to pipeline time-series/module results), linking meta with time-series/module results, gene atlas, pathway meta, group comparison | P0–P2 done (2026-12-09) | P3 metadata schema (`experiment_id`) → P4–P8 |
+| Analysis depth (v1.8–v1.11) | RNA + ATAC integration and cross-study meta-analysis at the depth used in the field, reachable from the CLI and with visible availability of each analysis | v1.8.0: Available Analyses, CLI `integrate` / `datasets edit`, matching by gene ID, ATAC-seq CSV. For v1.9: meta-analysis statistics and the DA–DEG association test | TF integration (chromVAR, motif sites, RNA), then peak–gene linking by regulatory domains; data requests: [RNA](DATA_REQUEST_RNA_PIPELINE.md), [ATAC](DATA_REQUEST_ATAC_PIPELINE.md) |
 | [Dataset collection sync](COLLECTION_SYNC_PLAN.md) | Keep the database in step with a local copy (folder or zip) of a dataset collection (the CMG lab collection first; the format is documented so anyone can build one): import new datasets, update changed files and metadata by fixed `dataset_id` + `sha256`, move existing entries to collection IDs (old IDs still resolve), so researchers share the same IDs | P1 done (2026-12-13): service + CLI `datasets sync-collection`; P2 done (2026-12-14): ID move, `--mapping`; P3 done (2026-12-14): Database Browser → Sync Collection; checked with a real copy; in v1.7.0 | P4 project info (optional) |
 | [Analysis protocols (CLI first)](PROTOCOL_RECIPE_PLAN.md) | Multi-step analysis procedures (select → filter → enrichment → meta → link → export) written once as a YAML protocol and applied to other projects; a run record per execution for rerun checks. Restores the undocumented 2026-10 CLI plan (Phases 0–3) | Design draft (2026-12-12); implementation on hold until a real repeated procedure appears (§10.1) | That procedure defines P1 → P2–P5 |
 | [MCP / AI Agent integration](MCP_AGENT_INTEGRATION_PLAN.md) | Headless CLI/MCP first; optional GUI bridge later | Phase 1 partial (services + CLI inspection/plot/export) | AnalysisService/datasets/compare, MCP server, privacy/audit; GUI live control is a non-goal |

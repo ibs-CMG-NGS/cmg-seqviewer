@@ -53,8 +53,9 @@ Right-click any row (selecting it first if it wasn't already selected) for a
 
 4. **1 dataset selected:** the **✏️ Edit Metadata** button/menu item opens
  the single-dataset editor (alias, condition, cell type, organism, tissue,
- timepoint, contrast, project, experiment ID, genome build, researcher, tags, notes —
- see 3.13 for contrast / project / experiment ID)
+ timepoint, contrast, project, experiment ID, genome build, samples, researcher, tags,
+ notes — see 3.13 for contrast / project / experiment ID). **Samples** is the number of
+ case and control samples; Meta-analysis uses it to weight studies by size (Section 11.7)
 
 5. **2+ datasets selected:** the same button becomes
  **✏️ Bulk Edit (N)** and opens the **Bulk Edit** dialog:

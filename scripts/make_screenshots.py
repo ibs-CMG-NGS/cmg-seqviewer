@@ -368,7 +368,7 @@ class Shots:
         assert (dlg.log2fc_spin.value(), dlg.padj_spin.value()) == (0.0, 1.0)   # every gene
         dlg.show()
         settle(self.app)
-        dlg.resize(700, 700)
+        dlg.resize(700, 860)
         save(dlg, self.app, "01a-meta-analysis-dialog", self.help)
         params = dlg.params()
         dlg.close()
