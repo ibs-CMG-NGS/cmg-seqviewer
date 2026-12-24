@@ -42,6 +42,7 @@ CSV, and adds use cases with demo data to the help.
 ### Validation
 
 - `874 passed, 4 deselected`; `mkdocs build --strict` succeeds
+- The GUI was checked on Windows
 
 ### Upgrade
 

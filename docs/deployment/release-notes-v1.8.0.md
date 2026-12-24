@@ -1,6 +1,6 @@
 # CMG-SeqViewer v1.8.0 Release Notes
 
-- **Release date**: 2026-12-23
+- **Release date**: 2026-12-24
 - **Previous release**: [v1.7.0](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases/tag/v1.7.0)
 - **Full diff**: https://github.com/ibs-CMG-NGS/cmg-seqviewer/compare/v1.7.0...v1.8.0
 - **Branch**: `release/v1.8.0` (from `master`)
@@ -100,6 +100,7 @@ with demo data to the help.
 
 - `874 passed, 4 deselected`
 - `mkdocs build --strict` succeeds
+- The GUI was checked on Windows
 - Every tab analysis was compared with its availability on every dataset type; this is
   now part of the tests.
 - RNA + ATAC on five comparisons of one study annotated with two versions: significant
