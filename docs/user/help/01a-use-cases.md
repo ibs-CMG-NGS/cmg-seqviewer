@@ -263,7 +263,7 @@ same direction in all studies; orange: significant but in different directions.*
  the interval of STAT1 then widens from 1.9–5.3 to −0.2–7.4, and the number of genes
  with random-effects FDR < 0.05 falls from 237 to 0. The 327 Stouffer genes stay the
  same. So find genes with the Stouffer FDR, and use Hartung–Knapp for the interval of
- a gene you report ([Section 11.7](11-dataset-comparison.md)).
+ a gene you report ([Section 11a](11a-meta-analysis-step-by-step.md) goes through it).
 - `meta_found_in` 2/3 means that one study did not measure the gene, or that
  the gene has no 1:1 human ortholog (637 of the 4000 genes here).
 

@@ -160,11 +160,30 @@ class TestHelpImages:
         assert sizes["shot@2x.png"] == pytest.approx((400, 60), abs=1)
 
 
+def test_text_below_an_image_is_drawn(qtbot):
+    """Resizing the images used to leave the blocks after them with no height."""
+    dlg = HelpDialog(help_dir=REPO_HELP)
+    qtbot.addWidget(dlg)
+    dlg.resize(1150, 1000)
+    dlg.show()
+    doc = dlg.content_browser.document()
+    for i, title in enumerate(dlg.section_titles()):
+        dlg.toc_list.setCurrentRow(i)
+        qtbot.wait(1)
+        block, hidden = doc.begin(), []
+        while block.isValid():
+            text = block.text().strip()
+            if text and text != "\ufffc" and doc.documentLayout().blockBoundingRect(block).height() < 2:
+                hidden.append(text[:40])
+            block = block.next()
+        assert not hidden, (title, hidden[:3])
+
+
 class TestHelpStructure:
     def test_last_section_is_faq(self):
         files = sorted(REPO_HELP.glob("*.md"))
         assert files[-1].name == "24-faq.md"
-        assert len(files) == 27
+        assert len(files) >= 27          # a floor: a new page must not break this
         assert (REPO_HELP / "19-command-line-interface.md").exists()
         assert (REPO_HELP / "01a-use-cases.md").exists()
         assert (REPO_HELP / "19a-ai-agent-mcp.md").exists()

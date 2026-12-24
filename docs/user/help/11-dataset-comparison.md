@@ -174,6 +174,9 @@ or GO/KEGG term, the evidence from several experiments into one result:
 combined p-values (Stouffer and Fisher) and, for genes, a random-effects pooled
 log2FC with its confidence interval and heterogeneity (I²).
 
+**New to meta-analysis?** [11a. Meta-analysis Step by Step](11a-meta-analysis-step-by-step.md)
+explains the terms and goes through an example.
+
 1. Choose the **Level**: *Genes* (lists the loaded DE datasets) or
  *GO/KEGG terms* (lists the loaded GO/KEGG result datasets).
 2. Tick 2 or more datasets — ideally **one per experiment**. If you tick several
@@ -243,6 +246,7 @@ recommended.
 
 ### Choosing the statistics
 
+[Section 11a.6](11a-meta-analysis-step-by-step.md) shows what these options do to real genes.
 The defaults are the usual methods and give the same numbers as earlier versions. The
 other choices are in the **Statistics** group of the dialog.
 

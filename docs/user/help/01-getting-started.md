@@ -17,6 +17,7 @@ All sections of this guide (numbers match the first/second-level headings; click
 - [9. Visualization](09-visualization.md)
 - [10. Export & Clipboard](10-export-clipboard.md)
 - [11. Dataset Comparison](11-dataset-comparison.md)
+- [11a. Meta-analysis Step by Step](11a-meta-analysis-step-by-step.md)
 - [12. Gene Annotation](12-gene-annotation.md)
 - [13. ATAC-seq Analysis](13-atac-seq-analysis.md)
 - [14. Multi-Omics Integration](14-multi-omics-integration.md)

@@ -383,6 +383,18 @@ class Shots:
         # one study drives the cell-cycle signal (1a.3 "Look at the heterogeneity")
         self.plot_dialog(MetaForestDialog(df, win, gene="MKI67"), "01a-meta-forest", self.help,
                          (1000, 620))
+        # help 11a: the same meta-analysis with REML and the modified Hartung-Knapp interval
+        win._run_meta_analysis(THREE_STUDIES, {**params, "tau2_method": "REML",
+                                               "ci_method": "hksj_mod"})
+        settle(self.app, 0.5)
+        df = win.data_tabs.currentWidget().model().dataframe()
+        for gene in ("TRIM21", "STAT1", "MKI67"):
+            row = df[df["symbol"] == gene].iloc[0]
+            print(f"    {gene}:", {c: round(float(row[c]), 2) for c in (
+                "meta_effect_log2fc", "meta_ci_low", "meta_ci_high", "meta_i2")})
+        print("    random-effects FDR < 0.05:", int((df["meta_fdr_re"] < 0.05).sum()))
+        self.plot_dialog(MetaForestDialog(df, win, gene="STAT1"), "11a-forest-stat1", self.help,
+                         (1000, 620))
         # meta-signature enrichment (concordant genes), as the text suggests
         dlg = EnrichmentAnalysisDialog(win)
         dlg.source_tabs.setCurrentIndex(2)                 # Meta-analysis: Genes
