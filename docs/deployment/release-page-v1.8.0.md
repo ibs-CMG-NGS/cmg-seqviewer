@@ -38,10 +38,11 @@ CSV, and adds use cases with demo data to the help.
 - Plots fill their window on high-DPI screens; the volcano plot's axis label is not cut off.
 - Compare Datasets with empty Term IDs compares every term.
 - Exported RNA + ATAC tables open again.
+- CLI on Windows: redirected output no longer stops with an encoding error.
 
 ### Validation
 
-- `874 passed, 4 deselected`; `mkdocs build --strict` succeeds
+- `877 passed, 4 deselected`; `mkdocs build --strict` succeeds
 - The GUI was checked on Windows
 
 ### Upgrade

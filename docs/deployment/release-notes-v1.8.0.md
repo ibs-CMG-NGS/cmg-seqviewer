@@ -86,6 +86,8 @@ with demo data to the help.
 - A propeller table saved with `write.csv` opens.
 - The Column Mapping dialog and the remaining Korean messages are in English.
 - Links to a section of another help page work in the F1 help.
+- CLI on Windows: redirecting output to a file or another program no longer stops with an
+  encoding error when the text has a character the Windows code page lacks.
 
 ## Documentation
 
@@ -98,7 +100,7 @@ with demo data to the help.
 
 ## Validation
 
-- `874 passed, 4 deselected`
+- `877 passed, 4 deselected`
 - `mkdocs build --strict` succeeds
 - The GUI was checked on Windows
 - Every tab analysis was compared with its availability on every dataset type; this is

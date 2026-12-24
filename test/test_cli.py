@@ -4,6 +4,8 @@ cli.py 테스트 — 커맨드라인으로 load/filter가 GUI와 동일한 경�
 동작하는지, 인식 안 되는 필수 컬럼은 exit code != 0 + 명확한 메시지로 실패하는지.
 """
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -306,3 +308,26 @@ def test_cli_module_never_constructs_qapplication():
     import inspect
     source = inspect.getsource(cli)
     assert "QApplication(" not in source
+
+
+# ── output on Windows code pages (redirected output is not UTF-8 there) ──────
+@pytest.mark.parametrize("encoding", ["cp1252", "cp949", "ascii"])
+def test_output_survives_a_legacy_code_page(tmp_path, encoding):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    table = tmp_path / "de.csv"
+    table.write_text("gene_id,symbol,log2fc,pvalue,adj_pvalue,base_mean\n"
+                     "G1,유전자–A,2,0.01,0.01,9\nG2,B,-2,0.01,0.01,9\n", encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "src" / "cli.py"
+
+    def run(*args):
+        done = subprocess.run([sys.executable, str(script), *args], capture_output=True, timeout=120,
+                              env={**os.environ, "PYTHONIOENCODING": encoding})
+        assert done.returncode == 0, done.stderr[-500:]
+        return done.stdout.decode(encoding)
+    run("--help")
+    run("capabilities", str(table), "--all")
+    report = json.loads(run("capabilities", str(table), "--json"))
+    assert any("→" in c["menu"] for c in report["across_datasets"])       # nothing is lost
