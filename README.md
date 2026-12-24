@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.7.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.8.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -33,7 +33,17 @@
 
 ---
 
-## Latest Update: v1.7.0 (Dec 2026)
+## Latest Update: v1.8.0 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.8.0.md)
+- [FIX] **Some results change: run them again** ([list](docs/deployment/release-notes-v1.8.0.md#results-that-change-run-these-again)) — local GO enrichment with several libraries, GO clustering of large gene sets, meta-analysis FDR, term meta-analysis with UP / DOWN gene sets, RNA + ATAC integration across annotation versions, propeller composition plots, PCA of VST values
+- [NEW] **Available Analyses**: the menus show which analyses your data allows and why the others are not available (Help → Available Analyses, CLI `capabilities`)
+- [NEW] **ATAC-seq results open from CSV / TSV**, including DiffBind and limma tables without a peak ID column
+- [NEW] **Use cases with demo data** in the help (section 1a)
+- [NEW] **Forest plot of one gene** for meta-analysis, and meta-signature enrichment split into UP / DOWN / TOTAL
+- [NEW] CLI `integrate`, `datasets edit`, `capabilities`
+
+### Previous: v1.7.0 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.7.0.md)
 - [NEW] **📚 Sync Collection** (Database Browser): bring the database in step with a downloaded dataset collection (a folder or zip files with `collection.json`). A preview lists new, changed and unchanged datasets; Apply imports new ones, replaces changed files after checking their checksums, and updates metadata. Nothing is deleted, and your edits are kept unless the collection changed the same field.
@@ -789,7 +799,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.7.0}
+  version = {1.8.0}
 }
 ```
 
