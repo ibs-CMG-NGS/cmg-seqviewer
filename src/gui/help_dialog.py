@@ -330,6 +330,8 @@ class HelpDialog(QDialog):
             cursor.setPosition(pos)
             cursor.setPosition(pos + length, QTextCursor.MoveMode.KeepAnchor)
             cursor.setCharFormat(fmt)
+        if found:       # Qt lays out only the changed parts and left the text below at height 0
+            doc.markContentsDirty(0, doc.characterCount())
 
     def image_sizes(self) -> list[tuple[str, float, float]]:
         """(source name, shown width, shown height) of the images on the page (tests)."""
