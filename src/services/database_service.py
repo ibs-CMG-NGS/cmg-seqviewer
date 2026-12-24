@@ -20,6 +20,7 @@ TEXT_FIELDS = ("alias", "experiment_condition", "cell_type", "organism", "tissue
                "contrast_case", "contrast_control", "project_name", "experiment_id",
                "genome_build", "notes")
 LIST_FIELDS = ("researcher", "tags")
+COUNT_FIELDS = ("n_case", "n_control")          # whole numbers; 0 = not known
 
 
 class DatabaseService:
@@ -72,7 +73,7 @@ class DatabaseService:
         replacing them. Nothing is saved unless ``apply``.
         """
         clear = tuple(clear)
-        unknown = [f for f in (*values, *clear) if f not in TEXT_FIELDS + LIST_FIELDS]
+        unknown = [f for f in (*values, *clear) if f not in TEXT_FIELDS + LIST_FIELDS + COUNT_FIELDS]
         if unknown:
             raise ValueError(f"not editable: {', '.join(unknown)}")
         new: Dict[str, Any] = {}
@@ -80,6 +81,10 @@ class DatabaseService:
             if name in LIST_FIELDS:
                 items = value.split(",") if isinstance(value, str) else (value or [])
                 value = list(dict.fromkeys(v.strip() for v in items if v.strip()))
+            elif name in COUNT_FIELDS:
+                if value not in (None, "") and not str(value).strip().isdigit():
+                    raise ValueError(f"{name}: a whole number is needed, got {value!r}")
+                value = int(value or 0)
             else:
                 value = str(value or "").strip()
             if value:
@@ -107,7 +112,8 @@ class DatabaseService:
             changes = {}
             for name in (*new, *clear):
                 old = getattr(meta, name)
-                value = new.get(name, [] if name in LIST_FIELDS else "")
+                empty = [] if name in LIST_FIELDS else 0 if name in COUNT_FIELDS else ""
+                value = new.get(name, empty)
                 if name in LIST_FIELDS and add_to_lists and name in new:
                     value = list(old) + [v for v in value if v not in old]
                 if value != old:

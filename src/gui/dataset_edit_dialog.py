@@ -6,7 +6,7 @@ Pre-loaded 데이터셋의 메타데이터를 편집하는 다이얼로그
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                             QPushButton, QLineEdit, QTextEdit, QLabel,
-                            QComboBox, QMessageBox, QGroupBox, QWidget)
+                            QComboBox, QMessageBox, QGroupBox, QSpinBox, QWidget)
 from PyQt6.QtCore import Qt, pyqtSignal
 import logging
 
@@ -148,6 +148,19 @@ class DatasetEditDialog(QDialog):
         self.genome_build_input.setPlaceholderText("e.g., mm10, hg38")
         meta_layout.addRow("Genome Build:", self.genome_build_input)
 
+        # 비교 양쪽의 표본 수 (meta 분석의 표본 수 가중)
+        counts = QHBoxLayout()
+        self.n_case_spin, self.n_control_spin = QSpinBox(), QSpinBox()
+        for label, spin in (("Case", self.n_case_spin), ("Control", self.n_control_spin)):
+            spin.setRange(0, 100_000)
+            spin.setSpecialValueText("not set")
+            spin.setToolTip("Number of samples in this group. Used when a meta-analysis "
+                            "weights the studies by sample size.")
+            counts.addWidget(QLabel(label))
+            counts.addWidget(spin)
+        counts.addStretch()
+        meta_layout.addRow("Samples:", counts)
+
         # Researcher (분석 담당자 이니셜, 콤마 구분)
         self.researcher_input = QLineEdit()
         self.researcher_input.setPlaceholderText("Comma-separated initials (e.g., ljh, hiy)")
@@ -193,6 +206,9 @@ class DatasetEditDialog(QDialog):
         self.project_input.setText(self.metadata.project_name)
         self.experiment_input.setText(self.metadata.experiment_id)
         self.genome_build_input.setText(self.metadata.genome_build)
+        n_case, n_control = self.metadata.sample_counts()
+        self.n_case_spin.setValue(n_case)
+        self.n_control_spin.setValue(n_control)
 
         # Researcher (list → 콤마 구분)
         if self.metadata.researcher:
@@ -227,6 +243,9 @@ class DatasetEditDialog(QDialog):
             self.metadata.project_name = self.project_input.text().strip()
             self.metadata.experiment_id = self.experiment_input.text().strip()
             self.metadata.genome_build = self.genome_build_input.text().strip()
+            if (self.n_case_spin.value(), self.n_control_spin.value()) != self.metadata.sample_counts():
+                self.metadata.n_case = self.n_case_spin.value()
+                self.metadata.n_control = self.n_control_spin.value()
             self.metadata.notes = self.notes_input.toPlainText().strip()
 
             # Researcher 파싱 (콤마 구분 → list)

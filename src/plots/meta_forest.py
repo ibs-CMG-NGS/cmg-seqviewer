@@ -98,6 +98,10 @@ def render_meta_forest(ax, df, params):
                     color="#c53030", zorder=3)
         else:
             ax.scatter([pooled["log2FC"]], [0], marker="D", s=70, color="#c53030", zorder=3)
+    pi_low, pi_high = num("meta_pi_low"), num("meta_pi_high")
+    has_pi = np.isfinite(pi_low) and np.isfinite(pi_high)
+    if has_pi:
+        ax.plot([pi_low, pi_high], [-0.5, -0.5], color="#c53030", lw=2.2, alpha=0.55, zorder=2)
     ax.axvline(0, color="#555555", lw=0.8, ls="--", zorder=1)
     ax.axhline(0.6, color="#cccccc", lw=0.6, zorder=1)
 
@@ -108,9 +112,10 @@ def render_meta_forest(ax, df, params):
         elif not np.isfinite(r["log2FC"]):
             t += "  (not measured)"
         return t
-    ax.set_yticks(list(ys) + [0])
-    ax.set_yticklabels([tick(r) for r in rows] + [pooled["dataset"]], fontsize=lsize)
-    ax.get_yticklabels()[-1].set_fontweight("bold")
+    ax.set_yticks(list(ys) + [0] + ([-0.5] if has_pi else []))
+    ax.set_yticklabels([tick(r) for r in rows] + [pooled["dataset"]]
+                       + (["95% prediction interval"] if has_pi else []), fontsize=lsize)
+    ax.get_yticklabels()[len(rows)].set_fontweight("bold")
     ax.set_ylim(-0.8, n + 0.8)
 
     # value column on the right: log2FC [95% CI]
@@ -125,11 +130,16 @@ def render_meta_forest(ax, df, params):
             txt = f"{r['log2FC']:.2f}"
         ax.text(1.02, y, txt, transform=tr, va="center", ha="left", fontsize=lsize,
                 fontweight="bold" if r is pooled else "normal")
+    if has_pi:
+        ax.text(1.02, -0.5, f"[{pi_low:.2f}, {pi_high:.2f}]", transform=tr, va="center",
+                ha="left", fontsize=lsize)
     ax.text(1.02, n + 0.6, "log2FC [95% CI]", transform=tr, va="center", ha="left",
             fontsize=lsize, color="#555555")
 
     finite = [v for r in rows + [pooled] for v in (r["log2FC"], r["ci_low"], r["ci_high"])
               if np.isfinite(v)]
+    if has_pi:
+        finite += [pi_low, pi_high]
     if finite:
         lo, hi = min(finite + [0.0]), max(finite + [0.0])
         pad = 0.08 * (hi - lo or 1.0)
@@ -150,7 +160,9 @@ def render_meta_forest(ax, df, params):
         bits.append(f"found in {row.get('meta_found_in')}")
     if pd.notna(row.get("meta_direction", np.nan)):
         bits.append(str(row.get("meta_direction")))
-    ax.set_title(label + ("\n" + " · ".join(bits) if bits else ""), fontsize=lsize + 2)
+    if "meta_method" in df.columns and pd.notna(row.get("meta_method")):
+        bits.append("\n" + str(row.get("meta_method")))
+    ax.set_title(label + ("\n" + " · ".join(bits).replace(" · \n", "\n") if bits else ""), fontsize=lsize + 2)
     ax.grid(axis="x", alpha=0.3, ls=":")
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)

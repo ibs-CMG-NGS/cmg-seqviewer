@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
                             QPushButton, QLineEdit, QTextEdit, QLabel,
                             QComboBox, QMessageBox, QGroupBox, QCheckBox,
                             QListWidget, QWidget)
+from PyQt6.QtGui import QIntValidator
 from PyQt6.QtCore import Qt, pyqtSignal
 from typing import List
 import logging
@@ -126,6 +127,14 @@ class BulkEditDialog(QDialog):
             meta_layout, "Genome Build:", "e.g., mm10, hg38"
         )
 
+        # 비교 양쪽의 표본 수 (meta 분석의 표본 수 가중)
+        self.n_case_check, self.n_case_input = self._add_text_row(
+            meta_layout, "Samples, case:", "Number of samples, e.g., 3")
+        self.n_control_check, self.n_control_input = self._add_text_row(
+            meta_layout, "Samples, control:", "Number of samples, e.g., 3")
+        for line in (self.n_case_input, self.n_control_input):
+            line.setValidator(QIntValidator(0, 100_000, self))
+
         # Researcher (list 필드 - Replace/Add 모드)
         self.researcher_check, self.researcher_input, self.researcher_mode = self._add_list_row(
             meta_layout, "Researcher:", "Comma-separated initials (e.g., ljh, hiy)"
@@ -229,6 +238,8 @@ class BulkEditDialog(QDialog):
             self.project_check.isChecked(),
             self.experiment_check.isChecked(),
             self.genome_build_check.isChecked(),
+            self.n_case_check.isChecked(),
+            self.n_control_check.isChecked(),
             self.researcher_check.isChecked(),
             self.tags_check.isChecked(),
             self.notes_check.isChecked(),
@@ -307,6 +318,11 @@ class BulkEditDialog(QDialog):
 
         if self.genome_build_check.isChecked():
             metadata.genome_build = self.genome_build_input.text().strip()
+
+        if self.n_case_check.isChecked():
+            metadata.n_case = int(self.n_case_input.text() or 0)
+        if self.n_control_check.isChecked():
+            metadata.n_control = int(self.n_control_input.text() or 0)
 
         if self.researcher_check.isChecked():
             metadata.researcher = self._merge_list(

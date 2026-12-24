@@ -60,7 +60,7 @@ Right-click any row (selecting it first if it wasn't already selected) for a
  **✏️ Bulk Edit (N)** and opens the **Bulk Edit** dialog:
 
  - Each field (Condition, Cell Type, Organism, Tissue, Timepoint, Project,
- Experiment ID, Genome Build, Researcher, Tags, Notes) has its own checkbox — only
+ Experiment ID, Genome Build, Samples (case / control), Researcher, Tags, Notes) has its own checkbox — only
  **checked** fields are overwritten on every selected dataset;
  unchecked fields are left untouched
 

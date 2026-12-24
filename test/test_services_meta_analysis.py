@@ -207,7 +207,7 @@ def test_term_recipe_saved_before_gene_set_matching_says_so():
     inputs = [ds["GO_1"], ds["GO_2"]]
     r = MetaAnalysisService().term_meta(inputs, GO_TERMS[:5], include_truncated=True)
     recipe = mr.build_recipe(r, inputs)
-    assert recipe["recipe_version"] == 3
+    assert recipe["recipe_version"] == 4
     recipe["recipe_version"] = 2
     for i, d in zip(recipe["inputs"], inputs):
         i["dataset_id"] = d.name

@@ -16,8 +16,8 @@ from typing import Dict, List, Optional
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
-    QRadioButton, QStackedWidget, QVBoxLayout, QWidget,
+    QFrame, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
+    QRadioButton, QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from models.data_models import Dataset, DatasetType
@@ -42,14 +42,22 @@ class MetaAnalysisDialog(QDialog):
                  log2fc_min: float = 0.0, adj_pvalue_max: float = 1.0):
         super().__init__(parent)
         self.setWindowTitle("Meta-analysis (across experiments)")
-        self.resize(640, 640)
+        self.resize(680, 800)
         self._datasets = dict(datasets)
         self._build(log2fc_min, adj_pvalue_max)
         self._on_level_changed()
 
     # ── UI ───────────────────────────────────────────────────────────────
     def _build(self, log2fc_min: float, adj_pvalue_max: float) -> None:
-        root = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        scroll = QScrollArea()                       # small screens: scroll, do not squeeze
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        page = QWidget()
+        root = QVBoxLayout(page)
+        root.setContentsMargins(0, 0, 0, 0)
+        scroll.setWidget(page)
+        outer.addWidget(scroll)
         intro = QLabel(_INTRO)
         intro.setWordWrap(True)
         intro.setTextFormat(Qt.TextFormat.RichText)
@@ -70,6 +78,7 @@ class MetaAnalysisDialog(QDialog):
         ds_box = QGroupBox("Datasets (one per experiment)")
         dv = QVBoxLayout(ds_box)
         self.dataset_list = QListWidget()
+        self.dataset_list.setMaximumHeight(170)      # keep the options below in view
         self.dataset_list.itemChanged.connect(self._update_state)
         dv.addWidget(self.dataset_list)
         self.experiment_label = QLabel("")
@@ -87,13 +96,14 @@ class MetaAnalysisDialog(QDialog):
         self.options.addWidget(self._gene_options(log2fc_min, adj_pvalue_max))
         self.options.addWidget(self._term_options())
         root.addWidget(self.options)
+        root.addWidget(self._statistics_options())
 
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Run Meta-analysis")
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
-        root.addWidget(self.buttons)
+        outer.addWidget(self.buttons)
 
     def _gene_options(self, log2fc_min: float, adj_pvalue_max: float) -> QWidget:
         box = QGroupBox("Gene options")
@@ -121,6 +131,84 @@ class MetaAnalysisDialog(QDialog):
         note.setStyleSheet("color: #666;")
         form.addRow(note)
         return box
+
+    def _statistics_options(self) -> QWidget:
+        """Random-effects method and Stouffer weights; the defaults are the usual methods."""
+        box = QGroupBox("Statistics")
+        self.statistics_form = form = QFormLayout(box)
+        self.tau2_combo = QComboBox()
+        self.tau2_combo.addItem("DerSimonian–Laird (default)", "DL")
+        self.tau2_combo.addItem("REML", "REML")
+        self.tau2_combo.setToolTip("How the variance between studies (τ²) is estimated.")
+        form.addRow("Random effects:", self.tau2_combo)
+        self.ci_combo = QComboBox()
+        self.ci_combo.addItem("Normal (default)", "wald")
+        self.ci_combo.addItem("Hartung–Knapp", "hksj")
+        self.ci_combo.addItem("Hartung–Knapp, modified (never narrower)", "hksj_mod")
+        self.ci_combo.setToolTip(
+            "With 2–5 studies the normal interval is too narrow and its p-value too small. "
+            "Hartung–Knapp corrects for the small number of studies.")
+        form.addRow("CI and p-value:", self.ci_combo)
+        self.pi_check = QCheckBox("Add the 95% prediction interval (3 or more studies)")
+        self.pi_check.setToolTip("Where the log2FC of a new, similar study is expected to lie.")
+        form.addRow(self.pi_check)
+        self.weights_combo = QComboBox()
+        self.weights_combo.addItem("Every study counts the same (default)", "equal")
+        self.weights_combo.addItem("Weight by sample size", "sample_size")
+        self.weights_combo.currentIndexChanged.connect(self._update_state)
+        form.addRow("Stouffer:", self.weights_combo)
+        self.sizes_box = QWidget()
+        self.sizes_form = QFormLayout(self.sizes_box)
+        self.sizes_form.setContentsMargins(0, 0, 0, 0)
+        form.addRow(self.sizes_box)
+        self._size_spins: Dict[str, tuple] = {}
+        self._entered_sizes: Dict[str, tuple] = {}       # kept while the ticks change
+        return box
+
+    def _rebuild_sizes(self, units) -> None:
+        """One row of case / control counts per combined study, when weighting is on."""
+        self._remember_sizes()
+        while self.sizes_form.rowCount():
+            self.sizes_form.removeRow(0)
+        self._size_spins = {}
+        weighting = self.weights_combo.currentData() == "sample_size"
+        self.sizes_box.setVisible(weighting)
+        if not weighting:
+            return
+        for name in [u.used for u in units]:
+            md = self._datasets[name].metadata or {}
+            start = self._entered_sizes.get(
+                name, (int(md.get("n_case") or 0), int(md.get("n_control") or 0)))
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            spins = []
+            for label, value in zip(("case", "control"), start):
+                spin = QSpinBox()
+                spin.setRange(0, 100_000)
+                spin.setSpecialValueText("not set")
+                spin.setValue(value)
+                line.addWidget(QLabel(label))
+                line.addWidget(spin)
+                spins.append(spin)
+            line.addStretch()
+            self._size_spins[name] = tuple(spins)
+            self.sizes_form.addRow(f"{name}:", row)
+
+    def _remember_sizes(self) -> None:
+        for name, spins in self._size_spins.items():
+            self._entered_sizes[name] = tuple(s.value() for s in spins)
+
+    def statistics_params(self) -> dict:
+        self._remember_sizes()
+        genes = self.level() == GENES
+        out = {"stouffer_weights": self.weights_combo.currentData(),
+               "sample_sizes": {n: list(self._entered_sizes[n]) for n in self._size_spins}}
+        if genes:
+            out.update(tau2_method=self.tau2_combo.currentData(),
+                       ci_method=self.ci_combo.currentData(),
+                       prediction_interval=self.pi_check.isChecked())
+        return out
 
     def _term_options(self) -> QWidget:
         box = QGroupBox("GO/KEGG term options")
@@ -159,6 +247,8 @@ class MetaAnalysisDialog(QDialog):
     def _on_level_changed(self) -> None:
         level = self.level()
         self.options.setCurrentIndex(0 if level == GENES else 1)
+        for widget in (self.tau2_combo, self.ci_combo, self.pi_check):     # genes only
+            self.statistics_form.setRowVisible(widget, level == GENES)
         wanted = _LEVEL_TYPES[level]
         self.dataset_list.blockSignals(True)
         self.dataset_list.clear()
@@ -225,6 +315,7 @@ class MetaAnalysisDialog(QDialog):
         names = self.selected_names()
         units = self._units() if len(names) >= 2 else []
         self._rebuild_rep_combos(units)
+        self._rebuild_sizes(units)
         guessed = [g for g in self.experiment_groups() if g["basis"] == "name"]
         parts: List[str] = []
         if self.dataset_list.count() == 0:
@@ -288,8 +379,8 @@ class MetaAnalysisDialog(QDialog):
                     "adj_pvalue_max": self.padj_spin.value(),
                     "common_only": self.common_only_check.isChecked(),
                     "cross_species": self.cross_species_check.isChecked(),
-                    "representatives": self.representatives()}
+                    "representatives": self.representatives(), **self.statistics_params()}
         return {"level": TERMS, "term_ids": self.term_ids(),
                 "term_fdr_max": self.term_fdr_spin.value(),
                 "include_truncated": self.include_truncated_check.isChecked(),
-                "representatives": self.representatives()}
+                "representatives": self.representatives(), **self.statistics_params()}

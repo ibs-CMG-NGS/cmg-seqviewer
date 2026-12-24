@@ -466,10 +466,18 @@ def _coerce_list(value) -> list:
     return []
 
 
+def _coerce_count(value) -> int:
+    """표본 수: 양의 정수만, 그 밖은 0(모름)."""
+    try:
+        return max(int(value or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 #: manifest 선택 필드 — 값이 있을 때만 metadata.json에 쓴다 (빈 키로 파일을 불리지 않게).
 OPTIONAL_MANIFEST_FIELDS = (
     'source', 'accession', 'samples_case', 'samples_control',
-    'subjects_case', 'subjects_control', 'samples', 'subjects',
+    'subjects_case', 'subjects_control', 'samples', 'subjects', 'n_case', 'n_control',
 )
 
 
@@ -529,6 +537,11 @@ class PreloadedDatasetMetadata:
     samples: List[str] = field(default_factory=list)
     subjects: List[str] = field(default_factory=list)
 
+    # 비교 양쪽의 표본 수 (0 = 모름). meta 분석의 표본 수 가중에 쓴다. 비어 있으면
+    # samples_case/control 의 길이를 쓴다 (sample_counts()).
+    n_case: int = 0
+    n_control: int = 0
+
     # ATAC-seq 전용 메타데이터
     genome_build: str = ""               # 참조 게놈 (예: mm10, hg38)
     peak_caller: str = ""                # Peak caller (예: MACS2, HOMER)
@@ -586,6 +599,8 @@ class PreloadedDatasetMetadata:
             'subjects_control': list(self.subjects_control),
             'samples': list(self.samples),
             'subjects': list(self.subjects),
+            'n_case': int(self.n_case),
+            'n_control': int(self.n_control),
             'genome_build': self.genome_build,
             'peak_caller': self.peak_caller,
             'expression_schema': self.expression_schema,
@@ -594,6 +609,11 @@ class PreloadedDatasetMetadata:
             'collection': self.collection,
             'previous_ids': list(self.previous_ids),
         }
+
+    def sample_counts(self) -> tuple:
+        """(case, control) 표본 수. 입력한 값이 먼저, 없으면 표본 ID 목록의 길이, 모르면 0."""
+        return (self.n_case or len(self.samples_case),
+                self.n_control or len(self.samples_control))
 
     def to_disk_dict(self) -> Dict[str, Any]:
         """metadata.json에 쓸 형태 — 예전 버전 앱도 읽을 수 있게 한다.
@@ -668,6 +688,8 @@ class PreloadedDatasetMetadata:
             subjects_control=_coerce_list(data.get('subjects_control')),
             samples=_coerce_list(data.get('samples')),
             subjects=_coerce_list(data.get('subjects')),
+            n_case=_coerce_count(data.get('n_case')),
+            n_control=_coerce_count(data.get('n_control')),
             genome_build=data.get('genome_build', ''),
             peak_caller=data.get('peak_caller', ''),
             expression_schema=data.get('expression_schema', {}) or {},
