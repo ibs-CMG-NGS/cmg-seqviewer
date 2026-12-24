@@ -414,7 +414,7 @@ peaks.*
  strict. Try 0.5 in the Workbench and watch the counts.
 - Is the overlap more than chance? **⚖ DA–DEG Association** in the same submenu gives
  an adjusted odds ratio of 14.3: 64% of the DEGs have a changed peak, against 11% of
- the other genes ([Section 14.8](14-multi-omics-integration.md)).
+ the other genes ([Section 14a](14a-da-deg-association-step-by-step.md) goes through it).
 
 **Common mistakes**
 
@@ -422,8 +422,8 @@ peaks.*
  samples.
 - Forgetting that Nearest Gene assigns every peak to a gene, even a distant
  one. **Promoter Only** (TSS window, default 2,000 bp) is stricter.
-- Gene names that do not match. The ATAC `nearest_gene` must use the same
- symbols as the RNA table (same species and annotation).
+- Gene names that do not match. Without Ensembl IDs in both tables, the ATAC
+ `nearest_gene` must use the same symbols as the RNA table (same species and annotation).
 - Enriching the concordant genes without a background. Filter the sheet to
  *Concordant, both up* (step 5) or use the export's *Concordant_UP* sheet,
  paste the symbols into the enrichment dialog's **Paste Gene List** tab, and

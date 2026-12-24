@@ -170,6 +170,9 @@ The submenu also has **⚖ DA–DEG Association**, described next.
 
 ### Is the overlap more than chance? (DA–DEG Association)
 
+**New to this?** [14a. DA–DEG Association Step by Step](14a-da-deg-association-step-by-step.md)
+explains the terms and goes through an example.
+
 The categories count genes, but some DEGs have a changed peak nearby by chance
 alone. **Visualization → 🔗 RNA-ATAC Integration → ⚖ DA–DEG Association** tests
 whether genes with a differentially accessible (DA) peak are DEGs more often
