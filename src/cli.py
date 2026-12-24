@@ -579,6 +579,60 @@ def _print_association(result) -> None:
               f"({d['expected_agreement_pct']:.0f}% expected, p = {d['pvalue']:.2g})")
 
 
+def cmd_tf(args: argparse.Namespace) -> int:
+    """TF activity (chromVAR, motif enrichment, footprints, target genes) next to RNA."""
+    from models.data_models import DatasetType as T
+    from services.tf_integration import integrate_tfs, read_sites
+    logger = logging.getLogger("cmg_cli.tf")
+    db = None
+
+    def load(value, expected, type_arg, option):
+        nonlocal db
+        if value is None:
+            return None
+        if Path(value).exists():
+            ds = _load(Path(value), type_arg, logger)
+        else:
+            db = db or _database_service(args)
+            ds = db.load(value)
+        if ds.dataset_type != expected:
+            raise ValueError(f"{option} {value} is {ds.dataset_type.value}, not {expected.value}")
+        return ds
+    result = integrate_tfs(
+        load(args.rna, T.DIFFERENTIAL_EXPRESSION, None, "--rna"),
+        chromvar=load(args.chromvar, T.CHROMVAR_DIFF_TF, None, "--chromvar"),
+        motif_up=load(args.motif_up, T.MOTIF_ENRICHMENT, None, "--motif-up"),
+        motif_down=load(args.motif_down, T.MOTIF_ENRICHMENT, None, "--motif-down"),
+        footprint=load(args.footprint, T.TF_FOOTPRINT, None, "--footprint"),
+        atac=load(args.atac, T.ATAC_SEQ, "atac" if args.atac and Path(args.atac).exists() else None,
+                  "--atac"),
+        sites=read_sites(args.sites) if args.sites else None,
+        rna_padj=args.rna_padj_max, rna_lfc=args.rna_log2fc_min, min_base_mean=args.min_base_mean,
+        activity_padj=args.activity_padj_max, activity_top_percent=args.activity_top_percent,
+        atac_padj=args.atac_padj_max, atac_lfc=args.atac_log2fc_min,
+        site_top_percent=args.site_top_percent)
+    if args.out:
+        result.write(args.out)
+    if args.json:
+        payload = result.to_dict(args.top_n)
+        if args.out:
+            payload["artifact"] = str(args.out)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+    for text in result.notices:
+        print(f"WARNING: {text}", file=sys.stderr)
+    print(f"{len(result.table)} TFs")
+    for call, n in result.counts().items():
+        print(f"  {call}: {n}")
+    show = [c for c in ("tf", "family", "tf_call", "n_evidence", "activity", "rna_log2fc",
+                        "chromvar_delta") if c in result.table]
+    if args.top_n > 0:
+        print(result.table[show].head(args.top_n).round(2).to_string(index=False))
+    if args.out:
+        print(f"wrote: {args.out}")
+    return 0
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     logger = logging.getLogger("cmg_cli.compare")
     from services.analysis_service import AnalysisService
@@ -1546,6 +1600,33 @@ def build_parser() -> argparse.ArgumentParser:
                              help="연관 검정 그림 저장 (.png/.svg/.pdf)")
     p_integrate.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_integrate.set_defaults(func=cmd_integrate)
+
+    p_tf = sub.add_parser(
+        "tf", help="TF 활성(chromVAR, motif, footprint, 표적 유전자)과 TF 발현을 한 표로")
+    for option, text in (
+            ("--rna", "RNA-seq DE"), ("--chromvar", "chromVAR diff TF"),
+            ("--motif-up", "열린 peak의 motif enrichment (HOMER/AME)"),
+            ("--motif-down", "닫힌 peak의 motif enrichment"),
+            ("--footprint", "TOBIAS BINDetect"), ("--atac", "ATAC-seq DA (--sites와 함께)")):
+        p_tf.add_argument(option, required=option == "--rna", default=None, metavar="FILE|ID",
+                          help=f"{text}: 파일 또는 데이터베이스 dataset_id")
+    p_tf.add_argument("--sites", default=None, metavar="FILE",
+                      help="peak별 motif 표 (peak_id, motif_id, 선택: tf, score) — 표적 유전자 검정")
+    p_tf.add_argument("--database-dir", default=None, help="database 디렉터리 (기본: 앱 데이터 경로)")
+    for option, value, text in (
+            ("--rna-padj-max", 0.05, "TF 발현 변화의 adj p-value 상한"),
+            ("--rna-log2fc-min", 0.5, "TF 발현 변화의 |log2FC| 하한"),
+            ("--min-base-mean", 10.0, "발현된 것으로 볼 평균 발현량 하한"),
+            ("--activity-padj-max", 0.05, "TF 활성 변화의 adj p-value 상한"),
+            ("--activity-top-percent", 10.0, "chromVAR 유의성을 쓸 수 없을 때 변화로 볼 상위 비율(%%)"),
+            ("--atac-padj-max", 0.05, "표적 검정에 쓸 DA peak의 adj p-value 상한"),
+            ("--atac-log2fc-min", 1.0, "표적 검정에 쓸 DA peak의 |log2FC| 하한"),
+            ("--site-top-percent", 10.0, "motif마다 점수가 높은 자리만 쓰는 비율(%%), 100이면 전부")):
+        p_tf.add_argument(option, type=float, default=value, help=f"{text} (default: {value:g})")
+    p_tf.add_argument("--top-n", type=int, default=20, help="출력할 TF 수 (default: 20)")
+    p_tf.add_argument("--out", default=None, help="결과 저장 (.xlsx/.csv/.tsv/.parquet)")
+    p_tf.add_argument("--json", action="store_true", help="JSON으로 출력")
+    p_tf.set_defaults(func=cmd_tf)
 
     p_compare = sub.add_parser(
         "compare", help="DE 데이터셋 2개 이상의 유전자 overlap 비교")

@@ -123,6 +123,9 @@ class MotifLoader:
         if "_raw_motif_name" in df.columns:
             df[SC.MOTIF_NAME] = df["_raw_motif_name"].apply(self._extract_tf_name)
             df[SC.MOTIF_ID] = df["_raw_motif_name"].apply(self._extract_motif_db_id)
+            # HOMER's family tells Tcf4(HMG) = TCF7L2 from the bHLH factor TCF4
+            df["motif_family"] = df["_raw_motif_name"].astype(str).str.extract(
+                r"^[^(/]*\(([^)]*)\)", expand=False)
             df.drop(columns=["_raw_motif_name"], inplace=True)
 
         # "50.62%" → 50.62
