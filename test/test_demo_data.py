@@ -32,7 +32,7 @@ check_manifest = _load("check_manifest")
 CASE_DATASETS = {
     "LPS 6h vs Ctrl DE", "LPS 24h vs Ctrl DE", "LPS 3d vs Ctrl DE",
     "LPS 6h vs Ctrl GO+KEGG", "LPS 24h vs Ctrl GO+KEGG", "LPS 3d vs Ctrl GO+KEGG",
-    "LPS time course modules", "LPS 24h vs Ctrl DA",
+    "LPS time course modules", "LPS 24h vs Ctrl DA", "LPS 24h vs Ctrl chromVAR",
     "Peritoneal LPS 24h vs PBS DE", "Human MDM LPS 24h vs Unstim DE",
 }
 

@@ -38,6 +38,8 @@ import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+#: peak–motif table for the target-gene part of help 14b (not a dataset: opened in the dialog)
+MOTIF_SITES = REPO / "docs" / "user" / "help" / "assets" / "seqviewer-demo-motif-sites.parquet"
 DEMO_ZIP = REPO / "docs" / "user" / "help" / "assets" / "seqviewer-demo-data.zip"
 ORTHOLOGS = REPO / "data" / "orthologs" / "ortholog_map.csv.gz"
 
@@ -228,6 +230,50 @@ PERITONEAL_WEIGHT = {"inflammation": 0.8, "interferon": 0.9, "cell_cycle": 0.4,
                      "metabolism": 0.6, "remodeling": 0.2}
 HUMAN_WEIGHT = {"inflammation": 1.0, "interferon": 0.8, "cell_cycle": 0.0,
                 "metabolism": 0.4, "remodeling": -0.4}
+
+
+#: TFs whose activity changes in the demo: (change of the deviation z-score, theme of the genes
+#: near their motif sites). IRF3 and REL are switched on by phosphorylation: activity only.
+DEMO_TF_ACTIVITY = {
+    "STAT1": (9.0, "interferon"), "STAT2": (8.4, "interferon"), "IRF9": (7.8, "interferon"),
+    "IRF7": (6.1, "interferon"), "IRF3": (5.4, "interferon"), "NFKB1": (7.2, "inflammation"),
+    "NFKB2": (6.6, "inflammation"), "REL": (6.0, "inflammation"), "RELB": (5.1, "inflammation"),
+    "FOSB": (3.6, None), "FOXA2": (3.9, None), "E2F1": (-5.8, "cell_cycle"),
+    "E2F2": (-4.6, "cell_cycle"), "FOXM1": (-4.2, "cell_cycle"), "PPARG": (-3.7, None),
+}
+
+
+def _demo_tfs(symbols, theme_of, da):
+    """(chromVAR table, motif sites) of the TFs among the demo genes. Its own random numbers,
+    so the other demo tables stay as they are."""
+    import numpy as np
+    import pandas as pd
+    from scipy.stats import norm
+    sys.path.insert(0, str(REPO / "src"))
+    from utils.tf_symbols import tf_family
+    rng = np.random.default_rng(1424)
+    tfs = [s.upper() for s in symbols if tf_family(s) and s != "T"]
+    delta = np.array([DEMO_TF_ACTIVITY.get(t, (0.0, None))[0] for t in tfs])
+    delta = delta + rng.normal(0, 0.7, size=len(tfs))
+    p = np.clip(2 * norm.sf(np.abs(delta)), 1e-300, 1)
+    base = rng.normal(0, 1.2, size=len(tfs))
+    chromvar = pd.DataFrame({"tf_name": tfs, "mean_zscore_compare": np.round(base + delta, 3),
+                             "mean_zscore_base": np.round(base, 3),
+                             "delta_zscore": np.round(delta, 3), "p_value": p, "padj": _bh(p)})
+    theme = dict(zip(symbols, theme_of))
+    near = np.array([theme[g] for g in da["nearest_gene"]])
+    sites = []
+    for tf in tfs:
+        chance = np.full(len(da), 0.09)
+        wanted = DEMO_TF_ACTIVITY.get(tf, (0, None))[1]
+        if wanted:
+            chance[near == wanted] = 0.6
+        hit = np.flatnonzero(rng.random(len(da)) < chance)
+        strong = (near[hit] == wanted) if wanted else np.zeros(len(hit), bool)
+        score = rng.normal(11, 1.2, size=len(hit)) + 2.5 * strong
+        sites.append(pd.DataFrame({"peak_id": da["peak_id"].to_numpy()[hit], "motif_id": tf, "tf": tf,
+                                   "score": np.round(score, 2).astype("float32")}))
+    return chromvar, pd.concat(sites, ignore_index=True)
 
 
 def _bh(p):
@@ -468,11 +514,17 @@ def build_demo(root: Path) -> dict:
                        "nearest_gene": [symbols[i] for i in gene_idx[order]],
                        "annotation": annotation[order], "distance_to_tss": dist[order]})
     da.to_parquet(atac / "datasets" / "LPS_24h_vs_Ctrl_DA.parquet", index=False)
+    chromvar, motif_sites = _demo_tfs(symbols, theme_of, da)
+    chromvar.to_parquet(atac / "datasets" / "LPS_24h_vs_Ctrl_chromVAR_DiffTF.parquet", index=False)
     _write_manifest(atac, [entry(
         ATAC_PROJECT, "LPS 24h vs Ctrl DA", "LPS_24h_vs_Ctrl_DA.parquet",
         "differential_accessibility", experiment_condition="LPS 24h vs Ctrl", timepoint="24h",
         experiment_id=f"{ATAC_PROJECT}/LPS", contrast_case="LPS_24h",
-        contrast_control="Ctrl", row_count=m)])
+        contrast_control="Ctrl", row_count=m), entry(
+        ATAC_PROJECT, "LPS 24h vs Ctrl chromVAR", "LPS_24h_vs_Ctrl_chromVAR_DiffTF.parquet",
+        "chromvar_diff_tf", experiment_condition="LPS 24h vs Ctrl", timepoint="24h",
+        experiment_id=f"{ATAC_PROJECT}/LPS", contrast_case="LPS_24h", contrast_control="Ctrl",
+        row_count=len(chromvar))])
 
     # ── 3./4. two independent LPS 24h studies (DE only) ─────────────────────
     def study(project, alias, file, weight, gene_id, symbol, organism, tissue, control):
@@ -500,7 +552,7 @@ def build_demo(root: Path) -> dict:
         "Homo sapiens", "Monocyte-derived", "Unstim")
 
     return {"rna": rna, "atac": atac, "peritoneal": peritoneal, "human": human,
-            "de": de, "de_peritoneal": de_peritoneal, "de_human": de_human}
+            "motif_sites": motif_sites, "de": de, "de_peritoneal": de_peritoneal, "de_human": de_human}
 
 
 PROJECT_KEYS = [(RNA_PROJECT, "rna"), (ATAC_PROJECT, "atac"),
@@ -574,6 +626,9 @@ def main(argv=None) -> int:
             print(f"{args.folder}")
             return 0
         write_zip(build_collection(projects, Path(tmp) / "collection"), args.zip)
+        if args.zip == DEMO_ZIP:
+            projects["motif_sites"].to_parquet(MOTIF_SITES, index=False, compression="zstd")
+            print(f"{MOTIF_SITES}  {MOTIF_SITES.stat().st_size / 1e6:.2f} MB")
     size = args.zip.stat().st_size / 1e6
     print(f"{args.zip}  {size:.1f} MB")
     return 0

@@ -613,6 +613,9 @@ def cmd_tf(args: argparse.Namespace) -> int:
         site_top_percent=args.site_top_percent)
     if args.out:
         result.write(args.out)
+    if args.plot:
+        from services.plot_service import PlotService
+        PlotService(logger).render(result.table, "tf_activity", args.plot, figsize=(9.0, 7.0))
     if args.json:
         payload = result.to_dict(args.top_n)
         if args.out:
@@ -628,8 +631,9 @@ def cmd_tf(args: argparse.Namespace) -> int:
                         "chromvar_delta") if c in result.table]
     if args.top_n > 0:
         print(result.table[show].head(args.top_n).round(2).to_string(index=False))
-    if args.out:
-        print(f"wrote: {args.out}")
+    for path in (args.out, args.plot):
+        if path:
+            print(f"wrote: {path}")
     return 0
 
 
@@ -1625,6 +1629,7 @@ def build_parser() -> argparse.ArgumentParser:
         p_tf.add_argument(option, type=float, default=value, help=f"{text} (default: {value:g})")
     p_tf.add_argument("--top-n", type=int, default=20, help="출력할 TF 수 (default: 20)")
     p_tf.add_argument("--out", default=None, help="결과 저장 (.xlsx/.csv/.tsv/.parquet)")
+    p_tf.add_argument("--plot", default=None, metavar="FILE", help="산점도 저장 (.png/.svg/.pdf)")
     p_tf.add_argument("--json", action="store_true", help="JSON으로 출력")
     p_tf.set_defaults(func=cmd_tf)
 

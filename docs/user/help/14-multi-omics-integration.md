@@ -224,6 +224,14 @@ odds ratios rather than the p-values.
 genes with similar peak counts for the adjusted values; Benjamini–Hochberg over the
 distance ranges.*
 
+### Which transcription factors may drive the change? (TF Activity × Expression)
+
+**Analysis → 🧬 TF Activity × Expression...** puts the activity of each transcription factor,
+from chromVAR, motif enrichment or footprints, next to the expression of its gene. It says
+whether both agree, only the activity changes, or the factor is not expressed at all.
+[14b. TF Activity × Expression Step by Step](14b-tf-activity-step-by-step.md) explains it with
+an example.
+
 ## 14.9 Export
 
 Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:

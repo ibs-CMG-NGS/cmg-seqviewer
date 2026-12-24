@@ -551,6 +551,25 @@ Read the warnings. If the promoter window cannot be applied (no
 by nearest gene instead, and `method_used` in the JSON says so. If the two
 results share no gene, the warning suggests why.
 
+### `tf`
+
+TF activity next to TF expression, as **Analysis → TF Activity × Expression…**
+([Section 14b](14b-tf-activity-step-by-step.md)):
+
+```bash
+cmg-seqviewer-cli tf --rna DE.csv --chromvar diff_tf.csv --out tf.xlsx --plot tf.png
+cmg-seqviewer-cli tf --rna DE.csv --motif-up up/knownResults.txt --motif-down down/knownResults.txt
+# with target genes: which peak contains which motif (peak_id, motif_id; optional tf, score)
+cmg-seqviewer-cli tf --rna DE.csv --chromvar diff_tf.csv --atac DA.parquet \
+    --sites motif_sites.parquet --json
+```
+
+`--rna`, `--chromvar`, `--motif-up`, `--motif-down`, `--footprint` and `--atac` take a file or a
+database ID. The cutoffs are `--rna-padj-max` (0.05), `--rna-log2fc-min` (0.5),
+`--min-base-mean` (10), `--activity-padj-max` (0.05), `--atac-padj-max` (0.05),
+`--atac-log2fc-min` (1) and `--site-top-percent` (10). Read the warnings: a chromVAR result of
+few samples may only allow a ranking.
+
 ### `meta`
 
 Cross-dataset meta-analysis — the same computation as the GUI's

@@ -32,6 +32,7 @@ have loaded.
 | Cluster GO Terms | Analysis → Cluster GO Terms | a filtered GO/KEGG sheet | the open tab |
 | Filter GO/KEGG Results | Analysis → Filter GO/KEGG Results | a GO/KEGG result | the open tab |
 | Integrate RNA + ATAC | Analysis → Integrate RNA + ATAC | a DE result and an ATAC-seq DA result with nearest_gene (distance_to_tss for the promoter window) | the loaded datasets |
+| TF Activity × Expression | Analysis → TF Activity × Expression | a DE result and a chromVAR, motif enrichment or footprint result (or an ATAC-seq DA result with a motif site table) | the loaded datasets |
 | Volcano Plot | Visualization → Volcano Plot | a DE or ATAC-seq DA result (log2FC and adjusted p-value) | the open tab |
 | P-adj Histogram | Visualization → P-adj Histogram | a result with adjusted p-values (DE, ATAC-seq DA, Multi-Group) | the open tab |
 | Heatmap | Visualization → Heatmap | a DE, ATAC-seq DA or Multi-Group table with per-sample columns | the open tab |
@@ -61,6 +62,7 @@ have loaded.
 | Concordance Bar Chart | Visualization → RNA-ATAC Integration → Concordance Bar Chart | an RNA + ATAC integration sheet | the open tab |
 | Integrated Volcano Plot | Visualization → RNA-ATAC Integration → Integrated Volcano Plot | an RNA + ATAC integration sheet | the open tab |
 | DA–DEG Association | Visualization → RNA-ATAC Integration → DA–DEG Association | an RNA + ATAC integration sheet, with its DE and ATAC-seq results loaded (all tested genes and peaks, not only significant ones) | the open tab |
+| TF Activity Plot | Visualization → RNA-ATAC Integration → TF Activity Plot | a TF sheet (from TF Activity × Expression) | the open tab |
 
 ## 2a.3 From the command line
 

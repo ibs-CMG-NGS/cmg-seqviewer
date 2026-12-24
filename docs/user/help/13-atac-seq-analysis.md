@@ -164,6 +164,9 @@ Visualizes TOBIAS BINDetect footprinting output (`bindetect_results.txt`)
 
 ## 13.8 chromVAR TF Activity
 
+To see the TF activity next to the expression of the TF, use **Analysis → 🧬 TF Activity ×
+Expression...** ([Section 14b](14b-tf-activity-step-by-step.md)).
+
 Visualizes chromVAR differential TF activity (deviation z-scores) results.
 
 - Load via **File → Open chromVAR Results...** (CSV/Parquet

@@ -23,7 +23,7 @@ Download: [seqviewer-demo-data.zip](https://ibs-cmg-ngs.github.io/cmg-seqviewer/
 1. Download the zip. You do not need to unzip it.
 2. Open the Database Browser (**File → 📚 Database → Browse Pre-loaded
  Datasets...**, **Ctrl+B**) and click **📚 Sync Collection...**.
-3. Click **Choose Zip Files...** and select the zip. The preview lists 10
+3. Click **Choose Zip Files...** and select the zip. The preview lists 11
  datasets as **New**.
 4. Click **Apply** and confirm.
 
@@ -38,6 +38,7 @@ later, type `demo` in the browser's **Search** box, select all rows and click
 | `LPS 6h vs Ctrl GO+KEGG` (and 24h, 3d) | Study 1: GO/KEGG results as a pipeline delivers them (gene sets `UP_BP`, `DOWN_BP`, `KEGG_UP`, `KEGG_DOWN`) | 1a.1 |
 | `LPS time course modules` | Study 1: co-expression modules of the time course (Multi-Group) | 1a.4 |
 | `LPS 24h vs Ctrl DA` | Study 1: ATAC-seq of the same samples at 24 h | 1a.5 |
+| `LPS 24h vs Ctrl chromVAR` | Study 1: activity change of transcription factor motifs (chromVAR) at 24 h | 14b |
 | `Peritoneal LPS 24h vs PBS DE` | Study 2: mouse peritoneal macrophages | 1a.3 |
 | `Human MDM LPS 24h vs Unstim DE` | Study 3: human monocyte-derived macrophages | 1a.2, 1a.3 |
 

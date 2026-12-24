@@ -629,6 +629,55 @@ class MCPToolService:
         return out
 
     @_tool_error
+    def tf_activity(
+        self,
+        rna_handle: str,
+        chromvar_handle: Optional[str] = None,
+        motif_up_handle: Optional[str] = None,
+        motif_down_handle: Optional[str] = None,
+        footprint_handle: Optional[str] = None,
+        atac_handle: Optional[str] = None,
+        motif_sites_path: Optional[str] = None,
+        rna_padj: float = 0.05,
+        rna_log2fc: float = 0.5,
+        min_base_mean: float = 10.0,
+        activity_padj: float = 0.05,
+        top_n: int = 20,
+        include_tfs: bool = False,
+    ) -> dict:
+        """TF activity from ATAC-seq next to the TF's expression (same as GUI Analysis > TF
+        Activity x Expression). Needs a DE handle and at least one of chromVAR, motif
+        enrichment (opened / closed peaks), footprint, or an ATAC-seq handle with a workspace
+        table of motif sites (peak_id, motif_id, optional tf, score).
+        """
+        from services.tf_integration import integrate_tfs, read_sites
+        if include_tfs and self.policy.data_policy not in ("aggregate", "preview"):
+            raise ToolError("GENE_LIST_DENIED", "TF names require aggregate or preview data policy.",
+                            "Set data_policy=aggregate (or preview) in .cmg-mcp-policy.json.")
+        handles = {"chromvar": chromvar_handle, "motif_up": motif_up_handle,
+                   "motif_down": motif_down_handle, "footprint": footprint_handle,
+                   "atac": atac_handle}
+        try:
+            result = integrate_tfs(
+                self.registry.get(rna_handle),
+                sites=(read_sites(self.policy.resolve_path(motif_sites_path))
+                       if motif_sites_path else None),
+                rna_padj=rna_padj, rna_lfc=rna_log2fc, min_base_mean=min_base_mean,
+                activity_padj=activity_padj,
+                **{k: self.registry.get(h) for k, h in handles.items() if h})
+        except (ValueError, KeyError) as exc:
+            raise ToolError("TF_ACTIVITY", str(exc)) from None
+        report = result.to_dict(min(int(top_n), 100) if include_tfs else 0)
+        report["settings"] = {k: v for k, v in report["settings"].items() if not isinstance(v, str)}
+        out = self._base()
+        out.update({"handles": [h for h in (rna_handle, *handles.values()) if h],
+                    "result_handle": self.registry.add(Dataset(
+                        name="TF activity", dataset_type=DatasetType.UNKNOWN,
+                        dataframe=result.table), "tf"), **report})
+        self._audit("tf_activity", rna_handle, out)
+        return out
+
+    @_tool_error
     def link_results(
         self,
         handles: list[str],
@@ -1279,6 +1328,7 @@ TOOL_DESCRIPTIONS = {
     "plot": "Render a registered plot type to a workspace image and return a PNG preview you can look at (return_image=false to skip); requires image + write opt-in.",
     "export_table": "Export a handle to a workspace file; requires write opt-in.",
     "integrate_rna_atac": "Join a DE and an ATAC-seq DA handle by gene (same as GUI Analysis > Integrate RNA + ATAC): concordance counts and result_handle (plot quadrant, export_table). Also tests whether DEGs have DA peaks more often than chance: odds ratios (raw, and adjusted for peaks per gene), by TSS distance, and direction agreement. Counts and statistics only. Read notices: they say when the background or the direction looks wrong.",
+    "tf_activity": "Which transcription factors may drive a change: TF activity (chromVAR, motif enrichment, footprint handles, or an ATAC-seq handle with a motif site table) next to the TF's own expression (same as GUI Analysis > TF Activity x Expression). Counts per call by default; TF names (include_tfs) need aggregate. Read notices: a chromVAR result of few samples is only ranked, not tested. Returns result_handle (plot tf_activity, export_table).",
     "close_dataset": "Release a dataset handle.",
     "list_database": "List the local database catalog (all projects on this machine); requires allow_database.",
     "describe_database": "Describe one local database entry by dataset_id; requires allow_database.",

@@ -262,6 +262,24 @@ class Shots:
         print("    direction:", result.direction, "background:", result.settings["background_genes"])
         self.plot_dialog(DaDegAssociationDialog(result, "DA–DEG association: LPS 24h vs Ctrl"),
                          "14-da-deg-association", self.help, (1200, 720))
+        # help 14b: TF activity next to expression
+        from gui.tf_activity_dialog import TFActivityDialog, TFSetupDialog
+        from make_demo_data import MOTIF_SITES
+        from services.tf_integration import integrate_tfs, read_sites
+        chromvar = self.dataset("LPS 24h vs Ctrl chromVAR")
+        setup = TFSetupDialog({d.name: d for d in (rna, atac, chromvar)})
+        setup.resize(640, 640)
+        setup.show()
+        settle(self.app)
+        save(setup, self.app, "14b-tf-setup", self.help)
+        setup.close()
+        plain = integrate_tfs(rna, chromvar=chromvar)
+        print("    TF calls:", plain.counts())
+        self.plot_dialog(TFActivityDialog(plain.table, "TF activity: LPS 24h vs Ctrl"),
+                         "14b-tf-activity", self.help, (1200, 760))
+        full = integrate_tfs(rna, chromvar=chromvar, atac=atac, sites=read_sites(MOTIF_SITES))
+        print(full.table[["tf", "tf_call", "n_evidence", "opened_targets", "opened_target_effect",
+                          "opened_target_fdr"]].head(12).round(3).to_string())
         dlg = MultiGroupHeatmapDialog(self.dataset("LPS time course modules"))
         dlg.top_n_spin.setValue(60)              # few enough rows for readable gene labels
         self.plot_dialog(dlg, "15-multi-group-heatmap", self.help, (1240, 720))

@@ -233,3 +233,93 @@ def test_cli(tmp_path, capsys):
     assert cli.main(args) == 0 and "Rela" in capsys.readouterr().out
     assert cli.main(["tf", "--rna", str(tmp_path / "de.csv")]) == 1
     assert "At least one TF result" in capsys.readouterr().err
+
+
+def test_mcp_withholds_names_by_default():
+    from mcp_server import MCPPolicy, MCPToolService
+    rna, cv = _rna(Rela=(1, .01, 99)), _chromvar([("RELA", 5, .01), ("Irf1", 1, .5)])
+    for policy, shown in ((MCPPolicy(), False), (MCPPolicy(data_policy="aggregate"), True)):
+        service = MCPToolService(policy)
+        handles = [service.registry.add(d, d.name) for d in (rna, cv)]
+        out = service.tf_activity(handles[0], chromvar_handle=handles[1])
+        assert out["calls"][tfi.AGREE] == 1 and out["top"] == []
+        named = service.tf_activity(handles[0], chromvar_handle=handles[1], include_tfs=True)
+        assert (named.get("error_code") == "GENE_LIST_DENIED") != shown
+        if shown:
+            assert named["top"][0]["tf"] == "Rela"
+        assert "tf_call" in service.registry.get(out["result_handle"]).dataframe
+        assert "error_code" in service.tf_activity(handles[0])
+
+
+def test_cli_draws_the_plot_and_the_bundle_redraws_it(tmp_path):
+    import subprocess
+    import sys
+    from plots.registry import is_supported
+    from utils.figure_bundle_export import _build_tf_activity_plot_script
+    assert is_supported("tf_activity")
+    _rna().dataframe.assign(gene_id=GENES).to_csv(tmp_path / "de.csv", index=False)
+    (tmp_path / "x_diff_tf.csv").write_text(
+        "motif,name,mean_compare,mean_base,delta,p_value,padj\nMA1,RELA,4,-1,5,0.001,0.01\n")
+    assert cli.main(["tf", "--rna", str(tmp_path / "de.csv"), "--chromvar", str(tmp_path / "x_diff_tf.csv"),
+                     "--plot", str(tmp_path / "p.png")]) == 0
+    assert (tmp_path / "p.png").stat().st_size > 5000
+    for folder in ("inputs", "outputs", "scripts"):
+        (tmp_path / folder).mkdir()
+    integrate_tfs(_rna(), chromvar=_chromvar([("RELA", 5, .01)])).write(tmp_path / "inputs" / "data.csv")
+    script = tmp_path / "scripts" / "figure.py"
+    script.write_text(_build_tf_activity_plot_script("fig", "{}"), encoding="utf-8")
+    run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr[-600:]
+
+
+# ── GUI ──────────────────────────────────────────────────────────────────────
+def test_setup_asks_for_what_is_missing(qtbot):
+    from PyQt6.QtWidgets import QDialogButtonBox
+    from gui.tf_activity_dialog import TFSetupDialog
+    rna, atac, _ = _simulated(1, n=50)
+    dlg = TFSetupDialog({"de": rna, "da": atac})
+    qtbot.addWidget(dlg)
+    run = dlg.buttons.button(QDialogButtonBox.StandardButton.Ok)
+    assert not run.isEnabled() and "at least one TF result" in dlg.status.text()
+    dlg.sites_edit.setText("sites.parquet")
+    assert not run.isEnabled() and "ATAC-seq result" in dlg.status.text()
+    dlg.combos["atac"].setCurrentText("da")
+    assert run.isEnabled() and dlg.params()["atac"] == "da" and dlg.params()["chromvar"] is None
+    dlg = TFSetupDialog({"de": rna, "cv": _chromvar([("RELA", 5, .01)])})
+    qtbot.addWidget(dlg)
+    assert dlg.params()["chromvar"] == "cv"                       # the only one is chosen
+
+
+def test_run_opens_a_sheet_with_its_plot_and_a_project_restores_it(qtbot, monkeypatch):
+    import gui.tf_activity_dialog as module
+    from PyQt6.QtWidgets import QDialog, QMessageBox
+    from gui.main_window import MainWindow
+    monkeypatch.setattr(MainWindow, "closeEvent", lambda self, event: event.accept())
+    said, plots = [], []
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: said.append(a[2])))
+    monkeypatch.setattr(module.TFSetupDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(module.TFActivityDialog, "exec", lambda self: plots.append(self))
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.presenter.datasets.clear()
+    win._refresh_capabilities()
+    assert not win.tf_integration_action.isEnabled()
+    win.presenter.datasets.update({"de": _rna(Rela=(1, .01, 99)), "cv": _chromvar(
+        [("RELA", 5, .01), ("mystery-", 1, .5)])})
+    win._refresh_capabilities()
+    assert win.tf_integration_action.isEnabled() and not win.tf_plot_action.isEnabled()
+    win.tf_integration_action.trigger()
+    assert win.data_tabs.tabText(win.data_tabs.currentIndex()).startswith("TF activity: de")
+    assert len(plots) == 1 and plots[0].df.iloc[0]["tf"] == "Rela"
+    win._refresh_capabilities()
+    assert win.tf_plot_action.isEnabled()
+    plots[0].not_expressed_check.setChecked(False)                 # redraws
+
+    tabs = win.data_tabs.count()
+    win._replay_comparison(["de", "cv"], "tf_integration", {"tf_params": win._last_tf_params})
+    assert win.data_tabs.count() == tabs + 1
+    said.clear()
+    win._replay_comparison(["de", "cv"], "tf_integration",
+                           {"tf_params": {**win._last_tf_params, "sites": "/no/such/file.parquet",
+                                          "atac": None}})
+    assert win.data_tabs.count() == tabs + 1 and not said          # logged, not shown

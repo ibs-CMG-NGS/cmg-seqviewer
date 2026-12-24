@@ -22,6 +22,7 @@ All sections of this guide (numbers match the first/second-level headings; click
 - [13. ATAC-seq Analysis](13-atac-seq-analysis.md)
 - [14. Multi-Omics Integration](14-multi-omics-integration.md)
 - [14a. DA–DEG Association Step by Step](14a-da-deg-association-step-by-step.md)
+- [14b. TF Activity × Expression Step by Step](14b-tf-activity-step-by-step.md)
 - [15. Multi-Group Heatmap](15-multi-group-heatmap.md)
 - [16. PCA Plot](16-pca-plot.md)
 - [17. Project Save/Load](17-project-save-load.md)
