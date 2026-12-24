@@ -67,6 +67,7 @@ parquet exports from external pipelines).
 from __future__ import annotations
 
 import argparse
+import codecs
 import glob
 import json
 import logging
@@ -1724,7 +1725,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _escape_unencodable(error):
+    """Codec error handler: characters the encoding lacks become \\uXXXX (valid in JSON too)."""
+    if not isinstance(error, UnicodeEncodeError):
+        raise error
+    units = error.object[error.start:error.end].encode("utf-16-be", "surrogatepass")
+    return "".join(f"\\u{units[i]:02x}{units[i + 1]:02x}" for i in range(0, len(units), 2)), error.end
+
+
+def _make_output_safe() -> None:
+    """Redirected output on Windows uses the legacy code page (cp1252, cp949), which lacks
+    characters such as an arrow or a dash; printing one must not end the command."""
+    codecs.register_error("cmg_escape", _escape_unencodable)
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="cmg_escape")
+
+
 def main(argv: Optional[list[str]] = None) -> int:
+    _make_output_safe()
     parser = build_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(
