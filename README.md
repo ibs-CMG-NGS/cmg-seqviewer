@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyQt6](https://img.shields.io/badge/PyQt-6-green.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Release](https://img.shields.io/badge/release-v1.8.0-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
+[![Release](https://img.shields.io/badge/release-v1.8.1-brightgreen.svg)](https://github.com/ibs-CMG-NGS/cmg-seqviewer/releases)
 [![Docs](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://ibs-cmg-ngs.github.io/cmg-seqviewer/)
 
 ---
@@ -33,7 +33,12 @@
 
 ---
 
-## Latest Update: v1.8.0 (Dec 2026)
+## Latest Update: v1.8.1 (Dec 2026)
+
+- [Release notes](docs/deployment/release-notes-v1.8.1.md)
+- [FIX] F1 help: the text below a picture was not shown on 14 pages, among them the use cases (1a)
+
+### Previous: v1.8.0 (Dec 2026)
 
 - [Release notes](docs/deployment/release-notes-v1.8.0.md)
 - [FIX] **Some results change: run them again** ([list](docs/deployment/release-notes-v1.8.0.md#results-that-change-run-these-again)) — local GO enrichment with several libraries, GO clustering of large gene sets, meta-analysis FDR, term meta-analysis with UP / DOWN gene sets, RNA + ATAC integration across annotation versions, propeller composition plots, PCA of VST values
@@ -799,7 +804,7 @@ MIT License -- see [LICENSE](LICENSE).
   title   = {CMG-SeqViewer: RNA-Seq Data Analysis and Visualization Tool},
   year    = {2026},
   url     = {https://github.com/ibs-CMG-NGS/cmg-seqviewer},
-  version = {1.8.0}
+  version = {1.8.1}
 }
 ```
 
