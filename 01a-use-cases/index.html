@@ -795,6 +795,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../14a-da-deg-association-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../15-multi-group-heatmap/" class="md-nav__link">
         
   
@@ -1587,6 +1614,9 @@ peaks.</em></p>
  16 have no peak at all.</li>
 <li>ATAC fold changes are often smaller than RNA ones, so ATAC |log2FC| ≥ 1 is
  strict. Try 0.5 in the Workbench and watch the counts.</li>
+<li>Is the overlap more than chance? <strong>⚖ DA–DEG Association</strong> in the same submenu gives
+ an adjusted odds ratio of 14.3: 64% of the DEGs have a changed peak, against 11% of
+ the other genes (<a href="../14a-da-deg-association-step-by-step/">Section 14a</a> goes through it).</li>
 </ul>
 <p><strong>Common mistakes</strong></p>
 <ul>
@@ -1594,8 +1624,8 @@ peaks.</em></p>
  samples.</li>
 <li>Forgetting that Nearest Gene assigns every peak to a gene, even a distant
  one. <strong>Promoter Only</strong> (TSS window, default 2,000 bp) is stricter.</li>
-<li>Gene names that do not match. The ATAC <code>nearest_gene</code> must use the same
- symbols as the RNA table (same species and annotation).</li>
+<li>Gene names that do not match. Without Ensembl IDs in both tables, the ATAC
+ <code>nearest_gene</code> must use the same symbols as the RNA table (same species and annotation).</li>
 <li>Enriching the concordant genes without a background. Filter the sheet to
  <em>Concordant, both up</em> (step 5) or use the export's <em>Concordant_UP</em> sheet,
  paste the symbols into the enrichment dialog's <strong>Paste Gene List</strong> tab, and

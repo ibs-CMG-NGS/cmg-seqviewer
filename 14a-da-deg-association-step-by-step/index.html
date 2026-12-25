@@ -1,0 +1,1534 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CMG-SeqViewer user documentation (same content as the in-app F1 help)">
+      
+      
+      
+        <link rel="canonical" href="https://ibs-cmg-ngs.github.io/cmg-seqviewer/14a-da-deg-association-step-by-step/">
+      
+      
+        <link rel="prev" href="../14-multi-omics-integration/">
+      
+      
+        <link rel="next" href="../15-multi-group-heatmap/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>14a. DA–DEG Association Step by Step - CMG-SeqViewer Help</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#14a-dadeg-association-step-by-step" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="CMG-SeqViewer Help" class="md-header__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            CMG-SeqViewer Help
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              14a. DA–DEG Association Step by Step
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="CMG-SeqViewer Help" class="md-nav__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    CMG-SeqViewer Help
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-loading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Loading Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02a-available-analyses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2a. Available Analyses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-dataset-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Dataset Database
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-data-filtering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Data Filtering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../05-go-kegg-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. GO/KEGG Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../06-go-enrichment-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. GO/KEGG Enrichment Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../07-go-term-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. GO Term Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../08-statistical-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Statistical Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-export-clipboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Export &amp; Clipboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-dataset-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Dataset Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-gene-annotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Gene Annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../13-atac-seq-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. ATAC-seq Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../14-multi-omics-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Multi-Omics Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#14a1-what-question-does-it-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.1 What question does it answer?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a2-the-words-you-will-meet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.2 The words you will meet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a3-before-you-start-check-the-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.3 Before you start: check the data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a4-run-it-on-the-demo-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.4 Run it on the demo data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a5-where-the-numbers-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.5 Where the numbers come from
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a6-read-the-plot-from-top-to-bottom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.6 Read the plot from top to bottom
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a7-what-does-my-result-mean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.7 What does my result mean?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a8-from-the-test-to-the-genes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.8 From the test to the genes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a9-do-the-cutoffs-matter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.9 Do the cutoffs matter?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a10-save-and-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.10 Save and report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14a11-if-something-looks-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14a.11 If something looks wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../15-multi-group-heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Multi-Group Heatmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../16-pca-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. PCA Plot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../17-project-save-load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Project Save/Load
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../18-igv-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. IGV Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19-command-line-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Command Line Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19a-ai-agent-mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19a. AI Agent / MCP (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../20-cell-type-composition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Cell-Type Composition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../21-expression-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Expression Distribution (Violin/Box)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../22-expression-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Expression Summary (Gene × Cell Type)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../23-tips-shortcuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. Tips &amp; Shortcuts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../24-faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="14a-dadeg-association-step-by-step">14a. DA–DEG Association Step by Step<a class="headerlink" href="#14a-dadeg-association-step-by-step" title="Permanent link">&para;</a></h1>
+<p>This page is for people who have not compared RNA-seq and ATAC-seq results before. It
+explains the terms, goes through one analysis on the demo data, and shows how to read and
+report the result. <a href="../14-multi-omics-integration/">Section 14</a> is the full reference.</p>
+<h2 id="14a1-what-question-does-it-answer">14a.1 What question does it answer?<a class="headerlink" href="#14a1-what-question-does-it-answer" title="Permanent link">&para;</a></h2>
+<p>You treated cells and measured two things: which genes change in expression (RNA-seq) and
+where the chromatin opens or closes (ATAC-seq). You found DEGs that have a changed peak
+nearby, and it is tempting to say "the chromatin change explains the expression change".</p>
+<p>But if thousands of peaks change, many genes have a changed peak nearby <strong>by chance
+alone</strong>. The question is therefore:</p>
+<blockquote>
+<p>Do DEGs have a changed peak nearby <strong>more often than the other genes</strong>?</p>
+</blockquote>
+<p>If yes, the two data sets support each other. If no, a list of "DEGs with a changed peak"
+means little, however long it is.</p>
+<h2 id="14a2-the-words-you-will-meet">14a.2 The words you will meet<a class="headerlink" href="#14a2-the-words-you-will-meet" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>In plain terms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEG</td>
+<td>A gene whose expression changes significantly (here: padj ≤ 0.05 and |log2FC| ≥ 1)</td>
+</tr>
+<tr>
+<td>Peak</td>
+<td>A stretch of open chromatin, often a promoter or an enhancer</td>
+</tr>
+<tr>
+<td>DA peak</td>
+<td>A peak that opens or closes significantly (DA = differentially accessible)</td>
+</tr>
+<tr>
+<td>TSS</td>
+<td>Transcription start site, where a gene begins. The distance of a peak to it tells whether the peak is at the promoter (below about 1 kb) or further away</td>
+</tr>
+<tr>
+<td>Nearest gene</td>
+<td>Each peak is linked to the gene whose TSS is closest</td>
+</tr>
+<tr>
+<td>Background</td>
+<td>All genes that <em>could</em> have been found: tested in the RNA-seq and with at least one tested peak</td>
+</tr>
+<tr>
+<td>Odds ratio</td>
+<td>How much more often DEGs have a DA peak than other genes. 1 = no difference, 2 = twice the odds</td>
+</tr>
+<tr>
+<td>95% confidence interval</td>
+<td>The range of odds ratios that fit the data. If it includes 1, "no association" also fits</td>
+</tr>
+<tr>
+<td>FDR</td>
+<td>The p-value corrected for doing several tests, here one per distance range</td>
+</tr>
+</tbody>
+</table>
+<h2 id="14a3-before-you-start-check-the-data">14a.3 Before you start: check the data<a class="headerlink" href="#14a3-before-you-start-check-the-data" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>The same comparison in both.</strong> RNA and ATAC must compare the same conditions at the same
+ time, both as <em>treated vs control</em>.</li>
+<li><strong>All tested genes and all tested peaks.</strong> This is the most common mistake. A table with
+ only the significant rows has no background, and the test is not possible. The ATAC
+ table should have tens of thousands of peaks, most of them not significant.</li>
+<li><strong>The columns.</strong> RNA: gene, log2FC, adjusted p-value. ATAC: log2FC, adjusted p-value, the
+ nearest gene, and the distance to the TSS (without it there is no result by distance).</li>
+<li><strong>Gene IDs.</strong> If both tables have Ensembl gene IDs, genes are matched by ID.
+ Otherwise the gene names must be from the same species and a similar annotation version.</li>
+</ol>
+<h2 id="14a4-run-it-on-the-demo-data">14a.4 Run it on the demo data<a class="headerlink" href="#14a4-run-it-on-the-demo-data" title="Permanent link">&para;</a></h2>
+<p>Load the demo data first (<a href="../01a-use-cases/#get-the-demo-data">Get the demo data</a>).</p>
+<ol>
+<li>In the Database Browser (<strong>Ctrl+B</strong>), load <code>LPS 24h vs Ctrl DE</code> (RNA-seq) and <code>LPS 24h vs
+ Ctrl DA</code> (ATAC-seq).</li>
+<li>Select <strong>Analysis → 🔗 Integrate RNA + ATAC...</strong>. Check that the DE result is chosen as
+ <em>RNA-seq (DE)</em> and the DA result as <em>ATAC-seq</em>. Keep the method <strong>Nearest Gene</strong> and click
+ <strong>Open Workbench…</strong>.</li>
+<li>Keep the four cutoffs (padj ≤ 0.05 and |log2FC| ≥ 1 for both) and click <strong>Apply</strong>. A
+ <em>Multi-Omics</em> tab opens with one row per gene.</li>
+<li>With this tab open, select <strong>Visualization → 🔗 RNA-ATAC Integration → ⚖ DA–DEG
+ Association</strong>. If it is grey, hold the mouse over it: the tooltip says what is missing.</li>
+</ol>
+<p><img alt="DA–DEG Association on the demo data" src="../assets/14-da-deg-association%402x.png" />
+<em>The result on the demo data. Left: the result in sentences. Right: one row per test.</em></p>
+<p><strong>You should see:</strong> 3,535 background genes, 215 DEGs, and an adjusted odds ratio of 14.33.</p>
+<h2 id="14a5-where-the-numbers-come-from">14a.5 Where the numbers come from<a class="headerlink" href="#14a5-where-the-numbers-come-from" title="Permanent link">&para;</a></h2>
+<p>The first row, <em>Any change</em>, sorts the 3,535 background genes into four groups:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>With a DA peak</th>
+<th>Without a DA peak</th>
+<th>Share with a DA peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DEGs</strong> (215)</td>
+<td>138</td>
+<td>77</td>
+<td><strong>64%</strong></td>
+</tr>
+<tr>
+<td><strong>Other genes</strong> (3,320)</td>
+<td>370</td>
+<td>2,950</td>
+<td><strong>11%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The odds are 138 to 77 for DEGs (1.79) and 370 to 2,950 for the other genes (0.125). Their
+ratio is about <strong>14</strong>. That is the odds ratio, the hollow point in the plot.</p>
+<p><strong>Why is there a second, filled point?</strong> Some genes have 20 peaks nearby and some have one.
+A gene with 20 peaks has 20 chances to have a DA peak, whether or not it matters
+for the gene. The filled point compares only genes with a similar number of peaks. <strong>Use the
+filled point.</strong> In the demo both are about the same, so the number of peaks does not
+explain the result.</p>
+<h2 id="14a6-read-the-plot-from-top-to-bottom">14a.6 Read the plot from top to bottom<a class="headerlink" href="#14a6-read-the-plot-from-top-to-bottom" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Any change</strong> (14.3): DEGs have a DA peak much more often than other genes. The
+ interval, 10.3 to 19.9, is far from 1.</li>
+<li><strong>Opened peak – UP gene</strong> (36) and <strong>Closed peak – DOWN gene</strong> (28): is it also the
+ <em>expected</em> direction? Yes, for both, and more clearly than for any change.</li>
+<li><strong>By distance of the peak to the TSS</strong>: the same test with only the peaks in each
+ range. The association is strongest within 1 kb, at the promoter (21), and still clear
+ at 20–100 kb (7.5). So distant peaks also carry information here, and looking only at
+ promoters would lose part of it.</li>
+<li><strong>Same direction</strong> (right side, and <em>Direction</em> on the left): 100% of the 138 genes that
+ are significant in both agree. By chance it would be 53%.</li>
+</ol>
+<p><strong>In one sentence:</strong> in the demo, expression and chromatin change together, in the same
+direction, and most strongly at promoters.</p>
+<p>The demo data was made to show a clear result. <strong>Real data gives much smaller numbers.</strong> An
+adjusted odds ratio between 1.5 and 3 is already a common and useful finding.</p>
+<h2 id="14a7-what-does-my-result-mean">14a.7 What does my result mean?<a class="headerlink" href="#14a7-what-does-my-result-mean" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Adjusted odds ratio above 1, interval does not include 1</td>
+<td>DEGs have changed chromatin nearby more often than chance</td>
+<td>Go on to the genes (14a.8)</td>
+</tr>
+<tr>
+<td>Interval includes 1</td>
+<td>No evidence for an association. It may be absent, or there are too few DEGs or DA peaks</td>
+<td>Do not claim a link. Check how many DEGs and DA peaks there are</td>
+</tr>
+<tr>
+<td>Hollow point above 1, filled point near 1</td>
+<td>The overlap comes from genes with many peaks</td>
+<td>Do not claim a link</td>
+</tr>
+<tr>
+<td>Only the 0–1 kb range is above 1</td>
+<td>The link is at promoters</td>
+<td>Use <strong>Promoter Only</strong> as the integration method</td>
+</tr>
+<tr>
+<td>Far ranges are above 1, promoters are not</td>
+<td>Enhancers may play the main part</td>
+<td>Look at the distant peaks of the DEGs, for example in IGV</td>
+</tr>
+<tr>
+<td><em>Any change</em> is above 1, but the two direction rows are not</td>
+<td>Chromatin changes near DEGs, but not in the expected direction</td>
+<td>See the next row</td>
+</tr>
+<tr>
+<td>Few genes in the same direction</td>
+<td>A comparison may be the wrong way round, or samples swapped. It can also be real, because expression and chromatin may change at different times</td>
+<td>Check the comparison and the sample labels first. Then compare other time points</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What it does not show.</strong> An association does not prove that a peak controls its gene. The
+nearest gene is not always the target, and both changes can have a common cause.</p>
+<h2 id="14a8-from-the-test-to-the-genes">14a.8 From the test to the genes<a class="headerlink" href="#14a8-from-the-test-to-the-genes" title="Permanent link">&para;</a></h2>
+<p>The test says <em>whether</em> there is a link. To see <em>which</em> genes:</p>
+<ol>
+<li>Go back to the <em>Multi-Omics</em> tab. In the Filter panel's <strong>📊 Statistical</strong> tab choose
+ <strong>Category: Concordant (up + down)</strong> and click <strong>Apply Filter</strong>.</li>
+<li>A tab with 47 genes opens. They are the best candidates for regulation through chromatin.</li>
+</ol>
+<p><strong>Why 47, and not 138?</strong> The category looks at the <em>average</em> change of all peaks of a gene,
+which must pass the cutoff. The test asks if <em>at least one</em> peak changes. A gene with one
+strongly changed peak and five unchanged ones counts in the test, but not in the category.</p>
+<ol>
+<li>Look at single genes with the <strong>Quadrant Plot</strong>, or right-click a peak in the ATAC-seq
+ sheet to open it in IGV (Section 18).</li>
+</ol>
+<h2 id="14a9-do-the-cutoffs-matter">14a.9 Do the cutoffs matter?<a class="headerlink" href="#14a9-do-the-cutoffs-matter" title="Permanent link">&para;</a></h2>
+<p>Yes. ATAC-seq changes are often smaller than expression changes, so |log2FC| ≥ 1 can be
+too strict for ATAC. To try another cutoff, open <strong>Analysis → 🔗 Integrate RNA + ATAC...</strong>
+again, change <strong>ATAC |log2FC|</strong> in the Workbench, click <strong>Apply</strong>, and open the association
+for the new tab.</p>
+<p>In the demo, 0.5 instead of 1 gives an adjusted odds ratio of 5.9 instead of 14.3. More
+genes have a DA peak (1,408 instead of 508), many of them weak ones. The number is smaller,
+but the conclusion is the same. That is what you want to see: <strong>a result that depends on one
+particular cutoff is not reliable.</strong> Choose the cutoffs for a good reason, not for the
+largest odds ratio, and report them.</p>
+<h2 id="14a10-save-and-report">14a.10 Save and report<a class="headerlink" href="#14a10-save-and-report" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Export Data</strong> saves all numbers. The Excel file has the tests, the direction, the
+ distances, and a <em>Settings</em> sheet with the cutoffs.</li>
+<li><strong>Save Figure</strong> saves the plot; <strong>Pin to Tab</strong> keeps it in the main window.</li>
+</ul>
+<p>Adapt this example to your numbers and settings:</p>
+<blockquote>
+<p>Peaks were linked to the gene with the nearest TSS. The background was all genes tested in
+the RNA-seq with at least one tested peak (n = …). The association between differentially
+accessible peaks (FDR ≤ 0.05, |log2FC| ≥ 1) and differentially expressed genes (same
+cutoffs) was tested with the Cochran–Mantel–Haenszel test, stratified by the number of peaks
+per gene, and is given as the common odds ratio with its 95% confidence interval. Tests for
+distance ranges were corrected with the Benjamini–Hochberg method. The analysis was done
+with CMG-SeqViewer (version …).</p>
+</blockquote>
+<p>In the results: <em>"DEGs had a differentially accessible peak more often than other genes (64%
+vs 11%; odds ratio 14.3, 95% CI 10.3–19.9)."</em></p>
+<h2 id="14a11-if-something-looks-wrong">14a.11 If something looks wrong<a class="headerlink" href="#14a11-if-something-looks-wrong" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely reason</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The menu item is grey</td>
+<td>The open tab is not a <em>Multi-Omics</em> tab, or its RNA and ATAC results are not loaded (for example after opening an exported file)</td>
+<td>Load both results and run <strong>Integrate RNA + ATAC</strong> again</td>
+</tr>
+<tr>
+<td><em>seems to hold only significant peaks</em></td>
+<td>The ATAC table was filtered before</td>
+<td>Ask for the table of all tested peaks</td>
+</tr>
+<tr>
+<td><em>not computed</em> in a row</td>
+<td>A group is empty, for example no DEG has a DA peak at that distance</td>
+<td>Nothing to test there. If all rows say so, check the cutoffs</td>
+</tr>
+<tr>
+<td><em>Few significant genes</em></td>
+<td>Fewer than 10 DEGs or genes with a DA peak</td>
+<td>The odds ratio is uncertain. Look at the width of the interval</td>
+</tr>
+<tr>
+<td><em>peaks have no adjusted p-value</em></td>
+<td>DESeq2 leaves out peaks with low counts</td>
+<td>Normal for a part of the peaks. If most are missing, tell the person who ran the analysis</td>
+</tr>
+<tr>
+<td>No distance rows</td>
+<td>The ATAC table has no <code>distance_to_tss</code></td>
+<td>Annotate the peaks (HOMER, ChIPseeker)</td>
+</tr>
+<tr>
+<td><em>no gene in common</em></td>
+<td>Different species or gene names</td>
+<td>Check <code>nearest_gene</code> and <code>symbol</code> in both tables</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><strong>See also</strong>: <a href="../14-multi-omics-integration/">14. Multi-Omics Integration</a> · <a href="../01a-use-cases/">1a.5 Use case</a> · <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "search.suggest", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/hidpi-images.js"></script>
+      
+    
+  </body>
+</html>

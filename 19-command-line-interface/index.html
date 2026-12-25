@@ -682,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../14a-da-deg-association-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../15-multi-group-heatmap/" class="md-nav__link">
         
   
@@ -1997,6 +2024,15 @@ cmg-seqviewer-cli integrate --rna-db-id &lt;id1&gt; --atac-db-id &lt;id2&gt; --o
 # plot the result
 cmg-seqviewer-cli plot integrated.csv --plot-type quadrant --out quadrant.png
 </code></pre>
+<p>Add <code>--association</code> to test whether DEGs have a changed peak nearby more often than
+chance, as <strong>DA–DEG Association</strong> does (<a href="../14-multi-omics-integration/">Section 14.8</a>):</p>
+<pre><code class="language-bash">cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet --association
+cmg-seqviewer-cli integrate --rna DE.csv --atac DA.parquet \
+    --association-out association.xlsx --association-plot association.png
+</code></pre>
+<p><code>--association-out</code> (<code>.xlsx</code>, <code>.csv</code>, <code>.tsv</code>) and <code>--association-plot</code> save the numbers
+and the figure; each also turns the test on. With <code>--json</code> the numbers are under
+<code>association</code>.</p>
 <p>Give each side as a file (<code>--rna</code>, <code>--atac</code>) or a database ID (<code>--rna-db-id</code>,
 <code>--atac-db-id</code>). The cutoffs are <code>--rna-padj-max</code>, <code>--rna-log2fc-min</code>,
 <code>--atac-padj-max</code> and <code>--atac-log2fc-min</code> (defaults 0.05 and 1.0). An <code>.xlsx</code>

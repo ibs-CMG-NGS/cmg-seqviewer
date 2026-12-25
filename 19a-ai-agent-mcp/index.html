@@ -682,6 +682,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../14a-da-deg-association-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../15-multi-group-heatmap/" class="md-nav__link">
         
   
@@ -1327,6 +1354,11 @@ calling, and the policy setting it needs (see "Exposure levels" below).
 <td>counts: default; gene names: <code>aggregate</code>; table: <code>preview</code></td>
 </tr>
 <tr>
+<td>"Do the genes that change also have changed chromatin nearby, more than by chance?"</td>
+<td><code>integrate_rna_atac</code> (DE + ATAC-seq handles)</td>
+<td>default</td>
+</tr>
+<tr>
 <td>"Run GSEA prerank on this meta-analysis result"</td>
 <td><code>run_enrichment_meta</code></td>
 <td><code>allow_network</code> + <code>aggregate</code></td>
@@ -1522,6 +1554,8 @@ handle (<code>query_rows</code>, <code>plot</code>, <code>filter_dataset</code>,
   level (<code>meta_terms</code>), with the same numbers as the GUI's <strong>Analysis → Meta-analysis</strong></li>
 <li>Result linking (<code>link_results</code>): a meta result next to Multi-Group
   (time-series / module) and DE results by gene, same as <strong>Analysis → Link Results</strong></li>
+<li>RNA + ATAC integration with the DA–DEG association test (<code>integrate_rna_atac</code>), same as
+  <strong>Analysis → Integrate RNA + ATAC</strong> and <strong>DA–DEG Association</strong></li>
 <li>Module list (<code>list_modules</code>) and per-module / padj-gene enrichment
   (<code>run_enrichment_modules</code>) of a Multi-Group result, same as the GUI's
   <strong>Multi-Group: Modules</strong> enrichment tab</li>
