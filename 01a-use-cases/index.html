@@ -714,6 +714,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../11a-meta-analysis-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11a. Meta-analysis Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../12-gene-annotation/" class="md-nav__link">
         
   
@@ -1399,8 +1426,8 @@ experiment (Section 11.7).</p>
 <li>Tick <strong>Cross-species harmonization (→ human orthologs)</strong>. The mouse genes
  are mapped to their human orthologs, so mouse <em>Traf1</em> and human <em>TRAF1</em> become
  one row.</li>
-<li>Click <strong>Run Meta-analysis</strong>. The sheet <strong>Meta-analysis: Genes (3 datasets)</strong>
- opens.</li>
+<li>Leave <strong>Statistics</strong> at its defaults and click <strong>Run Meta-analysis</strong>. The sheet
+ <strong>Meta-analysis: Genes (3 datasets)</strong> opens.</li>
 <li>With the sheet active, select <strong>Visualization → 🧩 Cross-Dataset Comparison
  → 🌋 Meta Volcano Plot (Meta-analysis sheet)</strong>.</li>
 </ol>
@@ -1432,6 +1459,12 @@ same direction in all studies; orange: significant but in different directions.<
  peritoneal study and slightly up in the human one. Its Stouffer FDR is 0.0002,
  but the pooled interval crosses 0 (random-effects FDR 0.96). STAT1, in
  contrast, goes up in all three studies.</li>
+<li>Three studies are few for a random-effects result. The default interval ignores
+ that; <strong>CI and p-value: Hartung–Knapp, modified</strong> takes it into account. In the demo
+ the interval of STAT1 then widens from 1.9–5.3 to −0.2–7.4, and the number of genes
+ with random-effects FDR &lt; 0.05 falls from 237 to 0. The 327 Stouffer genes stay the
+ same. So find genes with the Stouffer FDR, and use Hartung–Knapp for the interval of
+ a gene you report (<a href="../11a-meta-analysis-step-by-step/">Section 11a</a> goes through it).</li>
 <li><code>meta_found_in</code> 2/3 means that one study did not measure the gene, or that
  the gene has no 1:1 human ortholog (637 of the 4000 genes here).</li>
 </ul>

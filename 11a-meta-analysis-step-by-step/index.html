@@ -1,0 +1,1615 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="CMG-SeqViewer user documentation (same content as the in-app F1 help)">
+      
+      
+      
+        <link rel="canonical" href="https://ibs-cmg-ngs.github.io/cmg-seqviewer/11a-meta-analysis-step-by-step/">
+      
+      
+        <link rel="prev" href="../11-dataset-comparison/">
+      
+      
+        <link rel="next" href="../12-gene-annotation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>11a. Meta-analysis Step by Step - CMG-SeqViewer Help</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#11a-meta-analysis-step-by-step" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="CMG-SeqViewer Help" class="md-header__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            CMG-SeqViewer Help
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              11a. Meta-analysis Step by Step
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="CMG-SeqViewer Help" class="md-nav__button md-logo" aria-label="CMG-SeqViewer Help" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    CMG-SeqViewer Help
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ibs-CMG-NGS/cmg-seqviewer
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01a-use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1a. Use Cases (Worked Examples)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-loading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Loading Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02a-available-analyses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2a. Available Analyses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-dataset-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Dataset Database
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-data-filtering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Data Filtering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../05-go-kegg-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. GO/KEGG Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../06-go-enrichment-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. GO/KEGG Enrichment Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../07-go-term-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. GO Term Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../08-statistical-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Statistical Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../09-visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../10-export-clipboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10. Export &amp; Clipboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../11-dataset-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11. Dataset Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11a. Meta-analysis Step by Step
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11a. Meta-analysis Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#11a1-when-do-i-need-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.1 When do I need it?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a2-the-words-you-will-meet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.2 The words you will meet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a3-before-you-start-check-the-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.3 Before you start: check the data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a4-first-run-with-the-default-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.4 First run, with the default settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a5-read-three-genes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.5 Read three genes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a6-how-sure-is-the-size-the-statistics-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.6 How sure is the size? The Statistics options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a7-which-settings-should-i-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.7 Which settings should I use?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a8-from-the-table-to-a-conclusion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.8 From the table to a conclusion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a9-how-to-write-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.9 How to write it up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11a10-if-something-looks-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11a.10 If something looks wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../12-gene-annotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12. Gene Annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../13-atac-seq-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13. ATAC-seq Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../14-multi-omics-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14. Multi-Omics Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../14a-da-deg-association-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14a. DA–DEG Association Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../15-multi-group-heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15. Multi-Group Heatmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../16-pca-plot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16. PCA Plot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../17-project-save-load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    17. Project Save/Load
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../18-igv-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18. IGV Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19-command-line-interface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19. Command Line Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../19a-ai-agent-mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    19a. AI Agent / MCP (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../20-cell-type-composition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    20. Cell-Type Composition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../21-expression-distribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    21. Expression Distribution (Violin/Box)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../22-expression-summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    22. Expression Summary (Gene × Cell Type)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../23-tips-shortcuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    23. Tips &amp; Shortcuts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../24-faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    24. FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="11a-meta-analysis-step-by-step">11a. Meta-analysis Step by Step<a class="headerlink" href="#11a-meta-analysis-step-by-step" title="Permanent link">&para;</a></h1>
+<p>This page is for people who have not done a meta-analysis before. It explains the terms,
+goes through one analysis on the demo data, and shows how to read and report the result.
+<a href="../11-dataset-comparison/">Section 11.7</a> is the full reference.</p>
+<h2 id="11a1-when-do-i-need-it">11a.1 When do I need it?<a class="headerlink" href="#11a1-when-do-i-need-it" title="Permanent link">&para;</a></h2>
+<p>You have DE results from <strong>two or more separate experiments</strong> that ask the same question,
+for example "what does LPS do to macrophages?", from your lab and from public data. You
+want to know which genes change in all of them, and by how much.</p>
+<p>Comparing the lists of significant genes is not enough. A gene can miss the cutoff in every
+study (padj 0.06, 0.08, 0.07) and still be convincing when the studies are taken
+together. A meta-analysis adds up the evidence instead of counting lists.</p>
+<table>
+<thead>
+<tr>
+<th>Your situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Different experiments, same question</td>
+<td><strong>Meta-analysis</strong> (this page)</td>
+</tr>
+<tr>
+<td>Several time points or treatments of one experiment</td>
+<td><strong>Compare</strong> (Section 11.1), or the experiment's time-series result (Section 15). They share their control samples, so they are not separate evidence</td>
+</tr>
+<tr>
+<td>One experiment only</td>
+<td>No meta-analysis is possible</td>
+</tr>
+</tbody>
+</table>
+<h2 id="11a2-the-words-you-will-meet">11a.2 The words you will meet<a class="headerlink" href="#11a2-the-words-you-will-meet" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>In plain terms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>log2FC</td>
+<td>How much the gene changes. 1 = twice as high, −1 = half</td>
+</tr>
+<tr>
+<td>Standard error (<code>lfcSE</code>)</td>
+<td>How uncertain one study's log2FC is. Few samples or noisy data give a large one</td>
+</tr>
+<tr>
+<td>95% confidence interval (CI)</td>
+<td>The range of values that fit the data. If it includes 0, "no change" also fits</td>
+</tr>
+<tr>
+<td>p-value</td>
+<td>How surprising the data would be if the gene did not change at all</td>
+</tr>
+<tr>
+<td>FDR</td>
+<td>The p-value corrected for testing thousands of genes. In a list with FDR &lt; 0.05, at most about 5% of the genes are expected to be false</td>
+</tr>
+<tr>
+<td>Stouffer</td>
+<td>A way to combine p-values that <strong>takes the direction into account</strong>. Up in one study and down in another cancel out</td>
+</tr>
+<tr>
+<td>Fisher</td>
+<td>A way to combine p-values that <strong>ignores the direction</strong></td>
+</tr>
+<tr>
+<td>Pooled log2FC</td>
+<td>The average change over the studies; precise studies count more</td>
+</tr>
+<tr>
+<td>Random effects</td>
+<td>A method for the pooled log2FC which accepts that the true change is not the same in every study</td>
+</tr>
+<tr>
+<td>Heterogeneity (I²)</td>
+<td>How much the studies disagree beyond chance. 0% = they agree, above 75% = they differ a lot</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two different questions.</strong> Keep them apart, because they need different columns:</p>
+<ul>
+<li><em>Does the gene change in the same direction across the studies?</em> Look at
+ <code>meta_fdr_stouffer</code>.</li>
+<li><em>How big is the change, and how sure am I of its size?</em> Look at the pooled log2FC
+ (<code>meta_effect_log2fc</code>), its interval and I².</li>
+</ul>
+<h2 id="11a3-before-you-start-check-the-data">11a.3 Before you start: check the data<a class="headerlink" href="#11a3-before-you-start-check-the-data" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>One comparison per experiment.</strong> If two comparisons share control samples, they are one
+ experiment. Give them the same <strong>Experiment ID</strong> (Section 3.13), and the app will count
+ them once.</li>
+<li><strong>The same direction.</strong> Every comparison must be <em>treated vs control</em>, not
+ the other way round in one study. Check a gene you know, such as a marker that must go up.</li>
+<li><strong>Complete tables.</strong> Use the table with all tested genes, not only the significant ones.</li>
+<li><strong>The columns.</strong> Each DE table needs log2FC and p-values. The pooled log2FC also needs a
+ standard error (<code>lfcSE</code>). For limma results without one, the app calculates it from
+ the <code>t</code> column and tells you.</li>
+<li><strong>Species.</strong> If the studies are from different species, you will tick <em>Cross-species
+ harmonization</em> in the dialog.</li>
+</ol>
+<h2 id="11a4-first-run-with-the-default-settings">11a.4 First run, with the default settings<a class="headerlink" href="#11a4-first-run-with-the-default-settings" title="Permanent link">&para;</a></h2>
+<p>Load the demo data first (<a href="../01a-use-cases/#get-the-demo-data">Get the demo data</a>).</p>
+<ol>
+<li>In the Database Browser (<strong>Ctrl+B</strong>), load <code>LPS 24h vs Ctrl DE</code>, <code>Peritoneal LPS 24h vs
+ PBS DE</code> and <code>Human MDM LPS 24h vs Unstim DE</code>. They are three independent studies, two in
+ mouse and one in human.</li>
+<li>Select <strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong>.</li>
+<li>Keep <strong>Level: Genes (DE datasets)</strong> and tick the three datasets. The green line
+ <code>✓ 3 experiments</code> confirms that they are separate experiments. An orange warning
+ here means that you should check the Experiment IDs before going on.</li>
+<li>Tick <strong>Cross-species harmonization (→ human orthologs)</strong>.</li>
+<li>Leave everything else as it is, also the <strong>Statistics</strong> group. Click <strong>Run
+ Meta-analysis</strong>.</li>
+<li>A message says how many mouse genes were mapped to human genes. Click <strong>OK</strong>. The sheet
+ <em>Meta-analysis: Genes (3 datasets)</em> opens with one row per gene.</li>
+</ol>
+<p><strong>You should see:</strong> 4,000 genes. To list the significant ones, sort by <code>meta_fdr_stouffer</code>
+(click the column header). 327 genes are below 0.05.</p>
+<h2 id="11a5-read-three-genes">11a.5 Read three genes<a class="headerlink" href="#11a5-read-three-genes" title="Permanent link">&para;</a></h2>
+<p>Select a gene's row and choose <strong>Visualization → 🧩 Cross-Dataset Comparison → 🌲 Forest
+Plot of a Gene (Meta-analysis sheet)</strong>. Each blue square is one study, and the line through
+it is its interval. The red diamond at the bottom is the pooled result; its width is
+the interval.</p>
+<table>
+<thead>
+<tr>
+<th>Gene</th>
+<th>The three studies (log2FC)</th>
+<th>Stouffer FDR</th>
+<th>I²</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>TRIM21</strong></td>
+<td>About the same in all three</td>
+<td>&lt; 0.0001</td>
+<td>0%</td>
+<td>A shared response of the same size. The strongest kind of result</td>
+</tr>
+<tr>
+<td><strong>STAT1</strong></td>
+<td>4.1, 1.9, 4.9</td>
+<td>&lt; 0.0001</td>
+<td>94%</td>
+<td>Up everywhere, but not by the same amount. The direction is shared, the size depends on the study</td>
+</tr>
+<tr>
+<td><strong>MKI67</strong></td>
+<td>−3.7, −0.6, 0.5</td>
+<td>0.0002</td>
+<td>96%</td>
+<td>One study drives it. Do <strong>not</strong> report it as a shared response, although its Stouffer FDR is small</td>
+</tr>
+</tbody>
+</table>
+<p>MKI67 shows why the FDR alone is not enough. Three checks find such genes:</p>
+<ul>
+<li><code>meta_direction</code> says <code>discordant</code> when the studies disagree on up or down.</li>
+<li><code>meta_i2</code> is high.</li>
+<li><code>meta_loo_dataset</code> names the study whose removal changes the result most, and
+ <code>meta_loo_max_delta</code> says by how much.</li>
+</ul>
+<h2 id="11a6-how-sure-is-the-size-the-statistics-options">11a.6 How sure is the size? The Statistics options<a class="headerlink" href="#11a6-how-sure-is-the-size-the-statistics-options" title="Permanent link">&para;</a></h2>
+<p>With only a few studies it is hard to know how much studies differ from each other. The
+default interval ignores that and is <strong>too narrow</strong>. In a simulation with three
+studies that differ, the "95%" interval contained the true value only 83% of the time. The
+<strong>Hartung–Knapp</strong> interval corrects this.</p>
+<p>Now run the analysis again to see the difference:</p>
+<ol>
+<li>Open <strong>Analysis → 🧮 Meta-analysis (across experiments)...</strong> again. Tick the same three
+ datasets and <em>Cross-species harmonization</em>.</li>
+<li>Under <strong>Statistics</strong>, set <strong>Random effects</strong> to <em>REML</em> and <strong>CI and p-value</strong> to
+ <em>Hartung–Knapp, modified (never narrower)</em>.</li>
+<li>Click <strong>Run Meta-analysis</strong>, and open the forest plots of TRIM21 and STAT1 again. The
+ last line of the title names the methods.</li>
+</ol>
+<p><img alt="Forest plot of STAT1 with a Hartung-Knapp interval" src="../assets/11a-forest-stat1%402x.png" />
+<em>STAT1 with REML and the modified Hartung–Knapp interval. All three studies are clearly
+above 0, but they differ so much that the average is uncertain.</em></p>
+<table>
+<thead>
+<tr>
+<th>Gene</th>
+<th>Pooled log2FC</th>
+<th>Default interval</th>
+<th>Hartung–Knapp interval</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TRIM21</td>
+<td>5.3</td>
+<td>4.9 to 5.7</td>
+<td>4.4 to 6.3</td>
+</tr>
+<tr>
+<td>STAT1</td>
+<td>3.6</td>
+<td>1.9 to 5.3</td>
+<td>−0.2 to 7.4</td>
+</tr>
+<tr>
+<td>MKI67</td>
+<td>−1.2</td>
+<td>−3.7 to 1.2</td>
+<td>−6.6 to 4.1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How to understand this.</strong> TRIM21 stays precise, because the studies agree. For STAT1 the
+interval now includes 0. That does not mean that STAT1 does not respond: it is up in every
+study. It means that three studies this different cannot tell how large the change
+is <em>on average</em>.</p>
+<p><strong>Watch out:</strong> the number of genes with random-effects FDR (<code>meta_fdr_re</code>) &lt; 0.05 falls from
+237 to 0. This is normal for three studies. The Stouffer FDR does not change: the same 327
+genes. So do not use Hartung–Knapp to search for genes when you have few studies.</p>
+<h2 id="11a7-which-settings-should-i-use">11a.7 Which settings should I use?<a class="headerlink" href="#11a7-which-settings-should-i-use" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Number of studies</th>
+<th>To find genes</th>
+<th>To report the size of the change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>Stouffer FDR, as a first look only</td>
+<td>Give the log2FC of each study. An average of two is not reliable</td>
+</tr>
+<tr>
+<td>3–5</td>
+<td>Stouffer FDR, and <code>concordant</code></td>
+<td>REML + Hartung–Knapp, modified</td>
+</tr>
+<tr>
+<td>6 or more</td>
+<td>Stouffer FDR or random-effects FDR</td>
+<td>REML + Hartung–Knapp</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prediction interval.</strong> Tick <em>Add the 95% prediction interval</em> to ask "what would a new
+study find?" The confidence interval is about the average; this one is about the next
+study, so it is always wider. With three studies it is too wide to be useful (STAT1: −19 to
+26). Use it with five or more.</p>
+<p><strong>Weight by sample size.</strong> By default every study counts the same in Stouffer. If one study
+has 12 samples per group and the others have 3, it may deserve more weight:</p>
+<ol>
+<li>In the dialog set <strong>Stouffer</strong> to <em>Weight by sample size</em>. A row for each study appears.</li>
+<li>Type the number of <strong>case</strong> and <strong>control</strong> samples. They are filled in if the
+ database knows them. The demo data has none.</li>
+<li>Run the analysis. If a number is missing, a message says so and all studies get the same
+ weight.</li>
+</ol>
+<p>To see the effect, type 3 / 3 for both mouse studies and 12 / 12 for the human one (these
+numbers are only an exercise). MKI67 is no longer significant (FDR 0.0002 → 0.18), because
+the human study, where it hardly changes, now counts more. In all, 303 genes pass
+instead of 327.</p>
+<p>Decide on the weighting <strong>before</strong> you look at the results. Trying both and keeping the nicer
+list is not valid.</p>
+<h2 id="11a8-from-the-table-to-a-conclusion">11a.8 From the table to a conclusion<a class="headerlink" href="#11a8-from-the-table-to-a-conclusion" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Keep genes with <code>meta_fdr_stouffer</code> &lt; 0.05 and <code>meta_direction</code> = <code>concordant</code>. In the
+ demo that is 305 genes.</li>
+<li>Look at <code>meta_found_in</code>. <code>3/3</code> is stronger than <code>2/3</code>, where one study did not
+ measure the gene.</li>
+<li>For the genes you will write about, open the forest plot and check I² and the
+ single studies.</li>
+<li>To see what the genes do together, run <strong>Analysis → 🧬 GO/KEGG Enrichment Analysis...</strong> on
+ the <em>Meta-analysis: Genes</em> tab (<a href="../01a-use-cases/">1a.3</a> shows the steps).</li>
+<li>Press <strong>Ctrl+I</strong> on the sheet to save the result with its settings. <strong>Recompute from
+ Recipe</strong> repeats it later (Section 3.14).</li>
+</ol>
+<h2 id="11a9-how-to-write-it-up">11a.9 How to write it up<a class="headerlink" href="#11a9-how-to-write-it-up" title="Permanent link">&para;</a></h2>
+<p>Adapt this example to your numbers and settings:</p>
+<blockquote>
+<p>DE results of three independent studies were combined with Stouffer's method on
+direction-aware z-scores, followed by Benjamini–Hochberg correction over all measured
+genes. Genes with FDR &lt; 0.05 and the same direction in all studies were considered shared.
+Pooled log2 fold changes were estimated with a random-effects model (REML) and modified
+Hartung–Knapp 95% confidence intervals. Heterogeneity is given as I². Mouse genes were
+mapped to human one-to-one orthologs. The analysis was done with CMG-SeqViewer (version …).</p>
+</blockquote>
+<p>For a single gene: <em>"TRIM21 was induced in all three studies (pooled log2FC 5.3, 95% CI
+4.4–6.3, I² = 0%)."</em> For a gene like STAT1, also give the values of the single studies.</p>
+<p>The <code>meta_method</code> column of the table and <strong>Recompute from Recipe</strong> tell you which settings
+were used.</p>
+<h2 id="11a10-if-something-looks-wrong">11a.10 If something looks wrong<a class="headerlink" href="#11a10-if-something-looks-wrong" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Likely reason</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>⚠ Same experiment</em>, and no combined p-values</td>
+<td>All ticked datasets have one Experiment ID</td>
+<td>Choose comparisons from different experiments, or correct the ID if it is wrong</td>
+</tr>
+<tr>
+<td>No <code>meta_effect_log2fc</code> column, or it is empty</td>
+<td>Fewer than two studies have a standard error</td>
+<td>Load DE tables with <code>lfcSE</code>, or with the <code>t</code> or <code>stat</code> column</td>
+</tr>
+<tr>
+<td>Almost every gene is <code>discordant</code></td>
+<td>One comparison is the other way round (control vs treated), or the gene names do not match</td>
+<td>Check a known marker in every study</td>
+</tr>
+<tr>
+<td>Very few genes in <code>3/3</code></td>
+<td>Different species without harmonization, or different gene ID types</td>
+<td>Tick <em>Cross-species harmonization</em>; check <code>gene_id</code> and <code>symbol</code></td>
+</tr>
+<tr>
+<td><code>meta_fdr_re</code> is about 1 for all genes</td>
+<td>Hartung–Knapp with 2 or 3 studies</td>
+<td>Normal. Use the Stouffer FDR to find genes</td>
+</tr>
+<tr>
+<td>A message <em>Sample Sizes Missing</em></td>
+<td>A study has no sample numbers</td>
+<td>Type them in the dialog, or in <strong>Edit Metadata</strong></td>
+</tr>
+<tr>
+<td>Tiny FDRs for thousands of genes</td>
+<td>Comparisons with the same control counted as separate experiments</td>
+<td>Fill in the Experiment IDs</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><strong>See also</strong>: <a href="../11-dataset-comparison/">11.7 Meta-analysis reference</a> · <a href="../01a-use-cases/">1a.3 Use case</a> · <a href="https://github.com/ibs-CMG-NGS/cmg-seqviewer/blob/master/docs/user/user-guide.md">User Guide</a> · <a href="../24-faq/">FAQ</a></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "search.suggest", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/hidpi-images.js"></script>
+      
+    
+  </body>
+</html>

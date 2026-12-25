@@ -601,6 +601,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../11a-meta-analysis-step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11a. Meta-analysis Step by Step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../12-gene-annotation/" class="md-nav__link">
         
   
@@ -1902,6 +1929,7 @@ cmg-seqviewer-cli datasets edit &lt;id&gt; --clear timepoint --apply
 <p>Fields: <code>--alias</code> (one dataset only), <code>--condition</code>, <code>--cell-type</code>,
 <code>--organism</code>, <code>--tissue</code>, <code>--timepoint</code>, <code>--contrast-case</code>,
 <code>--contrast-control</code>, <code>--project</code>, <code>--experiment-id</code>, <code>--genome-build</code>,
+<code>--n-case</code>, <code>--n-control</code> (number of samples),
 <code>--notes</code>, <code>--researcher</code>, <code>--tags</code>. Only the fields you give change, and an
 empty value never overwrites an existing one; use <code>--clear FIELD</code> to empty a
 field. <code>--researcher</code> and <code>--tags</code> take comma-separated values and replace the
@@ -2066,6 +2094,16 @@ count as one experiment; <code>--representative</code> (a dataset name, input fi
 <code>--db-id</code>, repeatable) picks which comparison represents it, default the first.
 <code>meta terms</code> leaves GO lists that keep only significant terms out of the
 combination unless <code>--include-truncated</code>.</p>
+<p>The statistical options are those of the dialog (<a href="../11-dataset-comparison/">Section 11.7</a>):</p>
+<pre><code class="language-bash"># 3 studies: REML with a modified Hartung-Knapp interval, plus the prediction interval
+cmg-seqviewer-cli meta genes a.csv b.csv c.csv \
+    --random-effects reml --ci hksj-mod --prediction-interval --out meta.csv
+# weight Stouffer by sample size (counts from the database metadata, or --n)
+cmg-seqviewer-cli meta genes --db-id &lt;id1&gt; --db-id &lt;id2&gt; --weight-by-n
+cmg-seqviewer-cli meta genes a.csv b.csv --n a=20,20 --n b=3,3
+</code></pre>
+<p><code>--random-effects</code> is <code>dl</code> (default) or <code>reml</code>; <code>--ci</code> is <code>wald</code> (default), <code>hksj</code> or
+<code>hksj-mod</code>. <code>--weight-by-n</code> and <code>--n NAME=CASE,CONTROL</code> also work with <code>meta terms</code>.</p>
 <p>Both commands print counts — the number of experiments, genes or terms with
 meta statistics, how many pass <strong>Stouffer FDR</strong> ≤ <code>--fdr-max</code> (direction-aware)
 split into concordant up / concordant down / discordant, the any-direction
