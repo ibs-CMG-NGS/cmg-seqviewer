@@ -174,6 +174,9 @@ or GO/KEGG term, the evidence from several experiments into one result:
 combined p-values (Stouffer and Fisher) and, for genes, a random-effects pooled
 log2FC with its confidence interval and heterogeneity (I²).
 
+**New to meta-analysis?** [11a. Meta-analysis Step by Step](11a-meta-analysis-step-by-step.md)
+explains the terms and goes through an example.
+
 1. Choose the **Level**: *Genes* (lists the loaded DE datasets) or
  *GO/KEGG terms* (lists the loaded GO/KEGG result datasets).
 2. Tick 2 or more datasets — ideally **one per experiment**. If you tick several
@@ -198,10 +201,12 @@ log2FC with its confidence interval and heterogeneity (I²).
  still have been tested, so including it favours terms that happened to be
  significant); tick *Include GO lists that keep only significant terms* to
  override. Their columns stay in the table.
-4. Click **Run Meta-analysis**. A *Meta-analysis: Genes* or *Meta-analysis: GO
+4. Leave **Statistics** as it is, or change the methods (see *Choosing the
+ statistics* below).
+5. Click **Run Meta-analysis**. A *Meta-analysis: Genes* or *Meta-analysis: GO
  Terms* sheet opens; Meta Volcano (11.6), Dot Plot, Venn, export and
  meta-signature enrichment (Section 6.2) work on it.
-5. To keep the result, press **Ctrl+I** on the sheet: it is saved to the
+6. To keep the result, press **Ctrl+I** on the sheet: it is saved to the
  database with its settings and inputs, and can be recomputed later to check
  that it still comes out the same (Section 3.14).
 
@@ -239,6 +244,39 @@ statistics within one experiment, use its time-series / module result. With only
 preliminary — heterogeneity cannot be estimated reliably; 3 or more are
 recommended.
 
+### Choosing the statistics
+
+[Section 11a.6](11a-meta-analysis-step-by-step.md) shows what these options do to real genes.
+The defaults are the usual methods and give the same numbers as earlier versions. The
+other choices are in the **Statistics** group of the dialog.
+
+| Option | Choose it when |
+|---|---|
+| **CI and p-value: Hartung–Knapp, modified** | You combine 2–5 studies and report the random-effects result. The normal interval treats the variance between studies as known, so it is too narrow: in simulated data with 3 studies that differ, the "95%" interval held the true value 83% of the time, and the modified Hartung–Knapp interval 97% |
+| **CI and p-value: Hartung–Knapp** | As above, less cautious (93% in the same simulation). With 2 or 3 studies whose values agree by chance it can give a very small p-value; the modified version prevents that |
+| **Random effects: REML** | You want the estimator that most current guidelines recommend. With few studies the difference from DerSimonian–Laird is usually small |
+| **Add the 95% prediction interval** | You ask what a new, similar study would find. It needs 3 or more studies, and with 3 it is very wide |
+| **Stouffer: Weight by sample size** | The studies differ much in size. A study with 20 samples per group then counts more than one with 3 |
+
+**Do not use Hartung–Knapp to search for genes when you have 2 or 3 studies.** Few genes,
+or none, then pass the random-effects FDR (in the demo data, 0 instead of 237). Find genes
+with the Stouffer FDR, which the random-effects options do not change, and use
+Hartung–Knapp for the interval of a gene you report.
+
+**Where the sample sizes come from.** When you choose *Weight by sample size*, the dialog
+lists the combined studies with their number of case and control samples. They are filled in
+from the database (**Samples** in Edit Metadata or Bulk Edit, or the sample lists of a
+pipeline manifest), and you can type them here. If one study has none, all studies get the
+same weight and a message says so. The weight is √n, where n is the effective sample size
+4 / (1/case + 1/control): 3 against 30 samples counts as about 11, not 33.
+
+**Results without a standard error.** limma tables usually have a `t` or `stat` column but no
+standard error. It is then calculated as log2FC / statistic, and a message names those
+datasets. A statistic that is always positive (F or likelihood ratio) is not used.
+
+The table's `meta_method` column names the methods if they are not the defaults. A saved
+result keeps its options and sample sizes, so **Recompute from Recipe** uses the same ones.
+
 ### Reading the meta columns
 
 | Column | Meaning |
@@ -251,6 +289,8 @@ recommended.
 | `meta_found_in` / `meta_n_experiments` | In how many experiments the gene had statistics (e.g. `2/3`) |
 | `meta_effect_log2fc`, `meta_ci_low`/`meta_ci_high`, `meta_pvalue_re`, `meta_fdr_re` | Random-effects pooled log2FC, 95% CI, p and FDR (genes with an SE column) |
 | `meta_i2` | Heterogeneity between experiments (%) |
+| `meta_pi_low`/`meta_pi_high` | 95% prediction interval, if you asked for it |
+| `meta_method` | The methods, if they are not the defaults |
 | `meta_loo_max_delta`, `meta_loo_dataset` | 3+ experiments: the largest change of the pooled log2FC when one experiment is left out, and which one — a large value means one experiment drives the result |
 | `<dataset>_log2FC`, `<dataset>_padj`, `<dataset>_lfcSE` | That dataset's own values for the gene, whether or not it passed the cutoffs; blank when the dataset did not measure the gene (or it has no 1:1 human ortholog). `lfcSE` only for datasets that have one |
 
@@ -267,7 +307,8 @@ With a *Meta-analysis: Genes* sheet active, select a row and choose
 confidence interval (from `lfcSE`; the bigger the square, the more weight the
 dataset has), and the pooled random-effects estimate is the red diamond at the
 bottom. The title gives the Stouffer and random-effects FDR, I², `found in`
-and the direction.
+and the direction. If the result has a prediction interval, it is the pale red line
+below the diamond.
 
 - Change the gene in the **Gene** box (listed by Stouffer FDR, most significant
  first; type to search). Without a selected row the most significant gene opens.

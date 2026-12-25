@@ -108,10 +108,7 @@ class MetaForestDialog(BasePlotDialog):
         self.figure.clear()
         ax = self.figure.add_subplot(111)
         self._rows, _ = render_meta_forest(ax, self.df, self._plot_params())
-        try:
-            self.figure.tight_layout(rect=(0, 0, 0.80, 1))
-        except Exception:
-            pass
+        self.figure.set_layout_engine("tight")      # labels on both sides: refit on resize
         self.canvas.draw()
 
     def get_bundle_context(self) -> dict:

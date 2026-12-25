@@ -306,6 +306,11 @@
 - **Expression Summary (Gene × Cell Type)**: HypoMap-style atlas summary with a % expressing dot plot and top-N heatmap
 - **P-adj Histogram**: Distribution of significance values
 
+### Meta-analysis Across Experiments
+- **Genes and GO/KEGG terms**: direction-aware Stouffer FDR, Fisher, and random-effects pooled log2FC, with one comparison per experiment and optional mapping to human orthologs
+- **Statistical options**: REML, Hartung–Knapp intervals for few studies, prediction interval, and Stouffer weights by sample size
+- **Meta volcano and forest plots**, meta-signature enrichment, and saved results that can be recomputed from their recipe
+
 ### Multi-Omics Integration (RNA-seq + ATAC-seq)
 - **Quadrant Plot**: log2FC (RNA) vs log2FC (ATAC) on shared genes, with concordance quadrants
 - **Integrated Volcano**: Combined RNA + ATAC significance view
@@ -313,7 +318,7 @@
 - **IGV Integration**: Send peaks / genes to a running IGV session via HTTP remote control
 
 ### Command Line Interface
-- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` / `summary` / `query` / `plot` / `export` / `compare` / `enrichment` / `expression` / `datasets` commands — no GUI/display required, reuses the same loading, filtering, enrichment, and expression-lookup logic as the desktop app
+- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` / `summary` / `query` / `plot` / `export` / `compare` / `meta` / `integrate` / `enrichment` / `expression` / `datasets` / `capabilities` commands — no GUI/display required, reuses the same loading, filtering, enrichment, and expression-lookup logic as the desktop app
 - **Recipe files** (YAML/JSON): Record a confirmed load → filter → export procedure once, then replay it (`run`) or apply it across every file matched by a glob pattern (`batch`), with an optional JSON manifest of per-file results
 
 ---

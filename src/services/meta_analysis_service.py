@@ -22,12 +22,13 @@ import pandas as pd
 
 from models.data_models import Dataset, DatasetType
 from models.standard_columns import StandardColumns
-from utils.meta_stats import (benjamini_hochberg, combine_pvalues_matrix,
+from utils.meta_stats import (CI_METHODS, TAU2_METHODS, benjamini_hochberg, combine_pvalues_matrix,
                               leave_one_out_matrix, random_effects_matrix)
 
 _LFC_COLS = ("log2FC", "log2fc", "log2FoldChange", "Log2FoldChange")
 _RAW_P_FIRST = ("pvalue", "p_value", "pval", "PValue", "P.Value", "padj", "adj_pvalue", "Padj")
 _SE_COLS = ("lfcse", "lfcSE", "lfc_se", "stderr", "se", "SE")
+_STAT_COLS = ("stat", "t", "t_statistic", "statistic")
 _TERM_ID_PATTERN = re.compile(r"^GO:\d+$|^R-[A-Z]+-\d+$|^[a-z]{3}\d+$|^path:[a-z]{3}\d+$",
                               re.IGNORECASE)
 
@@ -82,6 +83,56 @@ class MetaResult:
         )
 
 
+def implied_se(df: pd.DataFrame) -> Optional[np.ndarray]:
+    """log2FC / test statistic, for a table without a standard error (limma's moderated t).
+
+    Only when the statistic is a signed Wald / t statistic: its sign must follow the
+    log2FC. An F or likelihood-ratio statistic (always positive) gives None.
+    """
+    lfc_col = next((c for c in _LFC_COLS if c in df.columns), None)
+    stat_col = next((c for c in _STAT_COLS if c in df.columns), None)
+    if lfc_col is None or stat_col is None:
+        return None
+    lfc = pd.to_numeric(df[lfc_col], errors="coerce").to_numpy(dtype=float)
+    stat = pd.to_numeric(df[stat_col], errors="coerce").to_numpy(dtype=float)
+    use = np.isfinite(lfc) & np.isfinite(stat) & (lfc != 0) & (stat != 0)
+    if not use.any() or not (lfc[use] < 0).any() or (
+            np.mean(np.sign(lfc[use]) == np.sign(stat[use])) < 0.99):
+        return None
+    out = np.full(len(df), np.nan)
+    out[use] = lfc[use] / stat[use]
+    return np.where(out > 0, out, np.nan)
+
+
+#: how the random-effects interval is named in the table, the dialog and the forest plot
+CI_NAMES = {"wald": "normal CI", "hksj": "Hartung–Knapp CI",
+            "hksj_mod": "modified Hartung–Knapp CI"}
+WEIGHTS = ("equal", "sample_size")
+
+
+@dataclass(frozen=True)
+class MetaOptions:
+    """Statistical choices; the defaults are the methods used since v1.6."""
+    tau2_method: str = "DL"                       # utils.meta_stats.TAU2_METHODS
+    ci_method: str = "wald"                       # utils.meta_stats.CI_METHODS
+    stouffer_weights: str = "equal"               # WEIGHTS
+    prediction_interval: bool = False
+
+    def __post_init__(self):
+        for value, allowed in ((self.tau2_method, TAU2_METHODS), (self.ci_method, CI_METHODS),
+                               (self.stouffer_weights, WEIGHTS)):
+            if value not in allowed:
+                raise ValueError(f"{value!r}: choose one of {', '.join(allowed)}")
+
+
+def effective_sample_size(counts: Optional[Sequence[int]]) -> Optional[float]:
+    """4 / (1/case + 1/control): the size of the balanced study with the same power
+    (= case + control when the groups are equal). None when a count is missing."""
+    if not counts or len(counts) != 2 or min(counts) < 1:
+        return None
+    return 4.0 / (1.0 / counts[0] + 1.0 / counts[1])
+
+
 class MetaAnalysisService:
     def __init__(self, logger: Optional[logging.Logger] = None, ortholog_mapper=None):
         self.logger = logger or logging.getLogger(__name__)
@@ -96,7 +147,8 @@ class MetaAnalysisService:
         Meta statistics combine every dataset in which the gene was tested, not
         only those where it passed the filter, so the full table is used. Raw p
         is preferred (Fisher/Stouffer assume per-study raw p); padj is the
-        fallback. SE feeds random-effects; NaN excludes that study. Both symbol
+        fallback. SE feeds random-effects; NaN excludes that study; a table without
+        an SE column gives it as log2fc / stat (:func:`implied_se`). Both symbol
         and gene_id are registered as keys (first occurrence wins).
         """
         if df is None or df.empty:
@@ -106,11 +158,12 @@ class MetaAnalysisService:
         if lfc_col is None or p_col is None:
             return {}
         se_col = next((c for c in _SE_COLS if c in df.columns), None)
+        implied = implied_se(df) if se_col is None else None
         lfc = pd.to_numeric(df[lfc_col], errors="coerce").to_numpy()
         pv = pd.to_numeric(df[p_col], errors="coerce").to_numpy()
         n = len(df)
         se = (pd.to_numeric(df[se_col], errors="coerce").to_numpy()
-              if se_col else np.full(n, np.nan))
+              if se_col else implied if implied is not None else np.full(n, np.nan))
         sym = df["symbol"].astype(str).to_numpy() if "symbol" in df.columns else np.full(n, "")
         gid = df["gene_id"].astype(str).to_numpy() if "gene_id" in df.columns else np.full(n, "")
         out = {}
@@ -199,8 +252,17 @@ class MetaAnalysisService:
                   adj_pvalue_max: float = 0.05, common_only: bool = False,
                   include_unique: bool = True, cross_species: bool = False,
                   meta_stats: bool = True,
-                  representatives: Optional[Sequence[str]] = None) -> MetaResult:
+                  representatives: Optional[Sequence[str]] = None,
+                  tau2_method: str = "DL", ci_method: str = "wald",
+                  stouffer_weights: str = "equal", prediction_interval: bool = False,
+                  sample_sizes: Optional[Dict[str, Sequence[int]]] = None) -> MetaResult:
         """Gene-level table across datasets.
+
+        ``tau2_method`` / ``ci_method`` / ``prediction_interval`` choose the
+        random-effects method, ``stouffer_weights="sample_size"`` weights each study
+        by √(effective sample size). ``sample_sizes`` ({dataset name: (case,
+        control)}) overrides the counts in the datasets' metadata. If a study has no
+        count, all get equal weight and a notice says so.
 
         ``meta_stats=True`` (meta-analysis, across experiments) adds the combined
         meta columns. ``False`` (Compare → Statistics) gives the plain merged
@@ -220,6 +282,7 @@ class MetaAnalysisService:
         lfcSE when the dataset has one.
         """
         self.logger.info(f"Statistics comparison: log2FC >= {log2fc_min}, padj <= {adj_pvalue_max}")
+        options = MetaOptions(tau2_method, ci_method, stouffer_weights, bool(prediction_interval))
         datasets = list(datasets)
         notices: List[Notice] = []
         meta_stats = bool(meta_stats)
@@ -227,6 +290,19 @@ class MetaAnalysisService:
         if shared:
             notices.append(shared)
         units = experiment_units(datasets, representatives) if meta_stats else []
+        combining = meta_stats and len(units) >= 2
+        weights, counts = (self._study_weights(datasets, units, options, sample_sizes, notices)
+                           if combining else (None, {}))
+        if combining:
+            implied = [d.name for d in datasets if d.name in {u.used for u in units}
+                       and not any(c in d.dataframe.columns for c in _SE_COLS)
+                       and implied_se(d.dataframe) is not None]
+            if implied:
+                notices.append(Notice(
+                    "information", "Standard Error From the Test Statistic",
+                    "These datasets have no standard error column, so it was calculated as "
+                    "log2FC / statistic for the random-effects result:\n"
+                    + "\n".join(f"  • {n}" for n in implied)))
         if cross_species:
             datasets, harm_notices = self.harmonize_cross_species(datasets)
             notices.extend(harm_notices)
@@ -329,7 +405,6 @@ class MetaAnalysisService:
         identifiers = [i for i in sorted(gene_mapping.keys(), key=str) if i in genes_to_show]
         # combining 2+ experiments: every dataset's own values for each listed gene
         # (not only where it passed). One experiment gives the plain Compare table.
-        combining = meta_stats and len(units) >= 2
         value_names = [ds.name for ds in datasets] if combining else list(dataset_dfs)
         full_rows = ({ds.name: self._full_rows(ds.dataframe) for ds in datasets}
                      if combining else {})
@@ -379,7 +454,13 @@ class MetaAnalysisService:
                     v = stats.get(gm["symbol"]) or stats.get(gm["gene_id"])
                     if v is not None:
                         L[i, j], P[i, j], S[i, j] = v
-            meta_cols = self._gene_meta_columns(P, L, S, used, len(units))
+            meta_cols, n_fallback = self._gene_meta_columns(
+                P, L, S, used, len(units), options, weights)
+            if n_fallback:
+                notices.append(Notice(
+                    "information", "REML Did Not Converge",
+                    f"For {n_fallback:,} of {len(stat_ids):,} genes the REML estimate did not "
+                    "converge; the DerSimonian–Laird estimate was used for them."))
             n_shown = len(identifiers)
             for col, values in meta_cols.items():
                 result_df[col] = list(values[:n_shown])
@@ -425,7 +506,8 @@ class MetaAnalysisService:
                      "hidden_significant": n_hidden,
                      "experiments": [u.as_dict() for u in units],
                      "n_experiments": len(units)},
-            recipe={"kind": "gene", "log2fc_min": log2fc_min, "adj_pvalue_max": adj_pvalue_max,
+            recipe={"kind": "gene", **dataclasses.asdict(options), "sample_sizes": counts,
+                    "log2fc_min": log2fc_min, "adj_pvalue_max": adj_pvalue_max,
                     "common_only": common_only, "include_unique": include_unique,
                     "cross_species": cross_species, "meta_stats": meta_stats,
                     "representatives": [u.used for u in units if len(u.members) > 1]},
@@ -482,7 +564,12 @@ class MetaAnalysisService:
                 cols[key] = found
         if not cols:
             return {}
-        records = pd.DataFrame({k: df[c].to_numpy() for k, c in cols.items()}).to_dict("records")
+        values = {k: df[c].to_numpy() for k, c in cols.items()}
+        if "lfcSE" not in cols:
+            implied = implied_se(df)
+            if implied is not None:
+                values["lfcSE"] = implied
+        records = pd.DataFrame(values).to_dict("records")
         out: Dict[str, Dict[str, Any]] = {}
         for (gid, sym), rec in zip(MetaAnalysisService._gene_keys(df), records):
             for key in (sym, gid):
@@ -492,8 +579,10 @@ class MetaAnalysisService:
 
     @staticmethod
     def _gene_meta_columns(P: np.ndarray, L: np.ndarray, S: np.ndarray,
-                           used: Sequence[str], n_units: int) -> Dict[str, Any]:
-        """Meta columns for genes × representative comparisons.
+                           used: Sequence[str], n_units: int, options: "MetaOptions",
+                           weights: Optional[Sequence[float]] = None) -> Tuple[Dict[str, Any], int]:
+        """Meta columns for genes × representative comparisons, and the number of
+        genes whose REML estimate did not converge.
 
         One experiment only → no combined p (descriptive direction / found-in only).
         Columns where no gene has a value are omitted (as before P4).
@@ -501,8 +590,8 @@ class MetaAnalysisService:
         n = P.shape[0]
         cols: Dict[str, Any] = {}
         if n_units < 2:
-            return cols
-        comb = combine_pvalues_matrix(P, L)
+            return cols, 0
+        comb = combine_pvalues_matrix(P, L, weights)
         ok = comb["ok"]
         if ok.any():
             cols["meta_pvalue_fisher"] = comb["fisher"]
@@ -515,7 +604,7 @@ class MetaAnalysisService:
             cols["meta_found_in"] = np.array(
                 [f"{k}/{n_units}" if o else None for k, o in zip(comb["k"], ok)], dtype=object)
             cols["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)
-        re = random_effects_matrix(L, S)
+        re = random_effects_matrix(L, S, options.tau2_method, options.ci_method)
         if re["ok"].any():
             cols["meta_effect_log2fc"] = re["effect"]
             cols["meta_effect_se"] = re["se"]
@@ -524,13 +613,43 @@ class MetaAnalysisService:
             cols["meta_pvalue_re"] = re["p"]
             cols["meta_fdr_re"] = benjamini_hochberg(re["p"])
             cols["meta_i2"] = re["i2"]
+            if options.prediction_interval and np.isfinite(re["pi_low"]).any():
+                cols["meta_pi_low"], cols["meta_pi_high"] = re["pi_low"], re["pi_high"]
             if n_units >= 3:
-                delta, best = leave_one_out_matrix(L, S)
+                delta, best = leave_one_out_matrix(L, S, options.tau2_method)
                 if np.isfinite(delta).any():
                     cols["meta_loo_max_delta"] = delta
                     cols["meta_loo_dataset"] = np.array(
                         [used[b] if b >= 0 else None for b in best], dtype=object)
-        return {k: (v if len(v) == n else v) for k, v in cols.items()}
+        method = _method_text(options, weights is not None)
+        if method and cols:
+            cols["meta_method"] = np.array([method] * n, dtype=object)
+        return cols, int(re["fallback"].sum())
+
+    @staticmethod
+    def _study_weights(datasets, units, options: "MetaOptions", sample_sizes, notices):
+        """(√effective n per unit or None, {name: [case, control]} used)."""
+        if options.stouffer_weights != "sample_size":
+            return None, {}
+        by_name = {d.name: d for d in datasets}
+        counts: Dict[str, List[int]] = {}
+        for u in units:
+            given = (sample_sizes or {}).get(u.used)
+            if given is None:
+                md = by_name[u.used].metadata or {}
+                given = (md.get("n_case") or 0, md.get("n_control") or 0)
+            counts[u.used] = [int(x) for x in given]
+        sizes = [effective_sample_size(counts[u.used]) for u in units]
+        missing = [u.used for u, n in zip(units, sizes) if n is None]
+        if missing:
+            notices.append(Notice(
+                "warning", "Sample Sizes Missing",
+                "Weighting by sample size needs the number of case and control samples of "
+                "every study. All studies were given the same weight, because these have none:\n"
+                + "\n".join(f"  • {n}" for n in missing)
+                + "\n\nEnter them in the Meta-analysis dialog, or in Edit Metadata."))
+            return None, counts
+        return [float(np.sqrt(n)) for n in sizes], counts
 
     # --------------------------------------------------------------- term level
 
@@ -552,7 +671,9 @@ class MetaAnalysisService:
                   term_ids: Optional[Sequence[str]],
                   meta_stats: bool = True,
                   representatives: Optional[Sequence[str]] = None,
-                  include_truncated: bool = False) -> MetaResult:
+                  include_truncated: bool = False,
+                  stouffer_weights: str = "equal",
+                  sample_sizes: Optional[Dict[str, Sequence[int]]] = None) -> MetaResult:
         """GO/KEGG term table across datasets (union).
 
         ``meta_stats`` / ``representatives`` work as in :meth:`gene_meta`.
@@ -565,7 +686,10 @@ class MetaAnalysisService:
         rows (pipeline ``UP_BP`` …, in-app ``UP`` …) gives one row per term and
         gene set, and only the same gene set is combined across datasets. A
         dataset without gene sets counts as TOTAL (one list of every DEG).
+
+        ``stouffer_weights`` / ``sample_sizes`` work as in :meth:`gene_meta`.
         """
+        options = MetaOptions(stouffer_weights=stouffer_weights)
         datasets = list(datasets)
         non_go = [d.name for d in datasets if d.dataset_type != DatasetType.GO_ANALYSIS]
         if non_go:
@@ -689,7 +813,9 @@ class MetaAnalysisService:
         result_df = pd.DataFrame(rows)
 
         n_tested = n_hidden = 0
+        counts: Dict[str, List[int]] = {}
         if meta_stats and len(units) >= 2:
+            weights, counts = self._study_weights(datasets, units, options, sample_sizes, notices)
             # every term of the combined lists (the listed ones first): an FDR over
             # the listed terms only would be too small
             shown = set(term_meta)
@@ -711,7 +837,7 @@ class MetaAnalysisService:
                     L[i, j] = (float(np.log2(fe_num))
                                if (fe_num is not None and np.isfinite(fe_num) and fe_num > 0)
                                else np.nan)
-            comb = combine_pvalues_matrix(P, L)
+            comb = combine_pvalues_matrix(P, L, weights)
             ok = comb["ok"]
             n = len(term_meta)
             if ok.any():
@@ -726,6 +852,8 @@ class MetaAnalysisService:
                 result_df["meta_found_in"] = [f"{k}/{len(units)}" if o else None
                                               for k, o in zip(comb["k"][:n], ok[:n])]
                 result_df["meta_n_experiments"] = np.where(ok, comb["k"], np.nan)[:n]
+                if weights is not None:
+                    result_df["meta_method"] = _method_text(options, True)
                 n_tested = int(ok.sum())
                 n_hidden = int((fdr_stouffer[n:] <= HIDDEN_FDR).sum())
         if meta_stats:
@@ -757,8 +885,19 @@ class MetaAnalysisService:
                      "n_experiments": len(units)},
             recipe={"kind": "term", "term_ids": list(requested_ids), "meta_stats": meta_stats,
                     "representatives": [u.used for u in units if len(u.members) > 1],
-                    "include_truncated": bool(include_truncated)},
+                    "include_truncated": bool(include_truncated),
+                    "stouffer_weights": options.stouffer_weights, "sample_sizes": counts},
         )
+
+
+def _method_text(options: "MetaOptions", weighted: bool) -> str:
+    """What differs from the default methods, for the table's meta_method column."""
+    parts = []
+    if options.tau2_method != "DL" or options.ci_method != "wald":
+        parts.append(f"{options.tau2_method} random effects, {CI_NAMES[options.ci_method]}")
+    if weighted:
+        parts.append("Stouffer weighted by sample size")
+    return "; ".join(parts)
 
 
 _GENE_SET_ORDER = {"UP": 0, "DOWN": 1, "TOTAL": 2}
@@ -794,11 +933,12 @@ GENE_META_COLUMNS = [
     "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer", "meta_fdr_stouffer",
     "meta_log2fc_mean", "meta_direction", "meta_found_in", "meta_n_experiments",
     "meta_effect_log2fc", "meta_effect_se", "meta_ci_low", "meta_ci_high",
-    "meta_pvalue_re", "meta_fdr_re", "meta_i2", "meta_loo_max_delta", "meta_loo_dataset",
+    "meta_pvalue_re", "meta_fdr_re", "meta_i2", "meta_pi_low", "meta_pi_high",
+    "meta_loo_max_delta", "meta_loo_dataset", "meta_method",
 ]
 TERM_META_COLUMNS = [
     "meta_pvalue_fisher", "meta_fdr_fisher", "meta_pvalue_stouffer", "meta_fdr_stouffer",
-    "meta_log2fe_mean", "meta_direction", "meta_found_in", "meta_n_experiments",
+    "meta_log2fe_mean", "meta_direction", "meta_found_in", "meta_n_experiments", "meta_method",
 ]
 # P4 additions (pre-P4 columns keep their values; see test/meta_fixtures.check_golden)
 P4_META_COLUMNS = {"meta_fdr_stouffer", "meta_n_experiments", "meta_fdr_re",

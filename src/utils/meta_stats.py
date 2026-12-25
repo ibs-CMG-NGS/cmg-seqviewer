@@ -145,8 +145,17 @@ def combine_pvalues(pvals: Sequence[float],
 # matrices at once (rows = genes/terms, columns = studies, NaN = not tested).
 # The scalar versions stay as the readable reference; tests pin both to equal.
 
-def combine_pvalues_matrix(P: np.ndarray, L: np.ndarray) -> Dict[str, np.ndarray]:
+#: random-effects options: between-study variance and confidence interval
+TAU2_METHODS = ("DL", "REML")
+CI_METHODS = ("wald", "hksj", "hksj_mod")
+
+
+def combine_pvalues_matrix(P: np.ndarray, L: np.ndarray,
+                           weights: Optional[Sequence[float]] = None) -> Dict[str, np.ndarray]:
     """Row-wise Fisher / directional Stouffer. Rows with < 2 usable studies → NaN.
+
+    ``weights``: one Stouffer weight per study (e.g. √n), Σ w·z / √Σ w² over the
+    studies that measured the gene; None = equal weights. Fisher has no weights.
 
     Returns arrays: fisher, stouffer, z, lfc_mean, concordant (bool), k (int).
     """
@@ -162,7 +171,14 @@ def combine_pvalues_matrix(P: np.ndarray, L: np.ndarray) -> Dict[str, np.ndarray
     chi2 = -2.0 * np.sum(np.where(mask, np.log(p), 0.0), axis=1)
     fisher = st.chi2.sf(chi2, df=2 * kk)
     z_i = np.where(mask, st.norm.isf(p / 2.0) * np.sign(l), 0.0)
-    z = np.sum(z_i, axis=1) / np.sqrt(kk)
+    if weights is None:
+        z = np.sum(z_i, axis=1) / np.sqrt(kk)
+    else:
+        w = np.asarray(weights, dtype=float)
+        if w.shape != (P.shape[1],) or not (np.isfinite(w) & (w > 0)).all():
+            raise ValueError("weights: one positive number per study")
+        norm = np.sqrt((mask * w ** 2).sum(axis=1))
+        z = (z_i * w).sum(axis=1) / np.where(norm > 0, norm, 1.0)
     stouffer = 2.0 * st.norm.sf(np.abs(z))
     lfc_mean = np.sum(l, axis=1) / np.where(k > 0, k, 1)
 
@@ -183,11 +199,56 @@ def combine_pvalues_matrix(P: np.ndarray, L: np.ndarray) -> Dict[str, np.ndarray
     }
 
 
-def random_effects_matrix(Y: np.ndarray, S: np.ndarray) -> Dict[str, np.ndarray]:
-    """Row-wise DerSimonian-Laird. Rows with < 2 usable studies → NaN.
+def _reml_tau2(y: np.ndarray, v: np.ndarray, mask: np.ndarray, start: np.ndarray,
+               max_iter: int = 200, tol: float = 1e-10):
+    """Row-wise REML estimate of τ² by Fisher scoring (as metafor's ``rma``).
 
-    Returns arrays: effect, se, ci_low, ci_high, p, i2, tau2, k.
+    ``v`` is inf where not measured. Returns ``(tau2, converged)``.
     """
+    # scale each row by its median variance, so the tolerance means the same for all
+    scale = np.nanmedian(np.where(mask, v, np.nan), axis=1)
+    y = y / np.sqrt(scale)[:, None]
+    v = v / scale[:, None]
+    t = np.maximum(start / scale, 0.0)
+    done = np.zeros(len(t), dtype=bool)
+    step_size = np.ones(len(t))
+    previous = np.zeros(len(t))
+    for _ in range(max_iter):
+        i = np.flatnonzero(~done)
+        if not i.size:
+            break
+        w = np.where(mask[i], 1.0 / (v[i] + t[i, None]), 0.0)
+        s1, s2, s3 = w.sum(axis=1), (w ** 2).sum(axis=1), (w ** 3).sum(axis=1)
+        mu = (w * y[i]).sum(axis=1) / s1
+        score = (w ** 2 * (y[i] - mu[:, None]) ** 2).sum(axis=1) - (s1 - s2 / s1)
+        info = s2 - 2.0 * s3 / s1 + (s2 / s1) ** 2
+        step = score / info
+        # a step that turns back is an overshoot: shorten the steps of that row
+        step_size[i] = np.where(step * previous[i] < 0, step_size[i] * 0.5, step_size[i])
+        new = np.maximum(t[i] + step_size[i] * step, 0.0)
+        done[i] = np.abs(new - t[i]) <= tol * (1.0 + t[i])
+        previous[i] = step
+        t[i] = new
+    return t * scale, done
+
+
+def random_effects_matrix(Y: np.ndarray, S: np.ndarray, method: str = "DL",
+                          ci: str = "wald") -> Dict[str, np.ndarray]:
+    """Row-wise random-effects meta-analysis. Rows with < 2 usable studies → NaN.
+
+    ``method``: τ² by DerSimonian-Laird ("DL") or "REML" (a row that does not
+    converge falls back to DL; ``fallback`` marks it).
+    ``ci``: "wald" (normal), "hksj" (Hartung-Knapp-Sidik-Jonkman: t with k-1
+    degrees of freedom and a variance scaled by the observed spread) or
+    "hksj_mod" (the same, never narrower than the unscaled variance allows).
+
+    Returns arrays: effect, se, ci_low, ci_high, p, i2, tau2, k, ok, fallback,
+    pi_low, pi_high (95% prediction interval, t with k-2 df; NaN for k < 3).
+    """
+    if method not in TAU2_METHODS:
+        raise ValueError(f"method must be one of {TAU2_METHODS}, got {method!r}")
+    if ci not in CI_METHODS:
+        raise ValueError(f"ci must be one of {CI_METHODS}, got {ci!r}")
     Y = np.asarray(Y, dtype=float)
     S = np.asarray(S, dtype=float)
     mask = np.isfinite(Y) & np.isfinite(S) & (S > 0)
@@ -203,22 +264,39 @@ def random_effects_matrix(Y: np.ndarray, S: np.ndarray) -> Dict[str, np.ndarray]
         c = sw - (w ** 2).sum(axis=1) / sw
         tau2 = np.where(c > 0, np.maximum(0.0, (Q - (k - 1)) / c), 0.0)
         i2 = np.where(Q > 0, np.maximum(0.0, (Q - (k - 1)) / Q) * 100.0, 0.0)
+        fallback = np.zeros(len(k), dtype=bool)
+        if method == "REML" and ok.any():
+            reml, converged = _reml_tau2(y[ok], v[ok], mask[ok], tau2[ok])
+            converged &= np.isfinite(reml)
+            tau2[ok] = np.where(converged, reml, tau2[ok])
+            fallback[ok] = ~converged
         w_re = np.where(mask, 1.0 / (v + tau2[:, None]), 0.0)
         sw_re = w_re.sum(axis=1)
         effect = (w_re * y).sum(axis=1) / sw_re
         se = np.sqrt(1.0 / sw_re)
+        pi_half = np.where(k >= 3, st.t.ppf(0.975, np.maximum(k - 2, 1))
+                           * np.sqrt(tau2 + se ** 2), np.nan)
+        if ci != "wald":
+            q = (w_re * (y - effect[:, None]) ** 2).sum(axis=1) / np.maximum(k - 1, 1)
+            se = se * np.sqrt(np.maximum(q, 1.0) if ci == "hksj_mod" else q)
         z = np.where(se > 0, effect / se, 0.0)
-    p = 2.0 * st.norm.sf(np.abs(z))
+    if ci == "wald":
+        p, half = 2.0 * st.norm.sf(np.abs(z)), 1.96 * se
+    else:
+        df = np.maximum(k - 1, 1)
+        p, half = 2.0 * st.t.sf(np.abs(z), df), st.t.ppf(0.975, df) * se
     nan = np.full(Y.shape[0], np.nan)
     pick = lambda a: np.where(ok, a, nan)   # noqa: E731
     return {
         "effect": pick(effect), "se": pick(se),
-        "ci_low": pick(effect - 1.96 * se), "ci_high": pick(effect + 1.96 * se),
+        "ci_low": pick(effect - half), "ci_high": pick(effect + half),
         "p": pick(p), "i2": pick(i2), "tau2": pick(tau2), "k": k, "ok": ok,
+        "pi_low": pick(effect - pi_half), "pi_high": pick(effect + pi_half),
+        "fallback": fallback,
     }
 
 
-def leave_one_out_matrix(Y: np.ndarray, S: np.ndarray):
+def leave_one_out_matrix(Y: np.ndarray, S: np.ndarray, method: str = "DL"):
     """Largest change of the random-effects estimate when one study is dropped.
 
     Returns ``(max_abs_delta, column_index)`` per row; NaN / -1 where fewer than
@@ -226,7 +304,7 @@ def leave_one_out_matrix(Y: np.ndarray, S: np.ndarray):
     """
     Y = np.asarray(Y, dtype=float)
     S = np.asarray(S, dtype=float)
-    full = random_effects_matrix(Y, S)["effect"]
+    full = random_effects_matrix(Y, S, method)["effect"]
     n_rows, n_cols = Y.shape
     deltas = np.full((n_rows, n_cols), np.nan)
     mask = np.isfinite(Y) & np.isfinite(S) & (S > 0)
@@ -234,7 +312,7 @@ def leave_one_out_matrix(Y: np.ndarray, S: np.ndarray):
     for j in range(n_cols):
         Yj = Y.copy()
         Yj[:, j] = np.nan
-        eff = random_effects_matrix(Yj, S)["effect"]
+        eff = random_effects_matrix(Yj, S, method)["effect"]
         deltas[:, j] = np.where(mask[:, j] & (k >= 3), np.abs(eff - full), np.nan)
     has = np.isfinite(deltas).any(axis=1)
     best = np.where(has, np.nanargmax(np.where(np.isfinite(deltas), deltas, -np.inf), axis=1), -1)

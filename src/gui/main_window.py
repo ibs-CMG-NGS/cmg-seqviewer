@@ -2065,6 +2065,9 @@ class MainWindow(QMainWindow):
                                 "At least 2 loaded datasets are required.")
             return
         level = params.get('level', 'genes')
+        # projects saved before these options existed have none: the defaults apply
+        weighting = {'stouffer_weights': params.get('stouffer_weights', 'equal'),
+                     'sample_sizes': params.get('sample_sizes') or None}
         service = MetaAnalysisService(logger=self.logger)
         try:
             if level == 'terms':
@@ -2073,7 +2076,8 @@ class MainWindow(QMainWindow):
                 result = service.term_meta(
                     datasets, ids,
                     representatives=params.get('representatives') or None,
-                    include_truncated=bool(params.get('include_truncated', False)))
+                    include_truncated=bool(params.get('include_truncated', False)),
+                    **weighting)
             else:
                 result = service.gene_meta(
                     datasets,
@@ -2083,6 +2087,10 @@ class MainWindow(QMainWindow):
                     include_unique=bool(params.get('include_unique', True)),
                     cross_species=bool(params.get('cross_species', False)),
                     representatives=params.get('representatives') or None,
+                    tau2_method=params.get('tau2_method', 'DL'),
+                    ci_method=params.get('ci_method', 'wald'),
+                    prediction_interval=bool(params.get('prediction_interval', False)),
+                    **weighting,
                 )
         except MetaAnalysisError as e:
             self._show_meta_notice(e.level, e.title, e.text)

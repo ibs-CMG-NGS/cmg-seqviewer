@@ -28,14 +28,20 @@ from models.data_models import Dataset, DatasetType, META_RECIPE_KIND
 #: listed rows only) and the per-dataset columns show every dataset's own values
 #: 3: GO terms are matched within their gene set (UP / DOWN / TOTAL), one row
 #: per term and gene set (v2: the first row of each term ID, whatever its set)
-RECIPE_VERSION = 3
+#: 4: statistical options (random-effects method, Stouffer weights); a recipe without
+#: them is recomputed with the defaults, which are the methods it was made with. A
+#: missing standard error is taken from the test statistic
+RECIPE_VERSION = 4
+IMPLIED_SE_SINCE = 4
 FDR_OVER_ALL_SINCE = 2
 TERMS_BY_GENE_SET_SINCE = 3
 
 #: gene_meta / term_meta keyword arguments kept in ``recipe["params"]``
 GENE_PARAMS = ("log2fc_min", "adj_pvalue_max", "common_only", "include_unique",
-               "cross_species", "meta_stats")
-TERM_PARAMS = ("term_ids", "meta_stats", "include_truncated")
+               "cross_species", "meta_stats", "tau2_method", "ci_method",
+               "stouffer_weights", "prediction_interval", "sample_sizes")
+TERM_PARAMS = ("term_ids", "meta_stats", "include_truncated", "stouffer_weights",
+               "sample_sizes")
 
 #: ``fingerprint(dataset_id)`` → ``{"n_rows", "file_sha256"}`` or None
 #: (``DatabaseManager.input_fingerprint``)
@@ -251,7 +257,12 @@ def recompute(recipe: Dict[str, Any], load: Callable[[str], Optional[Dataset]],
         result = service.term_meta(datasets, params.get("term_ids") or [],
                                    meta_stats=params.get("meta_stats", True),
                                    representatives=reps,
-                                   include_truncated=params.get("include_truncated", False))
+                                   include_truncated=params.get("include_truncated", False),
+                                   stouffer_weights=params.get("stouffer_weights", "equal"),
+                                   sample_sizes=params.get("sample_sizes"))
+    if version < IMPLIED_SE_SINCE:
+        notes += [f"New since this result was saved: {n.text}" for n in result.notices
+                  if n.title == "Standard Error From the Test Statistic"]
     return result, notes
 
 
@@ -450,10 +461,17 @@ def describe_recipe(recipe: Dict[str, Any]) -> str:
         lines.append(f"padj ≤ {params.get('adj_pvalue_max')}, |log2FC| ≥ {params.get('log2fc_min')}"
                      + (", cross-species" if params.get("cross_species") else "")
                      + (", common genes only" if params.get("common_only") else ""))
+        if params.get("tau2_method", "DL") != "DL" or params.get("ci_method", "wald") != "wald":
+            from services.meta_analysis_service import CI_NAMES
+            lines.append(f"Random effects: {params.get('tau2_method', 'DL')}, "
+                         f"{CI_NAMES.get(params.get('ci_method', 'wald'))}")
     else:
         lines.append(f"{len(params.get('term_ids') or [])} term IDs"
                      + (", significant-only GO lists included"
                         if params.get("include_truncated") else ""))
+    if params.get("stouffer_weights", "equal") != "equal":
+        lines.append("Stouffer weighted by sample size (case/control): " + ", ".join(
+            f"{n} {c[0]}/{c[1]}" for n, c in (params.get("sample_sizes") or {}).items()))
     reps = recipe.get("representatives") or []
     if reps:
         lines.append("Representative comparisons: " + ", ".join(reps))

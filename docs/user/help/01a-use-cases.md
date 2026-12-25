@@ -223,8 +223,8 @@ experiment (Section 11.7).
 4. Tick **Cross-species harmonization (→ human orthologs)**. The mouse genes
  are mapped to their human orthologs, so mouse *Traf1* and human *TRAF1* become
  one row.
-5. Click **Run Meta-analysis**. The sheet **Meta-analysis: Genes (3 datasets)**
- opens.
+5. Leave **Statistics** at its defaults and click **Run Meta-analysis**. The sheet
+ **Meta-analysis: Genes (3 datasets)** opens.
 6. With the sheet active, select **Visualization → 🧩 Cross-Dataset Comparison
  → 🌋 Meta Volcano Plot (Meta-analysis sheet)**.
 
@@ -258,6 +258,12 @@ same direction in all studies; orange: significant but in different directions.*
  peritoneal study and slightly up in the human one. Its Stouffer FDR is 0.0002,
  but the pooled interval crosses 0 (random-effects FDR 0.96). STAT1, in
  contrast, goes up in all three studies.
+- Three studies are few for a random-effects result. The default interval ignores
+ that; **CI and p-value: Hartung–Knapp, modified** takes it into account. In the demo
+ the interval of STAT1 then widens from 1.9–5.3 to −0.2–7.4, and the number of genes
+ with random-effects FDR < 0.05 falls from 237 to 0. The 327 Stouffer genes stay the
+ same. So find genes with the Stouffer FDR, and use Hartung–Knapp for the interval of
+ a gene you report ([Section 11a](11a-meta-analysis-step-by-step.md) goes through it).
 - `meta_found_in` 2/3 means that one study did not measure the gene, or that
  the gene has no 1:1 human ortholog (637 of the 4000 genes here).
 

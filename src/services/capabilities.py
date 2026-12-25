@@ -263,10 +263,13 @@ def _meta(ctx: Context) -> Verdict:
     if len(de) < 2 and len(go) < 2:
         return _no("Load at least 2 DE results (genes) or 2 GO/KEGG results (terms).")
     if len(de) >= 2:
-        without_se = [d for d in de if not any(c in _columns(d) for c in _SE_COLUMNS)]
+        from services.meta_analysis_service import implied_se
+        without_se = [d for d in de if not any(c in _columns(d) for c in _SE_COLUMNS)
+                      and implied_se(d.dataframe) is None]
         if without_se:
             return LIMITED, (
-                f"{len(without_se)} of {len(de)} DE results have no lfcSE column: "
+                f"{len(without_se)} of {len(de)} DE results have no lfcSE column "
+                "(and no t or Wald statistic to calculate it from): "
                 "random-effects estimates and the forest plot leave them out.",)
     return _ok()
 

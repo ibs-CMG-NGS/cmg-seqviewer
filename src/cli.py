@@ -336,8 +336,8 @@ def cmd_datasets_annotate(args: argparse.Namespace) -> int:
 
 def cmd_datasets_edit(args: argparse.Namespace) -> int:
     """Set metadata fields (the GUI's Edit Metadata / Bulk Edit); save only with --apply."""
-    from services.database_service import LIST_FIELDS, TEXT_FIELDS
-    values = {f: getattr(args, f) for f in TEXT_FIELDS + LIST_FIELDS
+    from services.database_service import COUNT_FIELDS, LIST_FIELDS, TEXT_FIELDS
+    values = {f: getattr(args, f) for f in TEXT_FIELDS + LIST_FIELDS + COUNT_FIELDS
               if getattr(args, f) is not None}
     rows = _database_service(args).edit(
         args.dataset_id, values, clear=[_EDIT_ALIASES.get(f, f) for f in args.clear or []],
@@ -364,7 +364,7 @@ def cmd_datasets_edit(args: argparse.Namespace) -> int:
 _EDIT_ALIASES = {"condition": "experiment_condition", "project": "project_name",
                  "cell-type": "cell_type", "contrast-case": "contrast_case",
                  "contrast-control": "contrast_control", "experiment-id": "experiment_id",
-                 "genome-build": "genome_build"}
+                 "genome-build": "genome_build", "n-case": "n_case", "n-control": "n_control"}
 
 
 _MOVE_LABELS = {"mapping": "mapping CSV", "renamed": "renamed in the collection",
@@ -724,6 +724,24 @@ def _meta_save_db(args: argparse.Namespace, result, datasets) -> None:
     print(f"saved to database: {args.save_db} (id {meta.dataset_id})", file=sys.stderr)
 
 
+def _meta_weighting(args, datasets) -> dict:
+    """--weight-by-n and --n NAME=CASE,CONTROL as keyword arguments of the service."""
+    sizes = {}
+    for raw in args.n or []:
+        name, sep, counts = raw.rpartition("=")
+        parts = counts.split(",")
+        if not sep or len(parts) != 2 or not all(p.strip().isdigit() for p in parts):
+            raise ValueError(f"--n {raw!r}: use NAME=CASE,CONTROL, e.g. --n study1=4,4")
+        matches = [d.name for d in datasets
+                   if name in (d.name, str((d.metadata or {}).get("dataset_id") or ""))]
+        if not matches:
+            raise ValueError(f"--n {raw!r}: no input is named {name!r} "
+                             f"({', '.join(d.name for d in datasets)})")
+        sizes[matches[0]] = [int(p) for p in parts]
+    weighted = args.weight_by_n or bool(sizes)
+    return {"stouffer_weights": "sample_size" if weighted else "equal", "sample_sizes": sizes}
+
+
 def cmd_meta_genes(args: argparse.Namespace) -> int:
     logger = logging.getLogger("cmg_cli.meta")
     from services.meta_analysis_service import MetaAnalysisService
@@ -732,7 +750,9 @@ def cmd_meta_genes(args: argparse.Namespace) -> int:
         datasets, log2fc_min=args.log2fc_min,
         adj_pvalue_max=args.adj_pvalue_max, common_only=args.common_only,
         include_unique=not args.no_unique, cross_species=args.cross_species,
-        representatives=args.representatives)
+        representatives=args.representatives, tau2_method=args.random_effects.upper(),
+        ci_method=args.ci.replace("-", "_"), prediction_interval=args.prediction_interval,
+        **_meta_weighting(args, datasets))
     _meta_save_db(args, result, datasets)
     return _meta_report(args, result, logger)
 
@@ -806,7 +826,7 @@ def cmd_meta_terms(args: argparse.Namespace) -> int:
                               max_terms=args.max_terms)
     result = MetaAnalysisService(logger).term_meta(
         datasets, ids, representatives=args.representatives,
-        include_truncated=args.include_truncated)
+        include_truncated=args.include_truncated, **_meta_weighting(args, datasets))
     _meta_save_db(args, result, datasets)
     return _meta_report(args, result, logger)
 
@@ -1464,6 +1484,8 @@ def build_parser() -> argparse.ArgumentParser:
             ("--project", "project_name", "프로젝트 (experiment ID는 바꾸지 않음)"),
             ("--experiment-id", "experiment_id", "실험 묶음 ID"),
             ("--genome-build", "genome_build", "참조 게놈 (예: mm10)"),
+            ("--n-case", "n_case", "case 표본 수 (meta 분석의 표본 수 가중)"),
+            ("--n-control", "n_control", "control 표본 수"),
             ("--notes", "notes", "메모"),
             ("--researcher", "researcher", "담당자, 쉼표로 구분"),
             ("--tags", "tags", "태그, 쉼표로 구분")):
@@ -1473,8 +1495,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ds_edit.add_argument("--clear", action="append", default=None, metavar="FIELD",
                            choices=["condition", "cell-type", "organism", "tissue", "timepoint",
                                     "contrast-case", "contrast-control", "project",
-                                    "experiment-id", "genome-build", "notes", "researcher",
-                                    "tags"],
+                                    "experiment-id", "genome-build", "n-case", "n-control",
+                                    "notes", "researcher", "tags"],
                            help="필드 비우기 (여러 번 지정 가능). 빈 값은 기존 값을 덮어쓰지 않음")
     p_ds_edit.add_argument("--apply", action="store_true", help="저장 (없으면 미리보기만)")
     p_ds_edit.add_argument("--json", action="store_true", help="JSON으로 출력")
@@ -1587,6 +1609,10 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--representative", action="append", default=None,
                        help="같은 experiment_id 데이터셋 중 결합에 쓸 비교 (이름/파일/--db-id, "
                             "반복 가능; 기본: 처음 입력한 것)")
+        p.add_argument("--weight-by-n", action="store_true",
+                       help="Stouffer를 표본 수로 가중 (표본 수는 database 메타정보 또는 --n)")
+        p.add_argument("--n", action="append", default=None, metavar="NAME=CASE,CONTROL",
+                       help="입력의 표본 수 (예: study1=4,4; 반복 가능, --weight-by-n 포함)")
         p.add_argument("--save-db", default=None, metavar="ALIAS",
                        help="결과를 recipe와 함께 database에 저장 (이 이름으로; "
                             "--db-id 입력만 나중에 meta recompute 가능)")
@@ -1604,6 +1630,13 @@ def build_parser() -> argparse.ArgumentParser:
                       help="일부 데이터셋에만 있는 유전자 제외")
     p_mg.add_argument("--cross-species", action="store_true",
                       help="비인간 데이터셋을 human ortholog로 통일")
+    p_mg.add_argument("--random-effects", choices=["dl", "reml"], default="dl",
+                      help="연구 간 분산(τ²) 추정: DerSimonian-Laird(기본) 또는 REML")
+    p_mg.add_argument("--ci", choices=["wald", "hksj", "hksj-mod"], default="wald",
+                      help="random-effects 신뢰구간·p: 정규분포(기본), Hartung-Knapp, "
+                           "수정 Hartung-Knapp (연구가 2~5개면 hksj-mod 권장)")
+    p_mg.add_argument("--prediction-interval", action="store_true",
+                      help="95%% 예측구간 열 추가 (연구 3개 이상)")
     p_mg.set_defaults(func=cmd_meta_genes)
 
     p_mt = msub.add_parser("terms", help="GO/KEGG term 수준 meta (GUI Analysis → Meta-analysis, GO/KEGG terms와 동일)")

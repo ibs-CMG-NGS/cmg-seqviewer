@@ -426,6 +426,7 @@ cmg-seqviewer-cli datasets edit <id> --clear timepoint --apply
 Fields: `--alias` (one dataset only), `--condition`, `--cell-type`,
 `--organism`, `--tissue`, `--timepoint`, `--contrast-case`,
 `--contrast-control`, `--project`, `--experiment-id`, `--genome-build`,
+`--n-case`, `--n-control` (number of samples),
 `--notes`, `--researcher`, `--tags`. Only the fields you give change, and an
 empty value never overwrites an existing one; use `--clear FIELD` to empty a
 field. `--researcher` and `--tags` take comma-separated values and replace the
@@ -578,6 +579,20 @@ count as one experiment; `--representative` (a dataset name, input file or
 `--db-id`, repeatable) picks which comparison represents it, default the first.
 `meta terms` leaves GO lists that keep only significant terms out of the
 combination unless `--include-truncated`.
+
+The statistical options are those of the dialog ([Section 11.7](11-dataset-comparison.md)):
+
+```bash
+# 3 studies: REML with a modified Hartung-Knapp interval, plus the prediction interval
+cmg-seqviewer-cli meta genes a.csv b.csv c.csv \
+    --random-effects reml --ci hksj-mod --prediction-interval --out meta.csv
+# weight Stouffer by sample size (counts from the database metadata, or --n)
+cmg-seqviewer-cli meta genes --db-id <id1> --db-id <id2> --weight-by-n
+cmg-seqviewer-cli meta genes a.csv b.csv --n a=20,20 --n b=3,3
+```
+
+`--random-effects` is `dl` (default) or `reml`; `--ci` is `wald` (default), `hksj` or
+`hksj-mod`. `--weight-by-n` and `--n NAME=CASE,CONTROL` also work with `meta terms`.
 
 Both commands print counts — the number of experiments, genes or terms with
 meta statistics, how many pass **Stouffer FDR** ≤ `--fdr-max` (direction-aware)

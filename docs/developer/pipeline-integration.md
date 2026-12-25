@@ -633,6 +633,7 @@ go_df$gene_symbols <- go_df$geneID  # "Tnf/Il6/Cxcl10" 형식
 | `source` | string | 선택 | `lab` 또는 `public` |
 | `accession` | string | 선택 | 공개 데이터 번호 (GEO series 등). Database Browser 검색에 걸림 |
 | `samples_case` / `samples_control` | string[] | 선택 | 비교 양쪽의 시료(라이브러리) ID |
+| `n_case` / `n_control` | integer | 선택 | 비교 양쪽의 표본 수. `samples_case`/`samples_control`을 적으면 그 길이를 쓰므로 생략 |
 | `subjects_case` / `subjects_control` | string[] | 선택 | 비교 양쪽의 개체(동물·기증자) ID |
 | `samples` / `subjects` | string[] | 선택 | Multi-Group·time-series·module 결과 전체의 시료 / 개체 ID |
 | `import_date` | string | 선택 | ISO 8601 |

@@ -503,6 +503,11 @@ class MCPToolService:
             return None
         return [self.registry.get(h).name for h in handles]
 
+    def _weighting(self, by_size: bool, sizes: Optional[dict[str, list[int]]]) -> dict:
+        """Stouffer weighting of the meta tools; ``sizes`` is keyed by handle."""
+        return {"stouffer_weights": "sample_size" if by_size or sizes else "equal",
+                "sample_sizes": {self.registry.get(h).name: c for h, c in (sizes or {}).items()}}
+
     def _meta_response(self, tool: str, handles: list[str], result, fdr_max: float,
                        top_n: int, include_names: bool, include_table: bool,
                        table_limit: int) -> dict:
@@ -537,6 +542,11 @@ class MCPToolService:
         include_table: bool = False,
         table_limit: int = 50,
         representatives: Optional[list[str]] = None,
+        random_effects: str = "DL",
+        ci: str = "wald",
+        prediction_interval: bool = False,
+        sample_sizes: Optional[dict[str, list[int]]] = None,
+        weight_by_sample_size: bool = False,
     ) -> dict:
         """Gene-level meta-analysis across >=2 DE handles (same as GUI Analysis >
         Meta-analysis, Genes). Every gene the datasets measured is combined with
@@ -545,6 +555,9 @@ class MCPToolService:
         genes are listed (a gene passing in any dataset). Handles sharing a
         recorded experiment_id count as one experiment: the one listed in
         representatives (handles) is used, else the first.
+        random_effects: DL or REML; ci: wald, hksj or hksj_mod (Hartung-Knapp: better
+        with 2-5 studies). weight_by_sample_size weights Stouffer by the case/control
+        counts in the metadata, or by sample_sizes {handle: [case, control]}.
         """
         datasets = self._meta_inputs(handles, include_genes, include_table)
         try:
@@ -556,7 +569,12 @@ class MCPToolService:
                 include_unique=include_unique,
                 cross_species=cross_species,
                 representatives=self._handle_names(representatives),
+                tau2_method=random_effects, ci_method=ci,
+                prediction_interval=prediction_interval,
+                **self._weighting(weight_by_sample_size, sample_sizes),
             )
+        except ValueError as exc:
+            raise ToolError("BAD_OPTION", str(exc)) from None
         except MetaAnalysisError as exc:
             raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
         return self._meta_response(
@@ -667,12 +685,15 @@ class MCPToolService:
         table_limit: int = 50,
         representatives: Optional[list[str]] = None,
         include_truncated: bool = False,
+        sample_sizes: Optional[dict[str, list[int]]] = None,
+        weight_by_sample_size: bool = False,
     ) -> dict:
         """Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI
         Analysis > Meta-analysis, GO/KEGG terms). Without term_ids, uses every term with
         FDR <= term_fdr_max in at least one dataset (up to max_terms). GO lists
         holding only significant terms are left out of the combination unless
-        include_truncated; representatives works as in meta_genes.
+        include_truncated; representatives, sample_sizes and weight_by_sample_size work
+        as in meta_genes.
         """
         datasets = self._meta_inputs(handles, include_terms, include_table)
         ids = list(term_ids or []) or select_term_ids(
@@ -681,7 +702,8 @@ class MCPToolService:
         try:
             result = self.meta.term_meta(
                 datasets, ids, representatives=self._handle_names(representatives),
-                include_truncated=include_truncated)
+                include_truncated=include_truncated,
+                **self._weighting(weight_by_sample_size, sample_sizes))
         except MetaAnalysisError as exc:
             raise ToolError("META_ANALYSIS", f"{exc.title}: {exc.text}") from None
         if not term_ids:
@@ -1243,7 +1265,7 @@ TOOL_DESCRIPTIONS = {
     "summarize_dataset": "Return a JSON-safe summary for a handle.",
     "filter_dataset": "Apply a filter and return a new child handle (counts only).",
     "compare_datasets": "Compare >=2 DE handles; counts by default, gene lists opt-in. Returns result_handle for the comparison table.",
-    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Handles sharing a recorded experiment_id count as one experiment (representatives picks which); a name-based guess of a shared control only warns. Significance = Stouffer FDR (directional). Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
+    "meta_genes": "Gene-level meta-analysis across >=2 DE handles (Fisher/Stouffer/random-effects, same as GUI Analysis > Meta-analysis). Counts by default; gene names need aggregate, table rows need preview. Handles sharing a recorded experiment_id count as one experiment (representatives picks which); a name-based guess of a shared control only warns. Significance = Stouffer FDR (directional). Options: random_effects DL|REML, ci wald|hksj|hksj_mod, weight_by_sample_size. Returns result_handle (plot meta_volcano, export_table, run_enrichment_meta).",
     "link_results": "Line up results on one gene axis (same as GUI Analysis > Link Results): meta_genes result_handle, Multi-Group (LRT / time-series padj, co-expression module) and DE handles. Columns label.field (meta.fdr = Stouffer FDR, meta.dir, meta.effect, meta.concordant, meta.k; within padj or pvalue/r2, module, found; de log2fc/padj/dir); where picks genes, e.g. 'meta.dir == \"down\" and meta.fdr < 0.05 and mod.module == \"3\"'. Genes match by gene_id when shared, else symbol; species are mapped to human orthologs when mixed. Counts by default; gene names need aggregate, rows need preview. Returns result_handle.",
     "meta_terms": "Term-level meta-analysis across >=2 GO/KEGG result handles (same as GUI Analysis > Meta-analysis, GO/KEGG terms). term_ids optional: defaults to terms with FDR <= term_fdr_max in any dataset. Counts by default; term names need aggregate, table rows need preview. Returns result_handle.",
     "run_enrichment": "Run GO/KEGG ORA on a DE handle; network + aggregate/preview policy. Returns result_handle (plot go_dot/go_bar, export_table).",

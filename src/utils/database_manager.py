@@ -1505,6 +1505,8 @@ class DatabaseManager:
                 'experiment_id': metadata.experiment_id,
                 'contrast_case': metadata.contrast_case,
                 'contrast_control': metadata.contrast_control,
+                'n_case': metadata.sample_counts()[0],
+                'n_control': metadata.sample_counts()[1],
                 'original_filename': metadata.original_filename,
             })
             if metadata.analysis_recipe:
