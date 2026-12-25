@@ -37,6 +37,7 @@ _REGISTRY = {
     'go_cluster_dot':         ('go_cluster_dot',       'render_go_cluster_dot',       'fig', False),
     'meta_volcano':           ('meta_volcano',         'render_meta_volcano',         'ax',  False),
     'meta_forest':            ('meta_forest',          'render_meta_forest',          'ax',  False),
+    'da_deg_association':     ('da_deg_association',   'render_da_deg_association',   'ax',  False),
     'count_summary':          ('count_summary',        'render_count_summary',        'ax',  False),
     'annotation_comparison':  ('annotation_comparison', 'render_annotation_comparison', 'ax', False),
     'venn':                   ('venn',                 'render_venn',                 'ax',  False),

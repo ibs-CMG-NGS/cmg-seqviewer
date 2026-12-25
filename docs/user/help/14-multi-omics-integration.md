@@ -166,6 +166,64 @@ When a Multi-Omics integrated tab is active, the following are available
 
  - Sized proportionally to the number of nearby ATAC peaks (`peak_count`)
 
+The submenu also has **⚖ DA–DEG Association**, described next.
+
+### Is the overlap more than chance? (DA–DEG Association)
+
+**New to this?** [14a. DA–DEG Association Step by Step](14a-da-deg-association-step-by-step.md)
+explains the terms and goes through an example.
+
+The categories count genes, but some DEGs have a changed peak nearby by chance
+alone. **Visualization → 🔗 RNA-ATAC Integration → ⚖ DA–DEG Association** tests
+whether genes with a differentially accessible (DA) peak are DEGs more often
+than other genes. It uses the cutoffs and the linking method of the open sheet,
+and needs the DE and ATAC-seq results the sheet was made from to be loaded.
+
+![DA–DEG Association](assets/14-da-deg-association@2x.png)
+*Demo data. 64% of the DEGs have a DA peak, against 11% of the other genes.*
+
+**What is compared.** The background is every gene that was tested in the RNA-seq
+result and has at least one tested peak. Rows without an adjusted p-value are left
+out. A gene counts as "with a DA peak" if any of its peaks passes the ATAC cutoffs.
+This differs from the concordance categories, which use the mean log2FC of all
+peaks of a gene, so the two counts are not the same.
+
+**How to read the plot**
+
+- An **odds ratio** of 1 means no association. Above 1, genes with a DA peak are
+ DEGs more often. The line is the 95% confidence interval.
+- The **filled point** is adjusted for the number of peaks per gene. Genes with many
+ peaks are more likely to have a DA peak by chance. Use this value. If only the
+ hollow (unadjusted) point is above 1, the number of peaks explains the overlap.
+- **Opened peak – UP gene** and **Closed peak – DOWN gene** test the two expected
+ directions separately.
+- **By distance of the peak to the TSS** repeats the test with only the peaks in
+ each distance range. It shows how far from the TSS the association reaches.
+ FDR is corrected over the ranges.
+- **Same direction** is the share of genes significant in both whose chromatin and
+ expression change the same way. The left panel gives the share expected by chance.
+
+**Check the notes on the left.** They tell you when the numbers need care:
+
+- The table has only significant peaks or genes. There is no background then, so
+ load the table with all tested rows.
+- Few significant genes. The confidence intervals are wide.
+- The directions are opposite more often than chance. Check that both comparisons
+ are the same way round (case vs control) and that no sample labels are swapped.
+ If they are right, this is not an error. In a time course, expression can already be
+ returning while the chromatin is still changing. ATAC-seq normalization can also
+ shift the log2FC of weakly accessible promoters.
+
+An association does not show that a peak regulates the gene: each peak is linked
+to its nearest gene, which is not always its target. Neighbouring genes also tend to
+change together, so very small p-values look stronger than they are. Compare the
+odds ratios rather than the p-values.
+
+**Export Data** saves the numbers (Excel with one sheet per test, or CSV).
+*Methods: two-sided Fisher's exact test; Cochran–Mantel–Haenszel test over groups of
+genes with similar peak counts for the adjusted values; Benjamini–Hochberg over the
+distance ranges.*
+
 ## 14.9 Export
 
 Use **File → Export Multi-Omics Results…** to save a multi-sheet Excel file:

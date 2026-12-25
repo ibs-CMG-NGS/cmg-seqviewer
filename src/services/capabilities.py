@@ -291,6 +291,20 @@ def _integrate(ctx: Context) -> Verdict:
     return (LIMITED, tuple(reasons)) if reasons else _ok()
 
 
+def _association(ctx: Context) -> Verdict:
+    state, reasons = _tab_is(DatasetType.MULTI_OMICS)(ctx)
+    if state == UNAVAILABLE:
+        return state, reasons
+    from services.da_deg_association import integration_sources
+    sources = integration_sources(ctx.current, ctx.loaded)
+    if sources is None:
+        return _no("The DE and ATAC-seq results this sheet was made from are not loaded. "
+                   "Load them and run Integrate RNA + ATAC again.")
+    if not _has_values(sources[1], "distance_to_tss"):
+        return LIMITED, ("No distance_to_tss column: no association by distance.",)
+    return _ok()
+
+
 def _two_atac(ctx: Context) -> Verdict:
     if len(_of_type(ctx, DatasetType.ATAC_SEQ)) >= 2:
         return _ok()
@@ -420,6 +434,10 @@ ANALYSES: Tuple[_Spec, ...] = (
     _Spec("integrated_volcano", "Integrated Volcano Plot",
           f"{_V} → RNA-ATAC Integration → Integrated Volcano Plot", "tab",
           "an RNA + ATAC integration sheet", _tab_is(DatasetType.MULTI_OMICS)),
+    _Spec("da_deg_association", "DA–DEG Association",
+          f"{_V} → RNA-ATAC Integration → DA–DEG Association", "tab",
+          "an RNA + ATAC integration sheet, with its DE and ATAC-seq results loaded "
+          "(all tested genes and peaks, not only significant ones)", _association),
 )
 
 SPECS: Dict[str, _Spec] = {s.key: s for s in ANALYSES}

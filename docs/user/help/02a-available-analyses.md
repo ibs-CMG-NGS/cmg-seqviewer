@@ -60,6 +60,7 @@ have loaded.
 | Concordance Heatmap | Visualization → RNA-ATAC Integration → Concordance Heatmap | an RNA + ATAC integration sheet | the open tab |
 | Concordance Bar Chart | Visualization → RNA-ATAC Integration → Concordance Bar Chart | an RNA + ATAC integration sheet | the open tab |
 | Integrated Volcano Plot | Visualization → RNA-ATAC Integration → Integrated Volcano Plot | an RNA + ATAC integration sheet | the open tab |
+| DA–DEG Association | Visualization → RNA-ATAC Integration → DA–DEG Association | an RNA + ATAC integration sheet, with its DE and ATAC-seq results loaded (all tested genes and peaks, not only significant ones) | the open tab |
 
 ## 2a.3 From the command line
 

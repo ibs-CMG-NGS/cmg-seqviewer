@@ -309,6 +309,7 @@
 ### Multi-Omics Integration (RNA-seq + ATAC-seq)
 - **Quadrant Plot**: log2FC (RNA) vs log2FC (ATAC) on shared genes, with concordance quadrants
 - **Integrated Volcano**: Combined RNA + ATAC significance view
+- **DA–DEG Association**: are genes near changed chromatin differentially expressed more often than chance? Odds ratios adjusted for peaks per gene, by TSS distance, and direction agreement
 - **IGV Integration**: Send peaks / genes to a running IGV session via HTTP remote control
 
 ### Command Line Interface
