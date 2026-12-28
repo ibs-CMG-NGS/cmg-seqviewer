@@ -294,6 +294,30 @@ def _integrate(ctx: Context) -> Verdict:
     return (LIMITED, tuple(reasons)) if reasons else _ok()
 
 
+_TF_TYPES = (DatasetType.CHROMVAR_DIFF_TF, DatasetType.MOTIF_ENRICHMENT, DatasetType.TF_FOOTPRINT)
+
+
+def _tf_integration(ctx: Context) -> Verdict:
+    missing = []
+    if not _of_type(ctx, DatasetType.DIFFERENTIAL_EXPRESSION):
+        missing.append("Load a DE result.")
+    if not _of_type(ctx, *_TF_TYPES) and not _of_type(ctx, DatasetType.ATAC_SEQ):
+        missing.append("Load a TF result (chromVAR, motif enrichment or footprints), or an "
+                       "ATAC-seq DA result for use with a motif site table.")
+    if missing:
+        return UNAVAILABLE, tuple(missing)
+    if not _of_type(ctx, *_TF_TYPES):
+        return LIMITED, ("No chromVAR, motif or footprint result: a motif site table is needed "
+                         "for the target genes.",)
+    return _ok()
+
+
+def _tf_sheet(ctx: Context) -> Verdict:
+    if {"tf", "tf_call"} <= set(ctx.current_columns):
+        return _ok()
+    return _no("Open a TF sheet (Analysis → TF Activity × Expression).")
+
+
 def _association(ctx: Context) -> Verdict:
     state, reasons = _tab_is(DatasetType.MULTI_OMICS)(ctx)
     if state == UNAVAILABLE:
@@ -350,6 +374,9 @@ ANALYSES: Tuple[_Spec, ...] = (
     _Spec("integrate", "Integrate RNA + ATAC", f"{_A} → Integrate RNA + ATAC",
           "loaded", "a DE result and an ATAC-seq DA result with nearest_gene "
           "(distance_to_tss for the promoter window)", _integrate),
+    _Spec("tf_integration", "TF Activity × Expression", f"{_A} → TF Activity × Expression",
+          "loaded", "a DE result and a chromVAR, motif enrichment or footprint result (or an "
+          "ATAC-seq DA result with a motif site table)", _tf_integration),
     # Visualization: expression
     _Spec("volcano", "Volcano Plot", f"{_V} → Volcano Plot", "tab",
           "a DE or ATAC-seq DA result (log2FC and adjusted p-value)",
@@ -441,6 +468,8 @@ ANALYSES: Tuple[_Spec, ...] = (
           f"{_V} → RNA-ATAC Integration → DA–DEG Association", "tab",
           "an RNA + ATAC integration sheet, with its DE and ATAC-seq results loaded "
           "(all tested genes and peaks, not only significant ones)", _association),
+    _Spec("tf_plot", "TF Activity Plot", f"{_V} → RNA-ATAC Integration → TF Activity Plot", "tab",
+          "a TF sheet (from TF Activity × Expression)", _tf_sheet),
 )
 
 SPECS: Dict[str, _Spec] = {s.key: s for s in ANALYSES}

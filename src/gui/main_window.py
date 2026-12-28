@@ -592,6 +592,13 @@ class MainWindow(QMainWindow):
         self.integrate_action.triggered.connect(lambda _checked=False: self._on_integrate_rna_atac())
         analysis_menu.addAction(self.integrate_action)
 
+        self.tf_integration_action = QAction("🧬 TF Activity × Expression...", self)
+        self.tf_integration_action.setToolTip(
+            "Which transcription factors may drive the change? TF activity from ATAC-seq next to "
+            "the expression of the TF.")
+        self.tf_integration_action.triggered.connect(lambda _checked=False: self._on_tf_integration())
+        analysis_menu.addAction(self.tf_integration_action)
+
         # View 메뉴
         view_menu = menubar.addMenu("&View")
 
@@ -860,6 +867,11 @@ class MainWindow(QMainWindow):
         )
         self.da_deg_association_action.setEnabled(False)
         integ_menu.addAction(self.da_deg_association_action)
+
+        self.tf_plot_action = QAction("🧬 TF Activity Plot", self)
+        self.tf_plot_action.triggered.connect(lambda _checked=False: self._on_tf_plot())
+        self.tf_plot_action.setEnabled(False)
+        integ_menu.addAction(self.tf_plot_action)
 
         # Help 메뉴
         help_menu = menubar.addMenu("&Help")
@@ -1896,6 +1908,9 @@ class MainWindow(QMainWindow):
             return
         if comparison_type == 'link':
             self._run_link(dict(recipe.get('link_params') or {}), quiet=True)
+            return
+        if comparison_type == 'tf_integration':
+            self._run_tf_integration(dict(recipe.get('tf_params') or {}), quiet=True)
             return
         if comparison_type == 'module_list':
             self.open_module_list(names[0], recipe.get('module_column'))
@@ -3895,6 +3910,7 @@ class MainWindow(QMainWindow):
         "concordance_summary_action": "concordance_summary",
         "integrated_volcano_action": "integrated_volcano",
         "da_deg_association_action": "da_deg_association",
+        "tf_integration_action": "tf_integration", "tf_plot_action": "tf_plot",
     }
 
     def _capability_context(self):
@@ -5560,6 +5576,74 @@ class MainWindow(QMainWindow):
             dialog.exec()
         elif plot_type == "association":
             self._open_da_deg_association(dataset, tab_name)
+
+    def _on_tf_integration(self):
+        """Analysis → TF Activity × Expression: 설정 → 'TF activity: …' 시트와 산점도."""
+        from gui.tf_activity_dialog import TFSetupDialog
+        current = getattr(self.presenter.current_dataset, "name", None)
+        dialog = TFSetupDialog(self.presenter.datasets, self,
+                               preselect=[*self.dataset_manager.selected_root_datasets(),
+                                          *([current] if current else [])],
+                               defaults=getattr(self, '_last_tf_params', None))
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        params = dialog.params()
+        if self._run_tf_integration(params):
+            self._last_tf_params = params
+            self._on_tf_plot()
+
+    def _run_tf_integration(self, params, quiet=False):
+        """params: TFSetupDialog.params(). 프로젝트 복원(quiet)에서는 창 대신 로그만 남긴다."""
+        from gui.busy_cursor import busy_cursor
+        from services.tf_integration import integrate_tfs, read_sites
+
+        def say(text):
+            if quiet:
+                self.logger.warning(f"TF Activity × Expression: {text}")
+            else:
+                QMessageBox.warning(self, "TF Activity × Expression", text)
+        inputs = ("rna", "chromvar", "motif_up", "motif_down", "footprint", "atac")
+        names = {k: params.get(k) for k in inputs if params.get(k)}
+        missing = [n for n in names.values() if n not in self.presenter.datasets]
+        if missing or "rna" not in names:
+            say(f"Not loaded: {', '.join(missing) or 'the DE result'}")
+            return None
+        sets = {k: self.presenter.datasets[n] for k, n in names.items()}
+        cutoffs = {k: params[k] for k in ("rna_padj", "rna_lfc", "min_base_mean", "activity_padj",
+                                          "atac_padj", "atac_lfc", "site_top_percent") if k in params}
+        try:
+            with busy_cursor():
+                sites = read_sites(params["sites"]) if params.get("sites") else None
+                if sites is None:
+                    sets.pop("atac", None)
+                result = integrate_tfs(sites=sites, **sets, **cutoffs)
+        except (ValueError, KeyError, OSError) as exc:
+            say(str(exc))
+            return None
+        self._pending_sheet_recipe = {
+            'kind': 'comparison', 'comparison_type': 'tf_integration',
+            'dataset_names': list(names.values()), 'tf_params': dict(params)}
+        try:
+            table = self._create_data_tab(f"TF activity: {names['rna']}", sheet_type='comparison')
+            self.populate_table(table, result.table)
+        finally:
+            self._pending_sheet_recipe = None
+        self._show_tab_of(table)
+        if result.notices:
+            say("\n\n".join(result.notices))
+        return table
+
+    def _on_tf_plot(self):
+        """현재 TF 시트의 산점도 (활성 변화 × 발현 변화)."""
+        widget = self.data_tabs.currentWidget()
+        model = widget.model() if isinstance(widget, QTableView) else None
+        df = model.dataframe() if isinstance(model, DataFrameTableModel) else None
+        if df is None or not {"tf", "tf_call"} <= set(df.columns):
+            QMessageBox.warning(self, "TF Activity Plot",
+                                "Open a TF sheet first (Analysis → TF Activity × Expression).")
+            return
+        from gui.tf_activity_dialog import TFActivityDialog
+        TFActivityDialog(df, self.data_tabs.tabText(self.data_tabs.currentIndex()), self).exec()
 
     def _open_da_deg_association(self, dataset, tab_name: str):
         """통합 시트의 원본 DE·ATAC 결과로 DA–DEG 연관 검정 (시트의 cutoff와 연결 방식 그대로)."""
