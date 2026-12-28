@@ -319,7 +319,7 @@
 - **IGV Integration**: Send peaks / genes to a running IGV session via HTTP remote control
 
 ### Command Line Interface
-- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` / `summary` / `query` / `plot` / `export` / `compare` / `meta` / `integrate` / `enrichment` / `expression` / `datasets` / `capabilities` commands — no GUI/display required, reuses the same loading, filtering, enrichment, and expression-lookup logic as the desktop app
+- **`cmg-seqviewer-cli`**: Headless `load` / `filter` / `run` / `batch` / `summary` / `query` / `plot` / `export` / `compare` / `meta` / `integrate` / `tf` / `enrichment` / `expression` / `datasets` / `capabilities` commands — no GUI/display required, reuses the same loading, filtering, enrichment, and expression-lookup logic as the desktop app
 - **Recipe files** (YAML/JSON): Record a confirmed load → filter → export procedure once, then replay it (`run`) or apply it across every file matched by a glob pattern (`batch`), with an optional JSON manifest of per-file results
 
 ---
